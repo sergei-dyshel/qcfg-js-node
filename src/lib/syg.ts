@@ -429,6 +429,9 @@ export class Syg {
       quiet: !this.gitVerbose,
       verbose: this.gitVerbose,
     });
+    const remoteInfo = await this.getRemoteInfo(remote);
+    const remoteGit = await this.remoteGit(remoteInfo);
+    await remoteGit.reset([], { hard: true, quiet: !this.gitVerbose });
     return true;
   }
 
