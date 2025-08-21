@@ -27,9 +27,9 @@ export namespace LogFormat {
     return formatDate(record.date, formatStr);
   };
   export const level: LogLineComponent = (record, format) => {
-    const str = LogLevels.toString(record.level);
+    const str = LogLevels.toString(record.level).padEnd(LogLevels.maxLength);
     const options = format?.level?.[LogLevels.toLowerCase(record.level)];
-    return callIfDefined(options?.colorizeLevel, str as string);
+    return options?.colorizeLevel?.(str) ?? str;
   };
   export const location: LogLineComponent = (record, format) => {
     const options = format?.location;

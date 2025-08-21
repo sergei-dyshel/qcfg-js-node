@@ -1,3 +1,4 @@
+import { max, numberCompare } from "@sergei-dyshel/typescript/array";
 import { assert } from "@sergei-dyshel/typescript/error";
 import type { CallSite } from "../callsites";
 
@@ -26,14 +27,15 @@ export namespace LogLevels {
     return LogLevel[s.toUpperCase() as LogLevelName];
   }
 
-  export function strings() {
-    return Object.keys(LogLevel) as LogLevelName[];
-  }
-
   export function addVerbosity(level: LogLevel, verbosity: number) {
     assert(verbosity >= 0);
     return Math.max(level - verbosity, LogLevel.TRACE) as LogLevel;
   }
+
+  export const strings = Object.keys(LogLevel) as LogLevelName[];
+
+  /** Max length of log level string */
+  export const maxLength = max(strings, (l1, l2) => numberCompare(l1.length, l2.length))!.length;
 }
 
 export type LogInstance = string | (() => string);
