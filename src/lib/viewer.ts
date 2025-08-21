@@ -185,7 +185,7 @@ export class Output implements AsyncDisposable {
     })();
     const file = await open(path, "w");
     // if output filename may be needed by user, increase level
-    const fileLogLevel = path === options.output ? LogLevel.INFO : LogLevel.WARNING;
+    const fileLogLevel = path === options.output ? LogLevel.INFO : LogLevel.WARN;
     logger.log(fileLogLevel, `Writing to file ${path}`);
     return new Output(undefined /* stream */, viewer, filterProc, path, file);
   }

@@ -128,7 +128,7 @@ export class BuildCommand extends BaseBuildCommand {
       ...this.flags,
       verbose: this.verbose > 1,
       /** Log level of the message about target being rebuilt */
-      rebuildLogLevel: this.flags.force ? LogLevel.INFO : LogLevel.WARNING,
+      rebuildLogLevel: this.flags.force ? LogLevel.INFO : LogLevel.WARN,
     });
     await context.rebuild();
     await context.dispose();

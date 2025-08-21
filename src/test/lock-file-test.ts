@@ -83,7 +83,7 @@ async function main() {
     .strict()
     .parseSync();
 
-  configureLogging({ handler: { level: LogLevels.addVerbosity(LogLevel.WARNING, args.verbose) } });
+  configureLogging({ handler: { level: LogLevels.addVerbosity(LogLevel.WARN, args.verbose) } });
   OnTerminate.install();
 
   try {

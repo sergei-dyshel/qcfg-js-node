@@ -338,7 +338,7 @@ export abstract class BaseCommandWithVerbosity extends BaseCommand {
   protected declare flags: CommandFlags<typeof BaseCommandWithVerbosity>;
 
   /** Log level when no verbose flags given. */
-  protected verboseBaseLogLevel = LogLevel.WARNING;
+  protected verboseBaseLogLevel = LogLevel.WARN;
 
   /** Use to override logging configuration in subclasses */
   protected logHandlerOptions: Omit<LogHandlerOptions, "level"> | undefined = {};

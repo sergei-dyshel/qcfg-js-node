@@ -108,7 +108,7 @@ export function addVerbose<T>(yargs: yargs.Argv<T>, options?: { baseLogLevel?: L
   return yargs.options(verbose).middleware((opts) => {
     configureLogging({
       handler: {
-        level: LogLevels.addVerbosity(options?.baseLogLevel ?? LogLevel.WARNING, opts.verbose),
+        level: LogLevels.addVerbosity(options?.baseLogLevel ?? LogLevel.WARN, opts.verbose),
       },
     });
   });

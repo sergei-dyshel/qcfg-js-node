@@ -85,7 +85,7 @@ export class Logger {
   }
 
   warn(message: string, ...args: unknown[]) {
-    this.logWithLevel(LogLevel.WARNING, message, args);
+    this.logWithLevel(LogLevel.WARN, message, args);
   }
 
   error(message: string, ...args: unknown[]) {
