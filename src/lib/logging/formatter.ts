@@ -93,6 +93,9 @@ export interface LogFormatOptions {
       }
     >
   >;
+
+  /** Separates between log line components */
+  separator?: string;
 }
 
 type LogFormatTemplate = (LogLineComponent | string)[];
@@ -140,7 +143,7 @@ export class LogFormatter implements LogFormatterType {
     if (this.options?.serializeArgs) parts.push(record.args.map(this.serialize).join(" "));
     const logLine = callIfDefined(
       this.options?.format?.level?.[LogLevels.toLowerCase(record.level)]?.colorizeLine,
-      parts.join(" "),
+      parts.join(this.options?.format?.separator ?? " "),
     );
     return [logLine, this.options?.serializeArgs ? [] : record.args] as const;
   }
