@@ -1,6 +1,6 @@
-import type { Got, RequestError } from "got" with { "resolution-mode": "require" };
+import type { ExtendOptions, Got, RequestError } from "got" with { "resolution-mode": "require" };
 
-export { Got, RequestError };
+export { ExtendOptions, Got, RequestError };
 
 export async function getGot() {
   return await import("got");
