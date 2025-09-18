@@ -123,3 +123,32 @@ export class FileWatcher implements DisposableLike {
     void this.watcher.close();
   }
 }
+
+/**
+ * Convenience wrapper over {@link fs.watch} that supports disposal.
+ *
+ * Tries to watch the path and not the corresponding inode.
+ */
+export class PathWatcher implements DisposableLike {
+  private watcher!: fs.FSWatcher;
+
+  constructor(
+    private path: string,
+    private callback: fs.WatchListener<string>,
+    private options?: fs.WatchOptions,
+  ) {
+    this.watcher = fs.watch(this.path, this.options, this.cb.bind(this));
+  }
+
+  dispose() {
+    this.watcher.close();
+  }
+
+  private cb(event: fs.WatchEventType, path: string | null) {
+    this.callback(event, path);
+    // see: https://nodejs.org/docs/latest/api/fs.html#caveats
+    // if any path got renamed we do should stop monitoring its inode
+    this.watcher.close();
+    this.watcher = fs.watch(this.path, this.options, this.cb.bind(this));
+  }
+}
