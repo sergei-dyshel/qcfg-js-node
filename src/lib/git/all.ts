@@ -388,7 +388,13 @@ export async function commitExistsOnRemote(commit: string, options?: RunOptions)
  */
 export async function checkout(
   args: string | string[],
-  options?: { quiet?: boolean } & Cmd.Data<typeof checkoutSchema> & RunOptions,
+  options?: {
+    /** Throw away local changes */
+    force?: boolean;
+
+    quiet?: boolean;
+  } & Cmd.Data<typeof checkoutSchema> &
+    RunOptions,
 ) {
   return runCommand(
     "checkout",
@@ -578,6 +584,7 @@ const branchSchema = Cmd.schema({
 const checkoutSchema = Cmd.schema({
   branch: Cmd.string({ custom: "-b" }),
   branchForce: Cmd.string({ custom: "-B" }),
+  force: Cmd.boolean(),
   detach: Cmd.boolean(),
 });
 
