@@ -1,0 +1,159 @@
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { rimraf } from "../lib/filesystem";
+import { Git } from "../lib/git";
+import { RootLogger } from "../lib/logging";
+import {
+  allOclifCommands,
+  Args,
+  argsInput,
+  BaseCommandWithVerbosity,
+  command,
+  CommandArgs,
+  CommandFlags,
+  Flags,
+  flagsInput,
+  OclifHelp,
+  runCli,
+} from "../lib/oclif";
+import { absPath } from "../lib/path";
+import { confirmYesNo } from "../lib/terminal";
+
+export { allOclifCommands, OclifHelp };
+
+const logger = RootLogger.get();
+
+const GIT_DIR = ".q-proj.git";
+
+abstract class RootCommand extends BaseCommandWithVerbosity {
+  protected declare flags: CommandFlags<typeof RootCommand>;
+  protected declare args: CommandArgs<typeof RootCommand>;
+
+  protected cloneGit!: Git.Instance;
+
+  static override baseFlags = flagsInput({
+    ...BaseCommandWithVerbosity.baseFlags,
+    ...Flags.yes(),
+    ...Flags.chdir(),
+  });
+
+  override async init() {
+    await super.init();
+
+    if (this.flags.chdir) {
+      const dir = absPath(this.flags.chdir);
+      if (dir !== process.cwd()) {
+        logger.warn(`Changing to ${dir}`);
+        process.chdir(dir);
+      }
+    }
+    this.cloneGit = new Git.Instance({ gitDir: GIT_DIR });
+  }
+
+  protected async confirm(prompt: string) {
+    if (this.flags.yes) return true;
+    return await confirmYesNo(prompt);
+  }
+
+  protected async pullIfNeeded() {
+    await this.cloneGit.fetch(undefined, { quiet: true });
+
+    const status = (await this.cloneGit.statusUpstream())!;
+    if (![Git.StatusUpstream.BEHIND, Git.StatusUpstream.DIVERGED].includes(status)) {
+      logger.info("Pull is not needed");
+      return;
+    }
+  }
+}
+
+@command("init")
+export class InitCommand extends RootCommand {
+  protected declare flags: CommandFlags<typeof InitCommand>;
+  protected declare args: CommandArgs<typeof InitCommand>;
+
+  static override summary = "Initialize origin repo";
+  static override description =
+    "Initialize git origin repository in current directory or configure existing repository.";
+
+  static override args = argsInput({
+    directory: Args.string({
+      description: "Directory to create and initialize. By default uses current directory.",
+    }),
+  });
+
+  override async run(): Promise<any> {
+    const git = new Git.Instance();
+    await git.init({ directory: this.args.directory, template: "", quiet: true });
+    if (this.args.directory) process.chdir(this.args.directory);
+
+    // need to have at least one commit in history otherwise some operations may fail
+    if ((await git.logParse()).length === 0)
+      await git.commit({ allowEmpty: true, message: "First commit", quiet: true });
+
+    await git.setConfig("receive.denyNonFastForwards", true);
+    await git.setConfig("receive.denyCurrentBranch", "updateInstead");
+  }
+}
+
+@command("clone")
+export class CloneCommand extends RootCommand {
+  protected declare flags: CommandFlags<typeof CloneCommand>;
+  protected declare args: CommandArgs<typeof CloneCommand>;
+
+  static override summary = "Clone origin repo";
+  static override description =
+    "Clone origin repository to current directory. " +
+    "If clone already present, delete it and create a new one.";
+
+  static override flags = flagsInput({
+    ...Flags.force({ summary: "Delete and clone again if clone git directory already present" }),
+  });
+
+  static override args = argsInput({
+    origin: Args.string({
+      description: "Path to origin repository, either local path or git URL",
+      required: true,
+    }),
+  });
+
+  override async run(): Promise<any> {
+    if (await this.cloneGit.isRepoRoot()) {
+      if (!this.flags.force) throw new Error("Found existing clone git dir");
+      logger.warn("Deleting previous clone git dir");
+      await rimraf(GIT_DIR);
+    }
+    await this.cloneGit.init({ template: "", quiet: true });
+    // will be inited by default as bare, due to custom git dir
+    await this.cloneGit.setConfig("core.bare", false);
+    await this.cloneGit.commit({ allowEmpty: true, message: "First commit", quiet: true });
+
+    // ignore all files such that git status will only show modified tracked files
+    await writeFile(join(GIT_DIR, "info", "exclude"), "*\n");
+
+    await this.cloneGit.remoteAdd(Git.ORIGIN, this.args.origin);
+    await this.cloneGit.fetch(undefined, { quiet: true });
+    await this.cloneGit.branch(undefined, { setUpstreamTo: Git.origin(Git.MASTER), quiet: true });
+
+    // disable hooks from users' global config
+    await this.cloneGit.setConfig("core.hooksPath", "");
+  }
+}
+
+@command("status")
+export class StatusCommand extends RootCommand {
+  protected declare flags: CommandFlags<typeof StatusCommand>;
+  protected declare args: CommandArgs<typeof StatusCommand>;
+
+  static override summary = "Show status";
+  static override description = "Show current status";
+
+  override async run(): Promise<any> {
+    logger.warn("some log", GIT_DIR);
+    const confirmed = await this.confirm("Are you sure? ");
+    logger.warn(`Confirmed : ${confirmed}`);
+  }
+}
+
+void runCli(__filename, __dirname, {
+  description: "proj - project config files manager",
+});
