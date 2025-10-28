@@ -148,6 +148,18 @@ export namespace Flags {
       }),
     });
   }
+
+  export function yes(options?: BooleanOpts) {
+    return flagsInput({
+      yes: boolean({ char: "y", summary: "Assume yes for all confirmations", ...options }),
+    });
+  }
+
+  export function chdir() {
+    return flagsInput({
+      chdir: string({ char: "C", summary: "Change directory before running" }),
+    });
+  }
 }
 
 /** Automatically sets `exclusive` for all other flags */
