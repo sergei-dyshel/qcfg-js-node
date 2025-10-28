@@ -152,3 +152,7 @@ export class PathWatcher implements DisposableLike {
     this.watcher = fs.watch(this.path, this.options, this.cb.bind(this));
   }
 }
+
+export function rimraf(path: string) {
+  return rm(path, { force: true, recursive: true });
+}
