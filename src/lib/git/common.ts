@@ -1,5 +1,7 @@
+import { normalizeArray } from "@sergei-dyshel/typescript/array";
 import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
 import { LoggableError, assert } from "@sergei-dyshel/typescript/error";
+import type { Arrayable } from "@sergei-dyshel/typescript/types";
 import { Subprocess } from "..";
 import * as Cmd from "../cmdline-builder";
 import { logRun, type Command, type RunLogOptions, type Runner } from "../subprocess";
@@ -107,8 +109,12 @@ const commonSchema = Cmd.schema({
   quiet: Cmd.boolean(),
   verbose: Cmd.boolean(),
   progress: Cmd.boolean(),
+
+  /** Give the output in an easy-to-parse format for scripts */
   porcelain: Cmd.boolean(),
+  /** Terminate entries with NUL, instead of LF */
   nullTerminated: Cmd.boolean({ custom: "-z" }),
+
   force: Cmd.boolean(),
 });
 
@@ -124,11 +130,11 @@ type GitCommandOptions = Cmd.Data<typeof commonSchema>;
 
 export async function runCommand<S extends Cmd.Schema>(
   command: Command,
-  args: string | string[] | undefined,
+  args: Arrayable<string>,
   commandSchema: S,
   options?: Cmd.Data<S> & GitCommandOptions & RunOptions,
 ) {
-  const fixedArgs = typeof args === "string" ? [args] : args ?? [];
+  const fixedArgs = normalizeArray(args);
   const subCmd = [
     ...(typeof command === "string" ? [command] : command),
     ...Cmd.build(Cmd.extend(commonSchema, commandSchema), options),
