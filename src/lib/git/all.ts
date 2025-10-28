@@ -1,9 +1,9 @@
 import { normalizeArray } from "@sergei-dyshel/typescript/array";
 import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
-import type { AnyFunction } from "@sergei-dyshel/typescript/types";
+import type { AnyFunction, Arrayable } from "@sergei-dyshel/typescript/types";
 import { Subprocess } from "..";
 import * as Cmd from "../cmdline-builder";
-import { exists } from "../filesystem";
+import { exists, isDirectory, isFile } from "../filesystem";
 import { pathJoin } from "../path";
 import { logRun } from "../subprocess";
 import {
@@ -29,6 +29,16 @@ export { Config, Diff, Error, HEAD, Log, Remote, RevParse, type RunOptions };
 
 export const DEFAULT_GIT_DIR = ".git";
 
+/** Default remote name */
+export const ORIGIN = "origin";
+
+/** Default main branch name */
+export const MASTER = "master";
+
+export function origin(branch: string) {
+  return `${ORIGIN}/${branch}`;
+}
+
 // TODO: implement parsing for git status
 export type StatusEntry = string;
 
@@ -38,6 +48,7 @@ export class Instance {
   run = this.wrap(run);
   runTool = this.wrap(runTool);
 
+  isRepoRoot = this.wrap(isRepoRoot);
   init = this.wrap(init);
   clone = this.wrap(clone);
   add = this.wrap(add);
@@ -45,7 +56,10 @@ export class Instance {
   checkIgnore = this.wrap(checkIgnore);
   isIgnored = this.wrap(isIgnored);
   commit = this.wrap(commit);
+  statusRaw = this.wrap(statusRaw);
   status = this.wrap(status);
+  statusUpstream = this.wrap(statusUpstream);
+  branch = this.wrap(branch);
   branchList = this.wrap(branchList);
   commitExists = this.wrap(commitExists);
   commitExistsOnRemote = this.wrap(commitExistsOnRemote);
@@ -134,8 +148,19 @@ export async function runTool(args: string[], options?: RunOptions) {
  *
  * FIXME: Does not use runner, so only can be used for local paths
  */
-export async function isRepoRoot(options?: RunOptions & { gitDirName?: string }) {
-  return exists(pathJoin(options?.cwd, options?.gitDirName ?? ".git"));
+export async function isRepoRoot(
+  options?: RunOptions & {
+    /** See {@link https://git-scm.com/docs/git-worktree#_description} for teminology. */
+    allowMainWorktree?: boolean;
+    allowLinkedWorktree?: boolean;
+  },
+) {
+  const path = pathJoin(options?.cwd, options?.gitDir ?? DEFAULT_GIT_DIR);
+  if (await exists(path)) {
+    if ((options?.allowLinkedWorktree ?? true) && (await isFile(path))) return true;
+    if ((options?.allowMainWorktree ?? true) && (await isDirectory(path))) return true;
+  }
+  return false;
 }
 
 /**
@@ -145,6 +170,9 @@ export async function isRepoRoot(options?: RunOptions & { gitDirName?: string })
  */
 export async function init(
   options?: {
+    /** Create directory if doesn't exist and run inside it */
+    directory?: string;
+
     /**
      * Use <branch-name> for the initial branch in the newly created repository. If not specified,
      * fall back to the default name (currently `master`, but this is subject to change in the
@@ -171,7 +199,7 @@ export async function init(
 ) {
   return runCommand(
     "init",
-    [],
+    normalizeArray(options?.directory),
     Cmd.schema({ initialBranch: Cmd.string(), template: Cmd.string() }),
     deepMerge(logByDefault, options),
   );
@@ -343,24 +371,85 @@ export async function commit(
  *
  * See: https://git-scm.com/docs/git-status.
  */
+export async function statusRaw(
+  args: Arrayable<string>,
+  options?: RunOptions & {
+    porcelain?: boolean;
+    nullTerminated?: boolean;
+  },
+) {
+  return runCommand("status", args, {}, options);
+}
+
+export enum StatusUpstream {
+  AHEAD,
+  BEHIND,
+  DIVERGED,
+  UP_TO_DATE,
+}
+
+export async function statusUpstream(
+  options?: RunOptions & {
+    /** When false, raise error if can not determine status */
+    allowUnknown?: boolean;
+  },
+): Promise<StatusUpstream | undefined> {
+  const result = await statusRaw(undefined, deepMerge(deepMerge(options, withOutErr)));
+  if (result.stdout!.includes("Your branch is ahead")) return StatusUpstream.AHEAD;
+  if (result.stdout!.includes("Your branch is behind")) return StatusUpstream.BEHIND;
+  if (result.stdout!.includes("have diverged")) return StatusUpstream.DIVERGED;
+  if (result.stdout!.includes("Your branch is up to date")) return StatusUpstream.UP_TO_DATE;
+
+  // can happen if there is no upstream branch
+  if (options?.allowUnknown) return undefined;
+  throw new Error.Other("Can not determite status against upstream", { data: [result.stdout!] });
+}
+
+/**
+ * `git status --porcelain -z`
+ *
+ * Parse printed list of entries.
+ *
+ * See {@link statusRaw}
+ */
 export async function status(options?: RunOptions): Promise<StatusEntry[]> {
-  const result = await runCommand(
-    "status",
-    [], // args
-    {}, // commandSchema
-    { ...deepMerge(options, withOutErr), porcelain: true, nullTerminated: true },
-  );
+  const result = await statusRaw(undefined, {
+    ...deepMerge(options, withOutErr),
+    porcelain: true,
+    nullTerminated: true,
+  });
   const lines = splitOutput(result.stdout!, true /* nullTerminated */);
   return lines.map((line) => line);
 }
 
-export async function branchList(
+/**
+ * `git branch`
+ *
+ * Modifying variant of the command. For listing branches use {@link branchList}.
+ *
+ * {@link https://git-scm.com/docs/git-branch}
+ */
+export async function branch(
+  args: Arrayable<string>,
   options?: Cmd.Data<typeof branchSchema> & RunOptions,
+) {
+  return runCommand("branch", args, branchSchema, deepMerge(logByDefault, options));
+}
+
+/**
+ * `git branch --list`
+ *
+ * Returns list of branches as string.
+ *
+ * See {@link branch}
+ */
+export async function branchList(
+  options?: Cmd.Data<typeof branchListSchema> & RunOptions,
 ): Promise<string[]> {
   const result = await runCommand(
     "branch",
     ["--list"],
-    branchSchema,
+    branchListSchema,
     deepMerge(options, withOutErr),
   );
   return splitOutput(result.stdout!);
@@ -423,18 +512,13 @@ export async function getBlob(hash: string, options?: RunOptions) {
  * See: https://www.git-scm.com/docs/git-fetch
  */
 export async function fetch(
-  args: string | string[],
+  args?: Arrayable<string>,
   options?: {
     quiet?: boolean;
     verbose?: boolean;
   } & RunOptions,
 ) {
-  return runCommand(
-    "fetch",
-    typeof args === "string" ? [args] : args,
-    {},
-    deepMerge(logByDefault, options),
-  );
+  return runCommand("fetch", args, {}, deepMerge(logByDefault, options));
 }
 
 /**
@@ -576,7 +660,62 @@ export async function isAncestor(commit1: string, commit2: string, options?: Run
   return result.exitCode === 0;
 }
 
+/**
+ * `git ls-files`
+ *
+ * See {@link https://git-scm.com/docs/git-ls-files}
+ */
+export async function lsFiles(
+  files: Arrayable<string>,
+  options?: {
+    /**
+     * Show all files cached in Git’s index, i.e. all tracked files.
+     *
+     * (This is the default if no -c/-s/-d/-o/-u/-k/-m/--resolve-undo options are specified.)
+     */
+    cached?: boolean;
+
+    /** Show other (i.e. untracked) files in the output */
+    others?: boolean;
+
+    /** Show staged contents' mode bits, object name and stage number in the output. */
+    stage?: boolean;
+
+    /**
+     * Show only ignored files in the output.
+     *
+     * Must be used with either an explicit `cached` or `others`. When showing files in the index
+     * (i.e. when used with `cached`), print only those files matching an exclude pattern. When
+     * showing "other" files (i.e. when used with `others`), show only those matched by an exclude
+     * pattern. Standard ignore rules are not automatically activated; therefore, at least one of
+     * the --exclude* options is required.
+     */
+    ignored?: boolean;
+
+    /**
+     * Show information about unmerged files in the output, but do not show any other tracked files
+     * (forces `stage`, overrides `cached`).
+     */
+    unmerged?: boolean;
+
+    verbose?: boolean;
+  } & RunOptions,
+) {
+  return runCommand("ls-files", normalizeArray(files), lsFilesSchema, options);
+}
+
 const branchSchema = Cmd.schema({
+  /**
+   * Set up <branch-name>'s tracking information so <upstream> is considered <branch-name>'s
+   * upstream branch. If no <branch-name> is specified, then it defaults to the current branch.
+   */
+  setUpstreamTo: Cmd.string(),
+
+  /** Be more quiet when creating or deleting a branch, suppressing non-error messages */
+  quiet: Cmd.boolean(),
+});
+
+const branchListSchema = Cmd.schema({
   remotes: Cmd.boolean(),
   contains: Cmd.string(),
 });
@@ -591,4 +730,12 @@ const checkoutSchema = Cmd.schema({
 const catFileSchema = Cmd.schema({
   /** Just check if object exists */
   exists: Cmd.boolean({ custom: "-e" }),
+});
+
+const lsFilesSchema = Cmd.schema({
+  ignored: Cmd.boolean(),
+  unmerged: Cmd.boolean(),
+  cached: Cmd.boolean(),
+  stage: Cmd.boolean(),
+  others: Cmd.boolean(),
 });
