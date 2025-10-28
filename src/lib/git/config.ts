@@ -196,6 +196,17 @@ const knownKeys = extendsType<KeyToValueTypeMap>()({
   "core.abbrev": "int",
 
   /**
+   * If true this repository is assumed to be bare and has no working directory associated with it.
+   * If this is the case a number of commands that require a working directory will be disabled,
+   * such as git-add[1] or git-merge[1].
+   *
+   * This setting is automatically guessed by git-clone[1] or git-init[1] when the repository was
+   * created. By default a repository that ends in "/.git" is assumed to be not bare (bare = false),
+   * while all other repositories are assumed to be bare (bare = true).
+   */
+  "core.bare": "bool",
+
+  /**
    * The path can be either absolute or relative. A relative path is taken as relative to the
    * directory where the hooks are run (see {@link https://git-scm.com/docs/githooks}).
    *
@@ -225,6 +236,13 @@ const knownKeys = extendsType<KeyToValueTypeMap>()({
    * those refs are rejected.
    */
   "receive.shallowUpdate": "bool",
+
+  /**
+   * If set to true, git-receive-pack will deny a ref update which is not a fast-forward. Use this
+   * to prevent such an update via a push, even if that push is forced. This configuration variable
+   * is set when initializing a shared repository.
+   */
+  "receive.denyNonFastForwards": "bool",
 });
 
 type KnownKeys = typeof knownKeys;
