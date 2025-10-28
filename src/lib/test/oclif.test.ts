@@ -73,7 +73,7 @@ void test("multi arg", async () => {
   assertDeepEqual(result.argv, ["-f", "bar"]);
 });
 
-void suite.only("rest args", () => {
+void suite("rest args", () => {
   class RestArgsTestCommand extends TestCommand<typeof RestArgsTestCommand> {
     static override args = restArgs();
     static override flags = flagsInput({
@@ -131,7 +131,7 @@ void suite.only("rest args", () => {
   });
 });
 
-void suite.only("required rest args", () => {
+void suite("required rest args", () => {
   class RequiredRestArgsTestCommand extends TestCommand<typeof RequiredRestArgsTestCommand> {
     static override args = restArgs({
       required: true,
@@ -155,7 +155,7 @@ void suite.only("required rest args", () => {
   });
 });
 
-void suite.only("required arg and rest args", () => {
+void suite("required arg and rest args", () => {
   class ArgAndRestArgsTestCommand extends TestCommand<typeof ArgAndRestArgsTestCommand> {
     static override args = argsInput({
       argument: Args.string({ required: true }),

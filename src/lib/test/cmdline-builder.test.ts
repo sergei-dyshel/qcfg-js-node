@@ -69,7 +69,7 @@ void test("string argument with equals sign", () => {
   );
 });
 
-void suite.only("count argument", () => {
+void suite("count argument", () => {
   void test("count argument with full name", () => {
     assertDeepEqual(
       Cmd.build(
