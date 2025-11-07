@@ -1,7 +1,7 @@
 import { LoggableError } from "@sergei-dyshel/typescript/error";
 import { spawnSync } from "child_process";
 import { join } from "path";
-import type * as Subprocess from "./subprocess";
+import type { Subprocess } from "./subprocess-ns";
 
 let globalRoot: string;
 

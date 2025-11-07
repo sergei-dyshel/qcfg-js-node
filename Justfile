@@ -24,9 +24,9 @@ build-qcfg-build:
 build-prerequisites: build-qcfg-build
     npx qcfg-build build src/tools/qcfg-resolve-package.ts
 
-gen-user-config-schema:
-    qcfg-build run src/tools/gen-user-config-schema.ts user-config.schema.json
-    prettier --write user-config.schema.json
+gen-config-schema:
+    qcfg-build run src/tools/config.ts schema >config.schema.json
+    prettier --write config.schema.json
 
-build: build-build-cmd build-qcfg-build gen-user-config-schema
+build: build-build-cmd build-qcfg-build gen-config-schema
     qcfg-build build src/tools/* src/cmd/*

@@ -30,7 +30,8 @@
     "./got": "./src/lib/got.ts",
     "./cli": "./src/lib/cli.ts",
     "./async": "./src/lib/async.ts",
-    "./terminal": "./src/lib/terminal.ts"
+    "./terminal": "./src/lib/terminal.ts",
+    "./config": "./src/lib/config.ts"
   },
   "prettier": "@sergei-dyshel/prettier-config",
   "scripts": {

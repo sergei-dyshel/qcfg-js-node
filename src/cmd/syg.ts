@@ -1,6 +1,5 @@
 import { dedent } from "@sergei-dyshel/typescript/string";
-import { Ssh } from "../lib";
-import { userConfig } from "../lib/config";
+import { initCliConfig, Ssh } from "../lib";
 import { RootLogger } from "../lib/logging";
 import { nativeExecRunner } from "../lib/native-exec";
 import {
@@ -45,6 +44,8 @@ abstract class RootCommand extends BaseCommandWithVerbosity {
 
   public override async init() {
     await super.init();
+    await initCliConfig();
+
     try {
       this.syg = await Syg.detect({
         cwd: this.flags.cwd,
@@ -393,7 +394,6 @@ export class ExecCommand extends RootCommand {
   });
 
   override async run() {
-    const config = await userConfig.get();
     const ssh = await this.syg.remoteSsh(this.flags.remote);
     if (this.flags.wait) {
       await retry(() => Ssh.ping(ssh.host, { check: true }), {
@@ -402,7 +402,7 @@ export class ExecCommand extends RootCommand {
       });
     }
     const result = await ssh.run(this.argv, {
-      source: config.syg?.execSource,
+      source: Syg.config.execSource,
       // execute commands with exec syscall
       runner: nativeExecRunner,
     });

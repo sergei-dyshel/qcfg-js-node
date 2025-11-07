@@ -2,9 +2,9 @@ import { normalizeArray } from "@sergei-dyshel/typescript/array";
 import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
 import { LoggableError, assert } from "@sergei-dyshel/typescript/error";
 import type { Arrayable } from "@sergei-dyshel/typescript/types";
-import { Subprocess } from "..";
 import * as Cmd from "../cmdline-builder";
 import { logRun, type Command, type RunLogOptions, type Runner } from "../subprocess";
+import { Subprocess } from "../subprocess-ns";
 
 /** Base class for all errors */
 export class Error extends LoggableError {

@@ -1,6 +1,6 @@
 export * from "./abort-signal";
 export * from "./async-context";
-export { UserConfig } from "./config";
+export * from "./config-tools";
 export * from "./disposable";
 export * from "./error";
 export * from "./misc";
@@ -8,7 +8,7 @@ export * from "./package-json";
 export * from "./process";
 export * from "./random";
 export { shlex } from "./shlex";
-export * as Ssh from "./ssh";
-export * as Subprocess from "./subprocess";
+export { Ssh } from "./ssh-ns";
+export { Subprocess } from "./subprocess-ns";
 export * from "./viewer";
-export * as Yargs from "./yargs";
+export { Yargs } from "./yargs-ns";

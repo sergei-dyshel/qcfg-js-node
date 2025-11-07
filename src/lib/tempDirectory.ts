@@ -1,8 +1,9 @@
 import type { Awaitable } from "@sergei-dyshel/typescript/types";
+import { zod } from "@sergei-dyshel/typescript/zod";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
-import { userConfig } from "./config";
+import { getConfig, property, section } from "./config";
 import { pathJoin, untildify } from "./path";
 
 export interface TempDirectoryOptions {
@@ -13,6 +14,7 @@ export interface TempDirectoryOptions {
   /** Whether to keep the directory on dispose */
   keep?: boolean;
 }
+
 export class TempDirectory implements AsyncDisposable {
   private constructor(
     readonly name: string,
@@ -20,10 +22,7 @@ export class TempDirectory implements AsyncDisposable {
   ) {}
 
   static async create(options?: TempDirectoryOptions) {
-    let name = join(
-      options?.base ?? (await userConfig.get()).baseTempDir ?? tmpdir(),
-      options?.prefix ?? "",
-    );
+    let name = join(options?.base ?? config.baseTempDir ?? tmpdir(), options?.prefix ?? "");
     // path must end with separator as `mkdtemp` just adds random characters to it as is
     if (!name.endsWith(sep)) name += sep;
     const dir = await mkdtemp(untildify(name));
@@ -49,3 +48,12 @@ export class TempDirectory implements AsyncDisposable {
     if (!this.options?.keep) await rm(this.name, { recursive: true, force: true });
   }
 }
+
+export const tempDirectoryConfigSpec = section({
+  baseTempDir: property({
+    schema: zod.string(),
+    description: "Path to prefix directory for temporary files",
+  }),
+});
+
+const config = getConfig(tempDirectoryConfigSpec);

@@ -6,20 +6,22 @@ import { assert, assertNotNull, LoggableError } from "@sergei-dyshel/typescript/
 import { mapValuesAsync, objectEntries } from "@sergei-dyshel/typescript/object";
 import { dedent } from "@sergei-dyshel/typescript/string";
 import { canBeUndefined } from "@sergei-dyshel/typescript/types";
+import { zod } from "@sergei-dyshel/typescript/zod";
 import { createSymlink, mkdir, move, rm } from "fs-extra";
 import { appendFile, readFile, readlink, unlink, writeFile } from "fs/promises";
 import { dirname, isAbsolute, join } from "path";
 import * as semver from "semver";
-import { Ssh, type Subprocess } from ".";
 import { AsyncContext } from "./async-context";
-import { userConfig } from "./config";
+import { getConfig, property, section } from "./config";
 import { exists, isSymbolicLink } from "./filesystem";
 import { Git } from "./git";
 import { ModuleLogger } from "./logging";
 import { absPath, pathJoin, relPath } from "./path";
 import { rsync, type RsyncOptions } from "./rsync";
+import { Ssh } from "./ssh-ns";
 import { prefixStd } from "./stream";
 import type { Command } from "./subprocess";
+import type { Subprocess } from "./subprocess-ns";
 
 /**
  * Store git config file that is used for syg config too outside of syg git dir this way it can be
@@ -45,11 +47,22 @@ const ADD_COMMIT_MSG = "+ syg";
 
 const logger = new ModuleLogger({ name: "syg" });
 
+export const sygConfigSpec = section({
+  syg: section({
+    execSource: property({
+      schema: zod.string(),
+      description: "Shell file to source on remote when running syg.exec",
+    }),
+  }),
+});
+
 export class Syg {
   /**
    * File with patterns to ignore when syncing
    */
   static readonly IGNORE_FILE = ".syg.gitignore";
+
+  static readonly config = getConfig(sygConfigSpec).syg;
 
   readonly cwd?: string;
   readonly root?: string;
@@ -508,11 +521,10 @@ export class Syg {
   }
 
   async exec(command: Command, options?: { remote?: string; run?: Subprocess.RunOptions }) {
-    const config = await userConfig.get();
     const info = await this.getRemoteInfo(options?.remote);
     return Ssh.runCommand(info.host, command, {
       cwd: info.directory,
-      source: config.syg?.execSource,
+      source: Syg.config.execSource,
     });
   }
 

@@ -1,8 +1,9 @@
 import { assert, assertNotNull } from "@sergei-dyshel/typescript/error";
 import { canBeUndefined } from "@sergei-dyshel/typescript/types";
+import { zod } from "@sergei-dyshel/typescript/zod";
 import type { ChildProcess } from "node:child_process";
 import { type FileHandle, open } from "node:fs/promises";
-import { userConfig } from "./config";
+import { getConfig, property, section } from "./config";
 import { isDirectory } from "./filesystem";
 import { LogLevel, ModuleLogger } from "./logging";
 import { pathJoin } from "./path";
@@ -15,10 +16,6 @@ const logger = new ModuleLogger();
 
 // REFACTOR: move all stuff into Output
 export const NO_VIEWER = "-";
-
-export async function getDefaultViewer() {
-  return (await userConfig.get()).viewer;
-}
 
 export function openViewer(path: string, viewer: string) {
   if (viewer === NO_VIEWER) {
@@ -145,7 +142,7 @@ export class Output implements AsyncDisposable {
     /** Filter command */
     filter?: string;
   }): Promise<Output> {
-    const viewer = options.viewer ?? (await getDefaultViewer());
+    const viewer = options.viewer ?? config.viewer;
     const toStdout =
       options.output === this.NO_OUTPUT ||
       (options.output === undefined && (!viewer || !process.stdout.isTTY));
@@ -205,3 +202,12 @@ export class Output implements AsyncDisposable {
     await this.dispose();
   }
 }
+
+export const viewerConfigSpec = section({
+  viewer: property({
+    schema: zod.string(),
+    description: "Default GUI viewer command",
+  }),
+});
+
+const config = getConfig(viewerConfigSpec);

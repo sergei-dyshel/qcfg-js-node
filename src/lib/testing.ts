@@ -2,6 +2,7 @@ import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
 import { assert } from "@sergei-dyshel/typescript/error";
 import type { Awaitable } from "@sergei-dyshel/typescript/types";
 import { mkdir, readFile } from "fs/promises";
+import { initCliConfig } from "./config-tools";
 import { emptyDir, exists } from "./filesystem";
 import {
   configureLogging,
@@ -41,6 +42,7 @@ export async function verifyFile(path: string, text: string) {
  */
 export function testInTempDir(fn: () => Awaitable<void>) {
   return async () => {
+    await initCliConfig();
     await using tempDir = await TempDirectory.create();
     logger.info(`Running test in temporary directory ${tempDir.name}`);
     await withChdir(tempDir.name, fn);

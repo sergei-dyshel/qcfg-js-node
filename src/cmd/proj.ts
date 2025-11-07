@@ -1,5 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { initCliConfig } from "../lib";
 import { rimraf } from "../lib/filesystem";
 import { Git } from "../lib/git";
 import { RootLogger } from "../lib/logging";
@@ -39,6 +40,7 @@ abstract class RootCommand extends BaseCommandWithVerbosity {
 
   override async init() {
     await super.init();
+    await initCliConfig();
 
     if (this.flags.chdir) {
       const dir = absPath(this.flags.chdir);

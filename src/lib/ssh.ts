@@ -5,8 +5,8 @@ import type { FunctionWithArgs, Tail } from "@sergei-dyshel/typescript/types";
 import * as Fs from "node:fs/promises";
 import { normalize } from "node:path";
 import * as Cmd from "./cmdline-builder";
-import * as Subprocess from "./subprocess";
 import { joinCommand, logRun, type Command, type RunLogOptions, type Runner } from "./subprocess";
+import { Subprocess } from "./subprocess-ns";
 
 export const LOCALHOST = "localhost";
 

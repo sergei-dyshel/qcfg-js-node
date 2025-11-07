@@ -1,11 +1,10 @@
 import { normalizeArray } from "@sergei-dyshel/typescript/array";
 import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
 import type { AnyFunction, Arrayable } from "@sergei-dyshel/typescript/types";
-import { Subprocess } from "..";
 import * as Cmd from "../cmdline-builder";
 import { exists, isDirectory, isFile } from "../filesystem";
 import { pathJoin } from "../path";
-import { logRun } from "../subprocess";
+import { Subprocess } from "../subprocess-ns";
 import {
   Error,
   HEAD,
@@ -122,7 +121,7 @@ export class Instance {
  * automatically prepended based on options.
  */
 export async function run(args: string[], options?: RunOptions) {
-  logRun(["git", ...args], options?.log);
+  Subprocess.logRun(["git", ...args], options?.log);
   return internalRun([...Cmd.build(preCmdSchema, options), ...args], options);
 }
 

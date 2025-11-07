@@ -6,6 +6,7 @@ import { ElementType } from "@sergei-dyshel/typescript/types";
 import { zod } from "@sergei-dyshel/typescript/zod";
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { initCliConfig } from "../lib";
 import { exists } from "../lib/filesystem";
 import { InstanceLogger, LogFormat, Logger, LogHandlerOptions, RootLogger } from "../lib/logging";
 import {
@@ -84,6 +85,10 @@ abstract class RootCommand extends BaseCommandWithVerbosity {
     if (!this.flags.save) return;
     assertNotNull(this.flags.db, "Database file not specified");
     await writeFile(this.flags.db, JSON.stringify(db, null, 2));
+  }
+
+  override async init() {
+    await initCliConfig();
   }
 }
 

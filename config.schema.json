@@ -1,0 +1,22 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "baseTempDir": {
+      "type": "string",
+      "description": "Path to prefix directory for temporary files"
+    },
+    "viewer": {
+      "type": "string",
+      "description": "Default GUI viewer command"
+    },
+    "rsync.defaultRemoteRsyncPath": {
+      "type": "string",
+      "description": "Default path to remote rsync binary file"
+    },
+    "syg.execSource": {
+      "type": "string",
+      "description": "Shell file to source on remote when running syg.exec"
+    }
+  }
+}

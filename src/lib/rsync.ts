@@ -3,8 +3,9 @@ import "@sergei-dyshel/typescript/shims";
 import { normalizeArray } from "@sergei-dyshel/typescript/array";
 import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
 import { assert } from "@sergei-dyshel/typescript/error";
+import { zod } from "@sergei-dyshel/typescript/zod";
 import * as Cmd from "./cmdline-builder";
-import { userConfig, type UserConfigType } from "./config";
+import { getConfig, property, section } from "./config";
 import { run, type Runner, type RunOptions } from "./subprocess";
 import { TempDirectory } from "./tempDirectory";
 
@@ -68,7 +69,7 @@ export interface RsyncOptions {
   /**
    * Path to remote rsync binary or wrapper script on remote machine.
    *
-   * Can be overriden with user-config (see {@link UserConfigType.rsync}).
+   * Can be overriden in config (see {@link rsyncConfigSpec}).
    */
   remoteRsyncPath?: string;
 
@@ -156,8 +157,7 @@ export async function rsync(args: string[], options?: RsyncOptions) {
     const filesFile = await tempDir.writeFile("files", files.join("\n"));
     customOptions.filesFrom = filesFile;
   }
-  const config = (await userConfig.get()).rsync;
-  customOptions.remoteRsyncPath = config?.defaultRemoteRsyncPath;
+  customOptions.remoteRsyncPath = config.defaultRemoteRsyncPath;
   if (options?.names) customOptions.info!.name = true;
   if (options?.progress) customOptions.info!.progress = 2;
   if (options?.stats) customOptions.info!.stats = true;
@@ -193,3 +193,14 @@ export async function rsync(args: string[], options?: RsyncOptions) {
     deepMerge(defaultRunOptions, options?.run),
   );
 }
+
+export const rsyncConfigSpec = section({
+  rsync: section({
+    defaultRemoteRsyncPath: property({
+      schema: zod.string(),
+      description: "Default path to remote rsync binary file",
+    }),
+  }),
+});
+
+const config = getConfig(rsyncConfigSpec).rsync;
