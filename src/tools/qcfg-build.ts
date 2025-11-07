@@ -362,7 +362,7 @@ class Target {
 }
 
 function getRunNodeArgs(options: { vscodeMock: boolean }) {
-  const nodeArgs = ["--enable-source-maps"];
+  const nodeArgs = ["--enable-source-maps", "--no-deprecation"];
   if (options.vscodeMock) {
     // ts-node is needed to compile vscode mock TS files on the fly
     nodeArgs.push("-r", "@sergei-dyshel/vscode/mock-register", "-r", "ts-node/register");
