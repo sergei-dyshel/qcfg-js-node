@@ -23,7 +23,7 @@ import {
   restArgs,
   runCli,
 } from "../lib/oclif";
-import { relPath, stripExt } from "../lib/path";
+import { absPath, relPath, stripExt } from "../lib/path";
 import { shlex } from "../lib/shlex";
 import { run } from "../lib/subprocess";
 export { allOclifCommands, OclifHelp };
@@ -39,8 +39,12 @@ abstract class RootCommand extends BaseCommandWithVerbosity {
     ...BaseCommandWithVerbosity.baseFlags,
     cwd: Flags.string({
       description: "Directory in which to build (defaults to current directory)",
-      char: "c",
+      char: "C",
       default: () => Promise.resolve(process.cwd()),
+    }),
+    force: Flags.boolean({
+      description: "Force rebuild even if none of dependencies changed",
+      char: "f",
     }),
     ...helpGroup("BUILD", {
       tsconfig: Flags.string({
@@ -107,10 +111,6 @@ export class BuildCommand extends BaseBuildCommand {
       char: "a",
       default: false,
     }),
-    force: Flags.boolean({
-      description: "Force rebuild even if none of dependencies changed",
-      char: "f",
-    }),
   });
 
   static override args = argsInput({
@@ -166,29 +166,47 @@ export class WatchCommand extends BaseBuildCommand {
   }
 }
 
+abstract class BaseRunCommand extends RootCommand {
+  declare flags: CommandFlags<typeof BaseRunCommand>;
+
+  static override baseFlags = flagsInput({
+    ...super.baseFlags,
+
+    ...helpGroup(
+      "Run flags",
+      flagsInput({
+        ifBuilt: Flags.boolean({
+          description: "Only run if target was rebuilt. Not relevant with --force.",
+        }),
+        deleteIfFails: Flags.boolean({
+          description: "Delete target if run fails (for tests is true by default)",
+        }),
+        debug: Flags.boolean({
+          description: "Run in debug mode (--inspect-brk)",
+          char: "d",
+        }),
+        traceWarnings: Flags.boolean({
+          description: "Pass --trace-warning to Node",
+        }),
+      }),
+    ),
+  });
+
+  protected getNodeCmd() {
+    const cmd = ["node", ...getRunNodeArgs(this.flags)];
+    if (this.flags.debug) cmd.push("--inspect-brk");
+    if (this.flags.traceWarnings) cmd.push("--trace-warnings");
+    return cmd;
+  }
+}
+
 @command("run")
-export class RunCommand extends RootCommand {
+export class RunCommand extends BaseRunCommand {
   declare flags: CommandFlags<typeof RunCommand>;
   declare args: CommandArgs<typeof RunCommand>;
 
   static override summary = "Build and run target";
   static override aliases = ["r"];
-
-  static override flags = flagsInput({
-    ifBuilt: Flags.boolean({
-      description: "Only run if target was rebuilt",
-    }),
-    deleteIfFails: Flags.boolean({
-      description: "Delete target if run fails",
-    }),
-    debug: Flags.boolean({
-      description: "Run in debug mode (--inspect-brk)",
-      char: "d",
-    }),
-    traceWarnings: Flags.boolean({
-      description: "Pass --trace-warning to Node",
-    }),
-  });
 
   static override args = argsInput({
     target: Args.string({
@@ -204,32 +222,141 @@ export class RunCommand extends RootCommand {
       executable: true,
       ...this.flags,
     });
-    if (this.flags.ifBuilt && !(await target.shouldRebuild())) {
+    if (!!this.flags.force || (await target.shouldRebuild())) {
+      const context = await createEsbuildContext([target], {
+        ...this.flags,
+        analyze: false,
+        verbose: this.verbose > 1,
+        rebuildLogLevel: LogLevel.INFO,
+        dry: false,
+        vscodeExt: false,
+      });
+      await context.rebuild();
+      await context.dispose();
+    } else if (this.flags.ifBuilt) {
       logger.warn(`'${target.out}' is up to date, not running`);
       return;
     }
 
-    const context = await createEsbuildContext([target], {
-      ...this.flags,
-      analyze: false,
-      verbose: this.verbose > 1,
-      rebuildLogLevel: LogLevel.INFO,
-      dry: false,
-      vscodeExt: false,
-    });
-    await context.rebuild();
-    await context.dispose();
-
-    const cmd = ["node", ...getRunNodeArgs(this.flags)];
-    if (this.flags.debug) cmd.push("--inspect-brk");
-    if (this.flags.traceWarnings) cmd.push("--trace-warnings");
+    const cmd = this.getNodeCmd();
     const fullCmd = [...cmd, target.out, ...this.argv];
     logger.info("Running: ", shlex.join(fullCmd));
     const result = await run(fullCmd);
     if (result.exitCode !== 0) {
-      if (this.flags.deleteIfFails) {
+      if (this.flags.deleteIfFails ?? true) {
         logger.info(`Deleting ${target.out} because command failed`);
         await unlink(target.out);
+      }
+    }
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
+    process.exit(result.exitCode!);
+  }
+}
+
+@command("test")
+export class TestCommand extends BaseRunCommand {
+  declare flags: CommandFlags<typeof TestCommand>;
+  declare args: CommandArgs<typeof TestCommand>;
+
+  static override summary = "Build and run one or multiple tests";
+  static override aliases = ["t"];
+
+  static override strict = false;
+
+  static override flags = flagsInput({
+    name: Flags.string({
+      description: "Name of the test (regex pattern) to run",
+      multiple: true,
+      char: "n",
+    }),
+    only: Flags.boolean({
+      description: 'Run only tests marked as "only"',
+      char: "O",
+    }),
+    concurrency: Flags.integer({
+      description: "Max tests to run in parallel (--test-concurrency node flag)",
+      char: "c",
+    }),
+    log: Flags.option({
+      description: "Log level to use in tests",
+      options: ["debug", "info", "warn", "error"] as const,
+      char: "l",
+    })(),
+    testDir: Flags.boolean({
+      description: "Run all tests in the same dir instead of create temporary dir for each test",
+      char: "T",
+    }),
+    reporter: Flags.string({
+      description: "Test report to use",
+      char: "r",
+    }),
+  });
+
+  static override args = argsInput({
+    tests: Args.string({
+      description: "Tests to build and run",
+    }),
+  });
+
+  override async run() {
+    if (this.argv.length === 0) {
+      logger.warn("No tests specified in command line");
+      return;
+    }
+
+    const allTests = this.argv.map(
+      (entrypoint) =>
+        new Target(entrypoint, {
+          ...this.flags,
+          addJs: false,
+          executable: false,
+        }),
+    );
+    const testsToBuild = this.flags.force
+      ? allTests
+      : await filterAsync(allTests, (target) => target.shouldRebuild());
+    const testsToRun = this.flags.ifBuilt ? testsToBuild : allTests;
+    if (testsToRun.length === 0) {
+      logger.warn("No tests to run");
+      return;
+    }
+    if (testsToBuild.length > 0) {
+      const context = await createEsbuildContext(testsToBuild, {
+        ...this.flags,
+        analyze: false,
+        verbose: this.verbose > 1,
+        rebuildLogLevel: LogLevel.INFO,
+        dry: false,
+        vscodeExt: false,
+      });
+      await context.rebuild();
+      await context.dispose();
+    } else {
+      logger.info("No tests to build");
+    }
+
+    const cmd = this.getNodeCmd();
+    const env: Record<string, string> = {};
+    cmd.push("--test");
+    if (this.flags.name)
+      for (const name of this.flags.name) {
+        cmd.push("--test-name-pattern", name);
+      }
+    if (this.flags.concurrency) cmd.push("--test-concurrency", String(this.flags.concurrency));
+    if (this.flags.reporter) cmd.push("--test-reporter", this.flags.reporter);
+    if (this.flags.only) cmd.push("--test-only");
+    if (this.flags.log) env["QCFG_TEST_LOG_LEVEL"] = this.flags.log;
+    if (this.flags.testDir) env["QCFG_TEST_USE_TEST_DIR"] = "1";
+
+    cmd.push(...testsToRun.map((test) => test.out));
+    logger.info("Running: ", shlex.join(cmd));
+    const result = await run(cmd, { env });
+    if (result.exitCode !== 0) {
+      if (this.flags.deleteIfFails) {
+        // currently deletes all tests
+        // TODO: explore options to save list of failed tests and delete only failed tests
+        logger.info(`Deleting built tests that failed`);
+        await mapAsync(testsToRun, (test) => unlink(test.out));
       }
     }
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
@@ -294,7 +421,12 @@ class Target {
     }
 
     const metafile = JSON.parse(await readFile(metafileName, "utf8")) as esbuild.Metafile;
-    const timestamps = await getInputTimestamps(Object.keys(metafile.inputs));
+    // searching by key in 'outputs' in unreliable, as esbuild adds .js extension even if not asked to
+    const metaOut = Object.values(metafile.outputs).find(
+      (output) => output.entryPoint && absPath(output.entryPoint) === absPath(this.entrypoint),
+    );
+    assertNotNull(metaOut, `Entry point ${this.entrypoint} not found in metafile`);
+    const timestamps = await getInputTimestamps(Object.keys(metaOut.inputs));
     const anyDeleted = timestamps.some((ts) => ts.deleted);
     if (anyDeleted) {
       logger.debug(`Some inputs of ${this.out} were deleted, rebuilding`);
