@@ -65,7 +65,7 @@ export function testInTestDir(fn: () => Awaitable<void>) {
 
 export function testConfigureLogging(options?: LoggingOptions) {
   const envLevel = process.env["QCFG_TEST_LOG_LEVEL"];
-  const logLevel = envLevel ? LogLevels.fromString(envLevel) : LogLevel.INFO;
+  const logLevel = envLevel ? LogLevels.fromString(envLevel) : LogLevel.WARN;
   configureLogging(deepMerge({ handler: { level: logLevel } }, options));
 }
 
