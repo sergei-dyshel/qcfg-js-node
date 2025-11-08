@@ -1,7 +1,7 @@
 import { asInstanceOf, assert, assertDeepEqual } from "@sergei-dyshel/typescript/error";
-import { red, underline } from "../ansi-color";
-import { CallSite, getCallsite } from "../callsites";
-import { libraryLogger } from "../internal";
+import { red, underline } from "../lib/ansi-color";
+import { CallSite, getCallsite } from "../lib/callsites";
+import { libraryLogger } from "../lib/internal";
 import {
   ConsoleAppender,
   InstanceLogger,
@@ -12,7 +12,7 @@ import {
   configureLogging,
   getLogHandlers,
   type LogHandler,
-} from "../logging";
+} from "../lib/logging";
 
 function dateInjection() {
   // month is zero-based!

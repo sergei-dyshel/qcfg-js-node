@@ -15,7 +15,7 @@ import {
   type CommandArgs,
   type CommandError,
   type CommandFlags,
-} from "../oclif";
+} from "../lib/oclif";
 
 abstract class TestCommand<T extends typeof BaseCommand> extends BaseCommand {
   protected declare flags: CommandFlags<T>;

@@ -1,6 +1,6 @@
 import { assertDeepEqual } from "@sergei-dyshel/typescript/error";
 import { suite, test } from "@sergei-dyshel/typescript/testing";
-import { parseDateRange, useUTCzone } from "../command-line";
+import { parseDateRange, useUTCzone } from "../lib/command-line";
 
 useUTCzone();
 

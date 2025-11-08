@@ -2,17 +2,17 @@ import { assert } from "@sergei-dyshel/typescript/error";
 import { suite, test } from "@sergei-dyshel/typescript/testing";
 import { mkdir, writeFile } from "fs/promises";
 import { dirname } from "path";
-import { Git } from "../git";
-import { getLogHandlers, LogLevel, ModuleLogger } from "../logging";
-import { absPath, pathJoin, which } from "../path";
-import { Syg } from "../syg";
+import { Git } from "../lib/git";
+import { getLogHandlers, LogLevel, ModuleLogger } from "../lib/logging";
+import { absPath, pathJoin, which } from "../lib/path";
+import { Syg } from "../lib/syg";
 import {
   testConfigureLogging,
   testInDir,
   verifyFile,
   verifyFileDoesNotExist,
   verifyFileExists,
-} from "../testing";
+} from "../lib/testing";
 
 const DEFAULT_BRANCH = "master";
 const logger = new ModuleLogger({ name: "test" });

@@ -6,10 +6,10 @@ import { suite, test } from "@sergei-dyshel/typescript/testing";
 import type { Awaitable } from "@sergei-dyshel/typescript/types";
 import { writeFile } from "node:fs/promises";
 import { setTimeout } from "node:timers/promises";
-import { Git } from "../git";
-import { ModuleLogger } from "../logging";
-import { pathJoin } from "../path";
-import { testConfigureLogging, testInDir } from "../testing";
+import { Git } from "../lib/git";
+import { ModuleLogger } from "../lib/logging";
+import { pathJoin } from "../lib/path";
+import { testConfigureLogging, testInDir } from "../lib/testing";
 
 const DEFAULT_BRANCH = "master";
 const USER_NAME = "Test Tester";

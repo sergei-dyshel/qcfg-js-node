@@ -13,9 +13,9 @@
 import { assert } from "@sergei-dyshel/typescript/error";
 import { suite, test } from "@sergei-dyshel/typescript/testing";
 import { writeFile } from "fs/promises";
-import { Ssh } from "..";
-import { configureLogging } from "../logging";
-import { testInTempDir, verifyFile } from "../testing";
+import { Ssh } from "../lib";
+import { configureLogging } from "../lib/logging";
+import { testInTempDir, verifyFile } from "../lib/testing";
 
 configureLogging();
 

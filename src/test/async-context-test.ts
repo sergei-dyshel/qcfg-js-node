@@ -11,8 +11,8 @@ import { mapAsync } from "@sergei-dyshel/typescript/array";
 import { randomInt } from "node:crypto";
 import { EOL } from "node:os";
 import { setTimeout } from "node:timers/promises";
-import { AsyncContext } from "../async-context";
-import { transformStd } from "../stream";
+import { AsyncContext } from "../lib/async-context";
+import { transformStd } from "../lib/stream";
 
 const prefixes = ["one", "two", "three"];
 

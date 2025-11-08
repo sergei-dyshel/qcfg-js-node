@@ -1,8 +1,8 @@
 import { assertDeepEqual } from "@sergei-dyshel/typescript/error";
 import { suite, test } from "@sergei-dyshel/typescript/testing";
-import { AsyncContext } from "../async-context";
-import { transformStd } from "../stream";
-import { run } from "../subprocess";
+import { AsyncContext } from "../lib/async-context";
+import { transformStd } from "../lib/stream";
+import { run } from "../lib/subprocess";
 
 const prefixOutErr: AsyncContext.Modifier = transformStd({
   stdout: (s) => `[stdout] ${s}`,
