@@ -375,10 +375,16 @@ export abstract class BaseCommandWithVerbosity extends BaseCommand {
 
   protected override catch(err: CommandError) {
     // If error happened before all arguments are parsed (e.g. wrong flags)
-    if (!loggingConfigured()) return super.catch(err);
+    // we can not use super.catch because oclif's handle function will
+    // print help using default Help which doesn't include our hacks for dash/underscore replacement
+    if (!loggingConfigured()) {
+      configureLogging();
+    }
 
     // Show verbose error only DEBUG loglevel
-    const hideVerbose = this.verbose < 2;
+    // this.flags may be not populated yet
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    const hideVerbose = (this.flags ? this.verbose : 0) < 2;
     logError(err, {
       hideName: hideVerbose,
       hideStack: hideVerbose,
