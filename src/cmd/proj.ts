@@ -27,8 +27,8 @@ const logger = RootLogger.get();
 const GIT_DIR = ".q-proj.git";
 
 abstract class RootCommand extends BaseCommandWithVerbosity {
-  protected declare flags: CommandFlags<typeof RootCommand>;
-  protected declare args: CommandArgs<typeof RootCommand>;
+  declare protected flags: CommandFlags<typeof RootCommand>;
+  declare protected args: CommandArgs<typeof RootCommand>;
 
   protected cloneGit!: Git.Instance;
 
@@ -70,8 +70,8 @@ abstract class RootCommand extends BaseCommandWithVerbosity {
 
 @command("init")
 export class InitCommand extends RootCommand {
-  protected declare flags: CommandFlags<typeof InitCommand>;
-  protected declare args: CommandArgs<typeof InitCommand>;
+  declare protected flags: CommandFlags<typeof InitCommand>;
+  declare protected args: CommandArgs<typeof InitCommand>;
 
   static override summary = "Initialize origin repo";
   static override description =
@@ -99,8 +99,8 @@ export class InitCommand extends RootCommand {
 
 @command("clone")
 export class CloneCommand extends RootCommand {
-  protected declare flags: CommandFlags<typeof CloneCommand>;
-  protected declare args: CommandArgs<typeof CloneCommand>;
+  declare protected flags: CommandFlags<typeof CloneCommand>;
+  declare protected args: CommandArgs<typeof CloneCommand>;
 
   static override summary = "Clone origin repo";
   static override description =
@@ -143,8 +143,8 @@ export class CloneCommand extends RootCommand {
 
 @command("status")
 export class StatusCommand extends RootCommand {
-  protected declare flags: CommandFlags<typeof StatusCommand>;
-  protected declare args: CommandArgs<typeof StatusCommand>;
+  declare protected flags: CommandFlags<typeof StatusCommand>;
+  declare protected args: CommandArgs<typeof StatusCommand>;
 
   static override summary = "Show status";
   static override description = "Show current status";

@@ -103,7 +103,7 @@ export function run(host: string, command?: Command, options?: RunOptions) {
     ...params,
     ...configParams,
     host,
-    ...(typeof command === "string" ? [command] : command ?? []),
+    ...(typeof command === "string" ? [command] : (command ?? [])),
   ];
   if (command) logRun(command, options?.log);
   return (options?.runner ?? Subprocess.run)(cmd, options?.run);

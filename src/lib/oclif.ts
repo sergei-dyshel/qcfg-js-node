@@ -347,7 +347,7 @@ export abstract class BaseCommandWithVerbosity extends BaseCommand {
     ...Flags.verbose(),
   } as const;
 
-  protected declare flags: CommandFlags<typeof BaseCommandWithVerbosity>;
+  declare protected flags: CommandFlags<typeof BaseCommandWithVerbosity>;
 
   /** Log level when no verbose flags given. */
   protected verboseBaseLogLevel = LogLevel.WARN;

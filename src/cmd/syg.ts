@@ -29,8 +29,8 @@ const commonFlags = flagsInput({
 });
 
 abstract class RootCommand extends BaseCommandWithVerbosity {
-  protected declare flags: CommandFlags<typeof RootCommand>;
-  protected declare args: CommandArgs<typeof RootCommand>;
+  declare protected flags: CommandFlags<typeof RootCommand>;
+  declare protected args: CommandArgs<typeof RootCommand>;
   syg!: Syg;
 
   static override baseFlags = flagsInput({
@@ -60,8 +60,8 @@ abstract class RootCommand extends BaseCommandWithVerbosity {
 
 @command("init")
 export class InitCommand extends BaseCommandWithVerbosity {
-  protected declare flags: CommandFlags<typeof InitCommand>;
-  protected declare args: CommandArgs<typeof InitCommand>;
+  declare protected flags: CommandFlags<typeof InitCommand>;
+  declare protected args: CommandArgs<typeof InitCommand>;
 
   static override summary = "Init syg in current directory";
   static override flags = flagsInput({
@@ -77,8 +77,8 @@ export class InitCommand extends BaseCommandWithVerbosity {
 
 @command(["remote", "add"])
 export class RemoteAddCommand extends RootCommand {
-  protected declare flags: CommandFlags<typeof RemoteAddCommand>;
-  protected declare args: CommandArgs<typeof RemoteAddCommand>;
+  declare protected flags: CommandFlags<typeof RemoteAddCommand>;
+  declare protected args: CommandArgs<typeof RemoteAddCommand>;
 
   static override summary = "Add remote";
   static override description = "Add remote, optionally set it as default ans setup";
@@ -130,8 +130,8 @@ export class RemoteAddCommand extends RootCommand {
 
 @command(["remote", "delete"])
 export class RemoteDeleteCommand extends RootCommand {
-  protected declare flags: CommandFlags<typeof RemoteDeleteCommand>;
-  protected declare args: CommandArgs<typeof RemoteDeleteCommand>;
+  declare protected flags: CommandFlags<typeof RemoteDeleteCommand>;
+  declare protected args: CommandArgs<typeof RemoteDeleteCommand>;
 
   static override summary = "Delete remote";
 
@@ -154,8 +154,8 @@ export class RemoteDeleteCommand extends RootCommand {
 
 @command(["remote", "set-default"])
 export class RemoteSetDefaultCommand extends RootCommand {
-  protected declare flags: CommandFlags<typeof RemoteSetDefaultCommand>;
-  protected declare args: CommandArgs<typeof RemoteSetDefaultCommand>;
+  declare protected flags: CommandFlags<typeof RemoteSetDefaultCommand>;
+  declare protected args: CommandArgs<typeof RemoteSetDefaultCommand>;
 
   static override summary = "Set remote as default";
 
@@ -173,8 +173,8 @@ export class RemoteSetDefaultCommand extends RootCommand {
 
 @command(["remote", "setup"])
 export class RemoteSetupCommand extends RootCommand {
-  protected declare flags: CommandFlags<typeof RemoteSetupCommand>;
-  protected declare args: CommandArgs<typeof RemoteSetupCommand>;
+  declare protected flags: CommandFlags<typeof RemoteSetupCommand>;
+  declare protected args: CommandArgs<typeof RemoteSetupCommand>;
 
   static override summary = "Setup remote";
 
@@ -191,8 +191,8 @@ export class RemoteSetupCommand extends RootCommand {
 
 @command(["remote", "list"])
 export class RemoteListCommand extends RootCommand {
-  protected declare flags: CommandFlags<typeof RemoteListCommand>;
-  protected declare args: CommandArgs<typeof RemoteListCommand>;
+  declare protected flags: CommandFlags<typeof RemoteListCommand>;
+  declare protected args: CommandArgs<typeof RemoteListCommand>;
 
   static override summary = "List remotes";
   static override aliases = ["remote:ls"];
@@ -210,8 +210,8 @@ export class RemoteListCommand extends RootCommand {
 
 @command(["remote", "rename"])
 export class RemoteRenameCommand extends RootCommand {
-  protected declare flags: CommandFlags<typeof RemoteRenameCommand>;
-  protected declare args: CommandArgs<typeof RemoteRenameCommand>;
+  declare protected flags: CommandFlags<typeof RemoteRenameCommand>;
+  declare protected args: CommandArgs<typeof RemoteRenameCommand>;
 
   static override summary = "Rename remote";
   static override description = "Rename remote and preserve default flag";
@@ -234,8 +234,8 @@ export class RemoteRenameCommand extends RootCommand {
 
 @command(["remote", "dump"])
 export class RemoteDumpCommand extends RootCommand {
-  protected declare flags: CommandFlags<typeof RemoteDumpCommand>;
-  protected declare args: CommandArgs<typeof RemoteDumpCommand>;
+  declare protected flags: CommandFlags<typeof RemoteDumpCommand>;
+  declare protected args: CommandArgs<typeof RemoteDumpCommand>;
 
   static override aliases = ["remote", "dump"];
   static override summary = "Dump information about remote";
@@ -289,8 +289,8 @@ export class RemoteDumpCommand extends RootCommand {
 
 @command("sync")
 export class SyncCommand extends RootCommand {
-  protected declare flags: CommandFlags<typeof SyncCommand>;
-  protected declare args: CommandArgs<typeof SyncCommand>;
+  declare protected flags: CommandFlags<typeof SyncCommand>;
+  declare protected args: CommandArgs<typeof SyncCommand>;
 
   static override summary = "Sync remote(s)";
 
@@ -319,8 +319,8 @@ export class SyncCommand extends RootCommand {
 
 @command("ignore")
 export class IgnoreCommand extends RootCommand {
-  protected declare flags: CommandFlags<typeof IgnoreCommand>;
-  protected declare args: CommandArgs<typeof IgnoreCommand>;
+  declare protected flags: CommandFlags<typeof IgnoreCommand>;
+  declare protected args: CommandArgs<typeof IgnoreCommand>;
 
   static override summary = "Ignore file(s)";
   static override description = dedent`
@@ -342,8 +342,8 @@ export class IgnoreCommand extends RootCommand {
 
 @command("git")
 export class GitCommand extends RootCommand {
-  protected declare flags: CommandFlags<typeof GitCommand>;
-  protected declare args: CommandArgs<typeof GitCommand>;
+  declare protected flags: CommandFlags<typeof GitCommand>;
+  declare protected args: CommandArgs<typeof GitCommand>;
 
   static override summary = "Run arbitrary git command in syg git repo";
   static override description = dedent`
@@ -359,8 +359,8 @@ export class GitCommand extends RootCommand {
 
 @command("tool")
 export class ToolCommand extends RootCommand {
-  protected declare flags: CommandFlags<typeof ToolCommand>;
-  protected declare args: CommandArgs<typeof ToolCommand>;
+  declare protected flags: CommandFlags<typeof ToolCommand>;
+  declare protected args: CommandArgs<typeof ToolCommand>;
 
   static override summary = "Run arbitrary git related tool in syg git repo";
   static override description = dedent`
@@ -376,8 +376,8 @@ export class ToolCommand extends RootCommand {
 
 @command("exec")
 export class ExecCommand extends RootCommand {
-  protected declare flags: CommandFlags<typeof ExecCommand>;
-  protected declare args: CommandArgs<typeof ExecCommand>;
+  declare protected flags: CommandFlags<typeof ExecCommand>;
+  declare protected args: CommandArgs<typeof ExecCommand>;
 
   static override summary = "Execute shell command on remote";
 
@@ -412,8 +412,8 @@ export class ExecCommand extends RootCommand {
 
 @command("rsync")
 export class RsyncCommand extends RootCommand {
-  protected declare flags: CommandFlags<typeof RsyncCommand>;
-  protected declare args: CommandArgs<typeof RsyncCommand>;
+  declare protected flags: CommandFlags<typeof RsyncCommand>;
+  declare protected args: CommandArgs<typeof RsyncCommand>;
 
   static override strict = false;
   static override summary = "Upload/download files to remote using rsync";

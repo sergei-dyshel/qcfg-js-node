@@ -18,8 +18,8 @@ import {
 } from "../lib/oclif";
 
 abstract class TestCommand<T extends typeof BaseCommand> extends BaseCommand {
-  protected declare flags: CommandFlags<T>;
-  protected declare args: CommandArgs<T>;
+  declare protected flags: CommandFlags<T>;
+  declare protected args: CommandArgs<T>;
   static override baseFlags = {} as const;
 
   override run() {

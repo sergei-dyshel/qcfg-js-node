@@ -54,7 +54,7 @@ abstract class RootCommand extends BaseCommandWithVerbosity {
     }),
   } as const;
 
-  protected declare flags: CommandFlags<typeof RootCommand>;
+  declare protected flags: CommandFlags<typeof RootCommand>;
 
   protected override logHandlerOptions: Omit<LogHandlerOptions, "level"> = {
     formatter: {
@@ -127,8 +127,8 @@ class GenCommand extends RootCommand {
     }),
   };
 
-  protected declare flags: CommandFlags<typeof GenCommand>;
-  protected declare args: CommandArgs<typeof GenCommand>;
+  declare protected flags: CommandFlags<typeof GenCommand>;
+  declare protected args: CommandArgs<typeof GenCommand>;
 
   protected readDbIfSave = false;
 
@@ -156,7 +156,7 @@ class SpecificGenCommand extends GenCommand {
 export class OclifCommand extends SpecificGenCommand {
   static override summary = "Generate completion script for JS/TS CLI using Oclif.";
 
-  protected declare flags: CommandFlags<typeof OclifCommand>;
+  declare protected flags: CommandFlags<typeof OclifCommand>;
 
   protected override async runGenerator(generator: Generator): Promise<void> {
     await generator.generateYargs();
