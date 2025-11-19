@@ -1,0 +1,11 @@
+#:schema https://mise.jdx.dev/schema/mise-task.json
+
+[clean]
+description = "Clean all build artifacts"
+run = "rm -rf ./dist/*"
+
+[rebuild]
+run = [
+  { task = "clean" },
+  { task = "build" },
+]

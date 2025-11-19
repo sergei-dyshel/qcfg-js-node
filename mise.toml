@@ -1,0 +1,25 @@
+[task_config]
+includes = [
+    '../qcfg-js-typescript/mise.tasks.toml',
+    '../eslint-config/mise.tasks.toml',
+    '../prettier-config/mise.tasks.toml',
+    './mise.tasks.toml'
+]
+
+[tasks.build-qcfg-build]
+run = 'tsx src/tools/qcfg-build.ts build src/tools/qcfg-build.ts'
+
+[tasks.build-prerequisites]
+depends = 'build-qcfg-build'
+run = 'qcfg-build build src/tools/qcfg-resolve-package.ts'
+
+[tasks.gen-config-schema]
+wait_for = ['build-qcfg-build']
+run = [
+    'qcfg-build run src/tools/config.ts schema >config.schema.json',
+    'prettier --write config.schema.json'
+]
+
+[tasks.build]
+depends = ['build-prerequisites', 'gen-config-schema']
+run = 'qcfg-build build src/tools/* src/cmd/*'
