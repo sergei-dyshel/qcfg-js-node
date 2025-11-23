@@ -25,7 +25,7 @@ export async function initCliConfig() {
   setConfigProvider(await configPath(process.env["QCFG_JS_CONFIG_PATH"]));
 }
 
-export async function runConfigTool(spec: Section, initFn: () => Thenable<void>) {
+export async function runConfigTool(spec: Section, initFn: () => Promise<void>) {
   const yargs = Yargs.create()
     .command("schema", "Generate JSON schema", () => {
       const jsonSchema = generateConfigJsonSchema(spec);
