@@ -56,7 +56,6 @@ import { DefaultMap } from "@sergei-dyshel/typescript/map";
 import { mapEntries, mapKeys, objectEntries } from "@sergei-dyshel/typescript/object";
 import { camelCase, kebabCase } from "@sergei-dyshel/typescript/string";
 import { canBeUndefined, extendsType } from "@sergei-dyshel/typescript/types";
-import "reflect-metadata";
 import {
   configureLogging,
   logError,
@@ -76,6 +75,11 @@ export class OclifRestArgsRequired extends OclifError {
     super(`At least one argument is required for ${argName}`);
   }
 }
+
+const COMMAND_NAME = Symbol("qcfg-js-node/oclif/command-name");
+
+type CommandClass = typeof Command;
+type DecoratedCommandClass = CommandClass & { [COMMAND_NAME]?: string };
 
 export namespace Flags {
   // Re-export oclif's Flags
@@ -408,15 +412,15 @@ export type InferredFlags<T> =
  *
  * T - current command class, B - inherited command class
  */
-export type CommandFlags<T extends typeof Command> = InferredFlags<T["baseFlags"] & T["flags"]>;
+export type CommandFlags<T extends CommandClass> = InferredFlags<T["baseFlags"] & T["flags"]>;
 
 /**
  * Use this type of when you want to assign parsed flags to variable.
  */
-export type CommandArgs<T extends typeof Command> = InferredArgs<T["args"]>;
+export type CommandArgs<T extends CommandClass> = InferredArgs<T["args"]>;
 
-type FlagsInput = (typeof Command)["flags"];
-type ArgsInput = (typeof Command)["args"];
+type FlagsInput = CommandClass["flags"];
+type ArgsInput = CommandClass["args"];
 
 /**
  * Wrapper of {@link execute}. Feeds proper package.json mock so that bundled executable can run on
@@ -427,7 +431,7 @@ export function runCli(
   dirname: string,
   options?: {
     /** Default command to run when no arguments are given */
-    defaultCommand?: string | typeof Command;
+    defaultCommand?: string | CommandClass;
     /** Description help for CLI */
     description?: string;
     topics?: OclifConfiguration["topics"];
@@ -508,7 +512,7 @@ export function runCli(
 }
 
 /** Must export this symbol in main file */
-export const allOclifCommands: Record<string, typeof Command> = {
+export const allOclifCommands: Record<string, CommandClass> = {
   ...PluginAutoComplete.commands,
 };
 
@@ -521,13 +525,13 @@ export function command(
   name: string | string[],
   options?: {
     /** Parent command name */
-    parent?: typeof Command;
+    parent?: CommandClass;
   },
 ) {
   const joinedName = Array.isArray(name) ? name.join(":") : name;
-  return (constructor: typeof Command) => {
+  return (constructor: DecoratedCommandClass) => {
     const fullName = options?.parent ? commandName(options.parent) + ":" + joinedName : joinedName;
-    Reflect.defineMetadata("oclif:command-name", fullName, constructor);
+    constructor[COMMAND_NAME] = fullName;
     allOclifCommands[fullName] = constructor;
   };
 }
@@ -628,8 +632,9 @@ export class OclifHelp extends Help {
   }
 }
 
-function commandName(command: typeof Command) {
-  const name = Reflect.getMetadata("oclif:command-name", command) as string | undefined;
+/** Extract command name from decorated class */
+function commandName(command: DecoratedCommandClass) {
+  const name = command[COMMAND_NAME];
   assertNotNull(name, `Command ${command.name} not decorated with with "@command"`);
   return name;
 }
