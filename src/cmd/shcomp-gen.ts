@@ -2,20 +2,26 @@ import { jsonDeepEqual } from "@sergei-dyshel/typescript";
 import { mapAsync } from "@sergei-dyshel/typescript/array";
 import { assertNotNull } from "@sergei-dyshel/typescript/error";
 import { dedent } from "@sergei-dyshel/typescript/string";
-import { ElementType } from "@sergei-dyshel/typescript/types";
+import type { ElementType } from "@sergei-dyshel/typescript/types";
 import { zod } from "@sergei-dyshel/typescript/zod";
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { initCliConfig } from "../lib";
 import { exists } from "../lib/filesystem";
-import { InstanceLogger, LogFormat, Logger, LogHandlerOptions, RootLogger } from "../lib/logging";
+import {
+  InstanceLogger,
+  LogFormat,
+  type Logger,
+  type LogHandlerOptions,
+  RootLogger,
+} from "../lib/logging";
 import {
   allOclifCommands,
   Args,
   BaseCommandWithVerbosity,
   command,
-  CommandArgs,
-  CommandFlags,
+  type CommandArgs,
+  type CommandFlags,
   Flags,
   flagsInput,
   OCLIF_COMMANDS_SYMBOL_NAME,
