@@ -10,5 +10,6 @@ export * from "./random";
 export { shlex } from "./shlex";
 export { Ssh } from "./ssh-ns";
 export { Subprocess } from "./subprocess-ns";
+export * from "./timer";
 export * from "./viewer";
 export { Yargs } from "./yargs-ns";
