@@ -5,6 +5,7 @@ import * as esbuild from "esbuild";
 import { writeFileSync } from "node:fs";
 import { chmod, mkdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative } from "node:path";
+import { pathToFileURL } from "node:url";
 import { waitForever } from "../lib/async";
 import { exists, isDirectorySync, isFileSync } from "../lib/filesystem";
 import { LogLevel, RootLogger } from "../lib/logging";
@@ -576,6 +577,22 @@ async function createEsbuildContext(
             // Call twice the replace is to solve the problem of the path in Windows
             const pathEsm = pathUmdMay.replace("/umd/", "/esm/").replace("\\umd\\", "\\esm\\");
             return { path: pathEsm };
+          });
+        },
+      },
+      {
+        // clipboard is ESM module and has `import.meta.url` in code
+        // use trick from https://github.com/evanw/esbuild/issues/1492
+        // to pre-process this into file path
+        name: "exclude-import-meta-url",
+        setup(build) {
+          build.onLoad({ filter: /clipboardy\/lib\/.*.js$/ }, async (args) => {
+            const contents = await readFile(args.path, "utf8");
+            const transformedContents = contents.replace(
+              /import\.meta\.url/g,
+              JSON.stringify(pathToFileURL(args.path)),
+            );
+            return { contents: transformedContents, loader: "ts" };
           });
         },
       },
