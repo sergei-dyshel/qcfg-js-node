@@ -69,6 +69,7 @@
     "global-prefix": "^4.0.0",
     "got": "^14.4.7",
     "oclif": "^4.15.16",
+    "open": "^11.0.0",
     "ora": "^8.0.1",
     "proper-lockfile": "^4.1.2",
     "resolve-package-path": "^4.0.3",

@@ -5,6 +5,7 @@ export * from "./config-tools";
 export * from "./disposable";
 export * from "./error";
 export * from "./misc";
+export * from "./open";
 export * from "./package-json";
 export * from "./process";
 export * from "./random";
