@@ -57,6 +57,7 @@ export async function withProgressBar<M extends object, T>(
         try {
           return await callback();
         } finally {
+          bar.update(); // update to flush logging buffer
           bar.stop();
         }
       })
