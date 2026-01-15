@@ -28,9 +28,16 @@ export namespace OnTerminate {
   export function install() {
     if (installed) return;
     for (const signal of SIGNALS) process.on(signal, handler);
-    AsyncContext.enterWith(AsyncContext.addSignal(signal()));
+    AsyncContext.addSignal();
     removeAbortSignalListenersLimit(signal());
     installed = true;
+  }
+
+  /**
+   * Add terminate signal to current async context
+   */
+  export function addSignal() {
+    AsyncContext.enterWith(AsyncContext.addSignal(signal()));
   }
 
   /**
