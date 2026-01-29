@@ -51,6 +51,7 @@ import type {
   PJSON,
 } from "@oclif/core/interfaces";
 import * as PluginAutoComplete from "@sergei-dyshel/oclif-plugin-autocomplete-cjs";
+import { sortInKeyOrder } from "@sergei-dyshel/typescript/array";
 import { assert, assertNotNull } from "@sergei-dyshel/typescript/error";
 import { DefaultMap } from "@sergei-dyshel/typescript/map";
 import { mapEntries, mapKeys, objectEntries } from "@sergei-dyshel/typescript/object";
@@ -623,12 +624,26 @@ class MyCommandHelp extends CommandHelp {
 
 /** Must export this class in main file */
 export class OclifHelp extends Help {
+  // eslint-disable-next-line @typescript-eslint/no-useless-constructor
+  constructor(config: Interfaces.Config) {
+    // may do some changes here
+    super(config);
+  }
+
   protected override getCommandHelpClass(command: Command.Loadable): CommandHelp {
     return new MyCommandHelp(
       { ...command, flags: mapKeys(command.flags, (key) => kebabCase(key)) },
       this.config,
       this.opts,
     );
+  }
+
+  protected override get sortedCommands() {
+    // oclif sorts commands alphabetically
+    // we want to restore the order in which commands are defined in source
+    // IMPROVE: make this configurable
+    const commands = super.sortedCommands;
+    return sortInKeyOrder(commands, (cmd) => cmd.id, Object.keys(allOclifCommands));
   }
 }
 
