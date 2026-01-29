@@ -97,6 +97,7 @@ export const emptyBuilder = (y: yargs.Argv) => y;
 
 export const opt = extendsType<yargs.Options>();
 
+/** Type-checking wrapper for options */
 export const options = extendsType<Record<string, yargs.Options>>();
 
 /** Verbosity options that can be used multiple times */
