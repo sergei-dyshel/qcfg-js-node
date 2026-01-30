@@ -60,6 +60,11 @@ export function relPath(from: string, to?: string) {
   return p.relative(from, to);
 }
 
+export function isSubPath(parent: string, path: string) {
+  const rel = relPath(parent, path);
+  return !rel.startsWith("..") && !p.isAbsolute(rel);
+}
+
 /**
  * Replace leading tilde (~) with home directory
  *
