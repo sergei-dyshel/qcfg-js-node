@@ -4,7 +4,8 @@ import type { Arrayable, Awaitable } from "@sergei-dyshel/typescript/types";
 import { type ChokidarOptions, type FSWatcher, watch } from "chokidar";
 import type { EventName } from "chokidar/handler.js";
 import * as fs from "node:fs";
-import { constants, lstat, open, rename, rm } from "node:fs/promises";
+import { constants, lstat, mkdir, open, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import { AsyncContext } from "./async-context";
 import { randomAlphaNumChars } from "./random";
 
@@ -66,7 +67,10 @@ export async function writeFileAtomic(
 ) {
   const tempPath = path + ".tmp." + randomAlphaNumChars(8);
   try {
-    const file = await open(tempPath, constants.O_EXCL | constants.O_CREAT);
+    const file = await open(
+      tempPath,
+      constants.O_EXCL | constants.O_CREAT | constants.O_WRONLY | constants.O_TRUNC,
+    );
     try {
       await file.writeFile(data, { signal: AsyncContext.getSignal() });
       await file.sync();
@@ -90,6 +94,42 @@ export async function isSymbolicLink(path: string) {
     const errno = err as NodeJS.ErrnoException;
     if (errno.code === "ENOENT") return false;
     throw err;
+  }
+}
+
+export async function readJson<T>(path: string) {
+  return JSON.parse(await readFile(path, "utf-8")) as T;
+}
+
+export async function writeJson(
+  path: string,
+  data: unknown,
+  options?: {
+    makeParentDir?: boolean;
+    atomic?: boolean;
+    indent?: boolean;
+  },
+) {
+  const json = JSON.stringify(data, undefined, options?.indent ? 2 : undefined);
+  if (options?.makeParentDir) {
+    await makeFileParentDir(path);
+  }
+  if (options?.atomic) {
+    await writeFileAtomic(path, json);
+  } else {
+    await writeFile(path, json);
+  }
+}
+
+/**
+ * Create file's parent directory (recursive).
+ *
+ * Useful to do before writing to a new file.
+ */
+export async function makeFileParentDir(filePath: string) {
+  const dir = dirname(filePath);
+  if (!(await isDirectory(dir))) {
+    await mkdir(dir, { recursive: true });
   }
 }
 
