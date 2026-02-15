@@ -98,11 +98,18 @@ export namespace Flags {
    * or `boolean | undefined` (depending on presense of default value).
    *
    * {@link OclifFlags.boolean} will be inferred as `any`.
+   *
+   * For flags that are true by default, toggle `allowNo` automatically.
    */
   export function boolean(options: BooleanOpts & { default: boolean }): BooleanFlag<boolean>;
   export function boolean(options?: BooleanOpts): BooleanFlag<boolean | undefined>;
   export function boolean(options?: BooleanOpts) {
-    return OclifFlags.boolean(options);
+    const newOpts = { ...options };
+    if (newOpts.default === true) {
+      // REFACTOR: remove allowNo from all places where possible
+      newOpts.allowNo = true;
+    }
+    return OclifFlags.boolean(newOpts);
   }
 
   /**
@@ -210,6 +217,7 @@ export abstract class BaseCommand extends Command {
   protected args!: CommandArgs<typeof BaseCommand>;
   protected flags!: CommandFlags<typeof BaseCommand>;
 
+  // REFACTOR: make this protected (it's protected in superclass)
   public override async init(): Promise<void> {
     await super.init();
 
