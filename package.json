@@ -51,7 +51,7 @@
     "@commander-js/extra-typings": "^12.1.0",
     "@npmcli/package-json": "^5.1.0",
     "@oclif/core": "^4.0.31",
-    "@sergei-dyshel/oclif-plugin-autocomplete-cjs": "file:./npm-tarballs/sergei-dyshel-oclif-plugin-autocomplete-cjs-3.2.11.tgz",
+    "@sergei-dyshel/oclif-plugin-autocomplete-cjs": "file:./npm-tarballs/sergei-dyshel-oclif-plugin-autocomplete-cjs-3.2.40.tgz",
     "@sergei-dyshel/typescript": "*",
     "@stricli/auto-complete": "^1.2.0",
     "@stricli/core": "^1.2.0",
