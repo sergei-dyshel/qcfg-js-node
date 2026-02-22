@@ -5,7 +5,7 @@ import * as esbuild from "esbuild";
 import { writeFileSync } from "node:fs";
 import { chmod, mkdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative } from "node:path";
-import { pathToFileURL } from "node:url";
+import resolvePackagePath from "resolve-package-path";
 import { waitForever } from "../lib/async";
 import { exists, isDirectorySync, isFileSync } from "../lib/filesystem";
 import { LogLevel, RootLogger } from "../lib/logging";
@@ -24,7 +24,7 @@ import {
   restArgs,
   runCli,
 } from "../lib/oclif";
-import { absPath, relPath, stripExt } from "../lib/path";
+import { absPath, pathJoin, relPath, stripExt } from "../lib/path";
 import { shlex } from "../lib/shlex";
 import { run } from "../lib/subprocess";
 export { allOclifCommands, OclifHelp };
@@ -506,12 +506,8 @@ class Target {
   }
 }
 
-function getRunNodeArgs(options: { vscodeMock: boolean }) {
+function getRunNodeArgs(_options: { vscodeMock: boolean }) {
   const nodeArgs = ["--enable-source-maps", "--no-deprecation"];
-  if (options.vscodeMock) {
-    // ts-node is needed to compile vscode mock TS files on the fly
-    nodeArgs.push("-r", "@sergei-dyshel/vscode/mock-register", "-r", "ts-node/register");
-  }
   return nodeArgs;
 }
 
@@ -551,6 +547,20 @@ async function createEsbuildContext(
 
   if (options.vscodeExt || options.vscodeMock) external.push("vscode");
 
+  const plugins: esbuild.Plugin[] = [];
+  if (options.vscodeMock) {
+    plugins.push({
+      name: "vscode-mock",
+      setup(build) {
+        const vscodePkgPath = resolvePackagePath("@sergei-dyshel/vscode", process.cwd());
+        assertNotNull(vscodePkgPath, "Can not determinte path of @sergei-dyshel/vscode");
+        build.onResolve({ filter: /^vscode$/ }, () => ({
+          path: pathJoin(dirname(vscodePkgPath), "src/mock-vscode.ts"),
+        }));
+      },
+    });
+  }
+
   const esbuildOptions: esbuild.BuildOptions = {
     absWorkingDir: options.cwd,
     entryPoints: targets.map((t) => t.entrypoint),
@@ -583,6 +593,7 @@ async function createEsbuildContext(
     color: true,
     logLevel: options.verbose ? "info" : "warning",
     plugins: [
+      ...plugins,
       {
         name: "qcfg-build",
         setup: (build) => {
