@@ -485,7 +485,7 @@ export class RsyncCommand extends RootCommand {
   }
 }
 
-void runCli(__filename, __dirname, {
+void runCli(import.meta.filename, import.meta.dirname, {
   description: "Syg, synced git",
   defaultCommand: SyncCommand,
   topics: {

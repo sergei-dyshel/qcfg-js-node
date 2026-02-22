@@ -400,7 +400,7 @@ compdef _{{app_name}}_yargs_completions {{app_name}}
 ###-end-{{app_name}}-completions-###
 `;
 
-void runCli(__filename, __dirname, {
+void runCli(import.meta.filename, import.meta.dirname, {
   defaultCommand: "list",
   description: dedent`
     Generate completion scripts for (currently only) z-shell.

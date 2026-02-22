@@ -38,7 +38,7 @@ import {
   Flags as OclifFlags,
 } from "@oclif/core";
 import { CLIError } from "@oclif/core/errors";
-import { Hook, type Hooks } from "@oclif/core/hooks";
+import type { Hook, Hooks } from "@oclif/core/hooks";
 import type {
   Arg,
   BooleanFlag,

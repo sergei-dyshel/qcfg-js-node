@@ -1,5 +1,5 @@
 import { extendsType } from "@sergei-dyshel/typescript/types";
-import yargs from "yargs";
+import yargs, { type Argv, type Options } from "yargs";
 import { hideBin } from "yargs/helpers";
 import { configureLogging, logError, LogLevel, LogLevels } from "./logging";
 import { OnTerminate } from "./process";
@@ -44,7 +44,7 @@ export function create(options?: {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
   y = (y as any).usageConfiguration({
     "hide-types": true,
-  }) as yargs.Argv;
+  }) as Argv;
 
   if (options?.commands ?? true) {
     y = y.demandCommand().recommendCommands();
@@ -93,19 +93,19 @@ export function defaultFail(msg: string, err: Error, options?: { verbose?: boole
 }
 
 /** For use in commands that don't need builder argument */
-export const emptyBuilder = (y: yargs.Argv) => y;
+export const emptyBuilder = (y: Argv) => y;
 
-export const opt = extendsType<yargs.Options>();
+export const opt = extendsType<Options>();
 
 /** Type-checking wrapper for options */
-export const options = extendsType<Record<string, yargs.Options>>();
+export const options = extendsType<Record<string, Options>>();
 
 /** Verbosity options that can be used multiple times */
 export const verbose = options({
   verbose: { type: "boolean", alias: "v", count: true, describe: "Verbosity level" },
 });
 
-export function addVerbose<T>(yargs: yargs.Argv<T>, options?: { baseLogLevel?: LogLevel }) {
+export function addVerbose<T>(yargs: Argv<T>, options?: { baseLogLevel?: LogLevel }) {
   return yargs.options(verbose).middleware((opts) => {
     configureLogging({
       handler: {

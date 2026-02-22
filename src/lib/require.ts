@@ -6,7 +6,7 @@ function isModuleNotFound(err: unknown) {
 
 function canResolve(name: string) {
   try {
-    require.resolve(name);
+    import.meta.resolve(name);
     return true;
   } catch (err) {
     if (isModuleNotFound(err)) {

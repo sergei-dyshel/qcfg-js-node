@@ -156,6 +156,6 @@ export class StatusCommand extends RootCommand {
   }
 }
 
-void runCli(__filename, __dirname, {
+void runCli(import.meta.filename, import.meta.dirname, {
   description: "proj - project config files manager",
 });

@@ -316,7 +316,8 @@ export class TestCommand extends BaseRunCommand {
       (entrypoint) =>
         new Target(entrypoint, {
           ...this.flags,
-          addJs: false,
+          // node --test requires proper extension with ESM
+          addJs: true,
           executable: false,
         }),
     );
@@ -531,8 +532,11 @@ async function createEsbuildContext(
 ) {
   const nodeArgs = getRunNodeArgs(options);
   const nodeArgsStr = nodeArgs.join(" ");
-  // see https://sambal.org/2014/02/passing-options-node-shebang-line/
-  const nodeShebang = `#!/bin/bash\n":" //# comment; exec /usr/bin/env node ${nodeArgsStr} \${INSPECT:+--inspect} \${INSPECT_BRK:+--inspect-brk} \${TRACE_WARNINGS:+--trace-warnings} "$0" "$@"`;
+  const nodeShebang =
+    // see https://sambal.org/2014/02/passing-options-node-shebang-line/
+    `#!/bin/bash\n":" //# comment; exec /usr/bin/env node ${nodeArgsStr} \${INSPECT:+--inspect} \${INSPECT_BRK:+--inspect-brk} \${TRACE_WARNINGS:+--trace-warnings} "$0" "$@"` +
+    // see https://github.com/evanw/esbuild/issues/1921#issuecomment-3453406735
+    "\nimport { createRequire } from 'module'; const require = createRequire(import.meta.url)";
 
   const external = [
     "esbuild",
@@ -561,11 +565,13 @@ async function createEsbuildContext(
           js: nodeShebang,
         },
     bundle: true,
-    format: "cjs",
+    format: "esm",
     platform: "node",
-    target: "node20",
+    target: "node22",
     // inline sourcemaps do not work well with remote debugging
     sourcemap: "linked",
+    // needed for json-parser, see https://github.com/microsoft/node-jsonc-parser/issues/57#issuecomment-1634726605
+    mainFields: ["module", "main"],
     external,
     tsconfig,
     tsconfigRaw,
@@ -577,37 +583,6 @@ async function createEsbuildContext(
     color: true,
     logLevel: options.verbose ? "info" : "warning",
     plugins: [
-      {
-        name: "umd2esm",
-        setup(build) {
-          // https://github.com/evanw/esbuild/issues/1619
-          // https://github.com/microsoft/node-jsonc-parser/issues/57
-          build.onResolve({ filter: /^jsonc-parser/ }, (args) => {
-            const pathUmdMay = require.resolve(args.path, {
-              paths: [args.resolveDir],
-            });
-            // Call twice the replace is to solve the problem of the path in Windows
-            const pathEsm = pathUmdMay.replace("/umd/", "/esm/").replace("\\umd\\", "\\esm\\");
-            return { path: pathEsm };
-          });
-        },
-      },
-      {
-        // clipboard is ESM module and has `import.meta.url` in code
-        // use trick from https://github.com/evanw/esbuild/issues/1492
-        // to pre-process this into file path
-        name: "exclude-import-meta-url",
-        setup(build) {
-          build.onLoad({ filter: /clipboardy\/lib\/.*.js$/ }, async (args) => {
-            const contents = await readFile(args.path, "utf8");
-            const transformedContents = contents.replace(
-              /import\.meta\.url/g,
-              JSON.stringify(pathToFileURL(args.path)),
-            );
-            return { contents: transformedContents, loader: "ts" };
-          });
-        },
-      },
       {
         name: "qcfg-build",
         setup: (build) => {
@@ -697,6 +672,6 @@ async function getRawTsconfig(cwd: string, tsconfig?: string) {
     : undefined;
 }
 
-void runCli(__filename, __dirname, {
+void runCli(import.meta.filename, import.meta.dirname, {
   description: "Internal build tool",
 });

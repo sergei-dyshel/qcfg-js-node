@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Personal library for Node.js",
   "main": "src/index.ts",
+  "type": "module",
   "bin": {
     "qcfg-build": "./dist/tools/qcfg-build",
     "qcfg-resolve-package": "./dist/tools/qcfg-resolve-package"
