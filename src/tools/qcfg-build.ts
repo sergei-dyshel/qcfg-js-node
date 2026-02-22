@@ -145,7 +145,13 @@ export class WatchCommand extends BaseBuildCommand {
   static override strict = false;
   static override aliases = ["w"];
 
-  static override flags = flagsInput({});
+  static override flags = flagsInput({
+    run: Flags.string({
+      description:
+        "Run command after each rebuild ({} will be replaced by target and source map paths)",
+      char: "r",
+    }),
+  });
 
   static override args = argsInput({
     targets: Args.string({
@@ -161,6 +167,7 @@ export class WatchCommand extends BaseBuildCommand {
       verbose: this.verbose > 1,
       rebuildLogLevel: LogLevel.INFO,
       watch: true,
+      watchRun: this.flags.run,
     });
     await context.watch();
     await waitForever();
@@ -406,6 +413,10 @@ class Target {
     return this.options.addJs ? this.outNoExt + ".js" : this.outNoExt;
   }
 
+  get sourceMapPath() {
+    return this.outNoExt + ".js.map";
+  }
+
   async shouldRebuild() {
     const buildScriptStats = await stat(process.argv[1]);
     const buildScriptTs = buildScriptStats.mtimeMs;
@@ -469,7 +480,7 @@ class Target {
     assert(bundleText.includes(expectedSourceMapAnnotation));
     bundleText = bundleText.replace(
       expectedSourceMapAnnotation,
-      "//# sourceMappingURL=" + basename(this.outNoExt) + ".js.map",
+      "//# sourceMappingURL=" + basename(this.sourceMapPath),
     );
     await writeFile(this.out, bundleText);
     if (this.options.executable) {
@@ -485,7 +496,7 @@ class Target {
       const absPath = join(this.sourceRoot, path);
       return relPath(dirname(this.out), absPath);
     });
-    await writeFile(this.outNoExt + ".js.map", JSON.stringify(sourceMapJson));
+    await writeFile(this.sourceMapPath, JSON.stringify(sourceMapJson));
 
     const metafileName = this.outNoExt + ".metafile.json";
     writeFileSync(metafileName, JSON.stringify(metafile, null, 2));
@@ -513,6 +524,7 @@ async function createEsbuildContext(
     analyze: boolean;
     verbose: boolean;
     watch?: boolean;
+    watchRun?: string;
     dry: boolean;
     rebuildLogLevel: LogLevel;
   },
@@ -600,14 +612,14 @@ async function createEsbuildContext(
         name: "qcfg-build",
         setup: (build) => {
           build.onStart(() => {
-            if (options.watch) console.log("[watch] build started");
+            if (options.watch) logger.warn("build started");
           });
           build.onEnd(async (result) => {
             if (result.errors.length > 0) {
               if (options.watch) logger.error("Build finished with errors");
               return;
             }
-            if (options.watch) console.log("[watch] build finished");
+            if (options.watch) logger.warn("build finished");
             assertNotNull(result.metafile);
             assert(
               result.outputFiles!.length === targets.length * 2,
@@ -624,6 +636,17 @@ async function createEsbuildContext(
 
             if (options.analyze) {
               logger.info(await esbuild.analyzeMetafile(result.metafile, { color: true }));
+            }
+
+            if (options.watchRun) {
+              for (const target of targets) {
+                const cmd = options.watchRun.replaceAll(
+                  "{}",
+                  `${target.out} ${target.sourceMapPath}`,
+                );
+                logger.info(`Running: ${cmd}`);
+                await run(cmd, { shell: true, cwd: options.cwd });
+              }
             }
           });
         },
