@@ -323,8 +323,7 @@ class Generator {
       console.log(dedent`
       Now run these commands to reload completion function:
 
-        unfunction ${completionFunc}
-        source ${this.dstPath}
+        unfunction ${completionFunc} && autoload -U ${this.dstPath}
       `);
     }
   }
