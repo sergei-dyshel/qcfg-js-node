@@ -528,11 +528,11 @@ async function createEsbuildContext(
 ) {
   const nodeArgs = getRunNodeArgs(options);
   const nodeArgsStr = nodeArgs.join(" ");
-  const nodeShebang =
-    // see https://sambal.org/2014/02/passing-options-node-shebang-line/
-    `#!/bin/bash\n":" //# comment; exec /usr/bin/env node ${nodeArgsStr} \${INSPECT:+--inspect} \${INSPECT_BRK:+--inspect-brk} \${TRACE_WARNINGS:+--trace-warnings} "$0" "$@"` +
-    // see https://github.com/evanw/esbuild/issues/1921#issuecomment-3453406735
-    "\nimport { createRequire } from 'module'; const require = createRequire(import.meta.url)";
+  // see https://sambal.org/2014/02/passing-options-node-shebang-line/
+  const nodeShebang = `#!/bin/bash\n":" //# comment; exec /usr/bin/env node ${nodeArgsStr} \${INSPECT:+--inspect} \${INSPECT_BRK:+--inspect-brk} \${TRACE_WARNINGS:+--trace-warnings} "$0" "$@"`;
+  // see https://github.com/evanw/esbuild/issues/1921#issuecomment-3453406735
+  const dynamicRequire =
+    "import { createRequire } from 'module'; const require = createRequire(import.meta.url)";
 
   const external = [
     "esbuild",
@@ -569,11 +569,9 @@ async function createEsbuildContext(
     outdir: OUT_DIR,
     outbase: SRC_DIR,
     entryNames: "[dir]/[name]",
-    banner: options.vscodeExt
-      ? undefined
-      : {
-          js: nodeShebang,
-        },
+    banner: {
+      js: options.vscodeExt ? dynamicRequire : nodeShebang + "\n" + dynamicRequire,
+    },
     bundle: true,
     format: "esm",
     platform: "node",
