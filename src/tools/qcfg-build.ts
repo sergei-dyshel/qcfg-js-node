@@ -547,7 +547,25 @@ async function createEsbuildContext(
 
   if (options.vscodeExt || options.vscodeMock) external.push("vscode");
 
-  const plugins: esbuild.Plugin[] = [];
+  const plugins: esbuild.Plugin[] = [
+    // work in progress: need to more fixes to make this work
+    {
+      name: "filename_dirname_replacer",
+      setup(build) {
+        build.onLoad({ filter: /.*\/bindings\/bindings.js/ }, async ({ path: filePath }) => {
+          let contents = await readFile(filePath, "utf8");
+          contents = contents
+            .replace("__dirname", "import.meta.dirname")
+            .replace("__filename", "import.meta.filename");
+          return {
+            contents,
+            loader: "js",
+          };
+        });
+      },
+    },
+  ];
+
   if (options.vscodeMock) {
     plugins.push({
       name: "vscode-mock",
