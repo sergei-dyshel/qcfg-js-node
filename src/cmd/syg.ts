@@ -28,6 +28,9 @@ const commonFlags = flagsInput({
   cwd: Flags.string({ char: "C", summary: "Change to directory" }),
 });
 
+/**
+ * Base for all commands except for `init`.
+ */
 abstract class RootCommand extends BaseCommandWithVerbosity {
   declare protected flags: CommandFlags<typeof RootCommand>;
   declare protected args: CommandArgs<typeof RootCommand>;
@@ -36,6 +39,11 @@ abstract class RootCommand extends BaseCommandWithVerbosity {
   static override baseFlags = flagsInput({
     ...BaseCommandWithVerbosity.baseFlags,
     ...commonFlags,
+    rootOnly: Flags.boolean({
+      summary:
+        "Require command to be run from in Syg directory root." +
+        " Otherwise can be run in nested directories too.",
+    }),
     silent: Flags.boolean({
       summary: "Do not fail if not in Syg directory, just silently exit",
       char: "S",
@@ -49,6 +57,7 @@ abstract class RootCommand extends BaseCommandWithVerbosity {
     try {
       this.syg = await Syg.detect({
         cwd: this.flags.cwd,
+        rootOnly: this.flags.rootOnly,
         gitVerbose: (this.flags.verbose ?? 0) >= 2,
       });
     } catch (err) {

@@ -99,18 +99,21 @@ export class Syg {
   }
 
   /**
-   * Find syg root directory in current or parent directories of {@link Syg.BaseOptions.cwd}.
+   * Find syg root directory in {@link Syg.BaseOptions.cwd} (current directory) or parent directories
+   * if `readOnly` not set.
    *
    * Throw error if not found.
    */
-  static async detect(options?: Syg.BaseOptions): Promise<Syg> {
-    let root: string;
-    try {
-      root = await Git.RevParse.showToplevel({ cwd: options?.cwd });
-    } catch (err) {
-      throw this.NoSygDir.wrap(err, "Not a git repo");
+  static async detect(options?: Syg.BaseOptions & { rootOnly?: boolean }): Promise<Syg> {
+    let root = options?.cwd;
+    if (!options?.rootOnly) {
+      try {
+        root = await Git.RevParse.showToplevel({ cwd: options?.cwd });
+        logger.debug(`Git repo root: ${root}`);
+      } catch (err) {
+        throw this.NoSygDir.wrap(err, "Not a git repo");
+      }
     }
-    logger.debug(`Git repo root: ${root}`);
     const syg = new Syg({ ...options, root });
     await syg.checkSygGitDir();
     return syg;
