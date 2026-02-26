@@ -45,6 +45,7 @@ declare global {
  * Implementation borrowed from https://github.com/sindresorhus/callsites/blob/main/index.js.
  */
 function getCallsites() {
+  // eslint-disable-next-line @typescript-eslint/unbound-method
   const _prepareStackTrace = Error.prepareStackTrace;
   try {
     let result: NodeJS.CallSite[] = [];
