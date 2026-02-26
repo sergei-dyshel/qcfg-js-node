@@ -1,38 +1,21 @@
 import { LoggableError } from "@sergei-dyshel/typescript/error";
-import { spawnSync } from "child_process";
-import { join } from "path";
+import { allowGlobalImports, importGlobalModule } from "./import";
 import type { Subprocess } from "./subprocess-ns";
-
-let globalRoot: string;
-
-function getGlobalRoot() {
-  if (!globalRoot) {
-    // TODO: move to subprocess module when it has spawnSync
-    const result = spawnSync("npm", ["root", "-g"], { stdio: "pipe", encoding: "utf8" });
-    globalRoot = result.stdout.trim();
-  }
-  return globalRoot;
-}
-
-function requireGlobalModule(name: string) {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-return
-    return require(join(getGlobalRoot(), name));
-  } catch (err) {
-    throw new GlobalModuleRequireError(`Failed to import global module ${name}`, { cause: err });
-  }
-}
 
 /**
  * Run POSIX exec call. See {@link https://www.npmjs.com/package/@triggi/native-exec}.
  */
-export function nativeExec(command: Subprocess.Command, newEnv?: Record<string, string>): never {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-  const nativeExec = requireGlobalModule("@triggi/native-exec");
-  if (typeof command === "string")
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-call
-    nativeExec("/bin/sh", newEnv, "-c", command);
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-call
+export async function nativeExec(
+  command: Subprocess.Command,
+  newEnv?: Record<string, string>,
+): Promise<never> {
+  // see https://github.com/olisto/native-exec/blob/master/index.js
+  allowGlobalImports();
+  const nativeExec =
+    await importGlobalModule<
+      (exec: string, env: Record<string, string> | undefined, args: string[]) => void
+    >("@triggi/native-exec");
+  if (typeof command === "string") nativeExec("/bin/sh", newEnv, ["-c", command]);
   else nativeExec(command[0], newEnv, command.slice(1));
   throw new Error("if reached here, native exec did not work");
 }
@@ -46,7 +29,9 @@ export function nativeExecRunner(
   command: Subprocess.Command,
   _?: Subprocess.RunOptions,
 ): Promise<Subprocess.RunResult> {
-  nativeExec(command);
+  void nativeExec(command);
+  // we will not get here anyway
+  return Promise.resolve(undefined as unknown as Subprocess.RunResult);
 }
 
 export class GlobalModuleRequireError extends LoggableError {}

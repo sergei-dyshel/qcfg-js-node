@@ -1,7 +1,6 @@
 import { dedent } from "@sergei-dyshel/typescript/string";
 import { initCliConfig, Ssh } from "../lib";
 import { RootLogger } from "../lib/logging";
-import { nativeExecRunner } from "../lib/native-exec";
 import {
   allOclifCommands,
   Args,
@@ -413,7 +412,8 @@ export class ExecCommand extends RootCommand {
     const result = await ssh.run(this.argv, {
       source: Syg.config.execSource,
       // execute commands with exec syscall
-      runner: nativeExecRunner,
+      // TODO: fix native exec
+      // runner: nativeExecRunner,
     });
     process.exit(result.exitCode ?? 0);
   }

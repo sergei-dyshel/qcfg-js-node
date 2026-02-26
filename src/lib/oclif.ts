@@ -19,14 +19,6 @@
  *   ```
  */
 
-import { canResolveLocalOrGlobal } from "./require";
-if (!canResolveLocalOrGlobal("typescript")) {
-  console.error(
-    'Oclif-based CLIs need "typescript" package to be installed globally.\nPlease run "npm install -g typescript"',
-  );
-  process.exit(1);
-}
-
 import {
   Args,
   Command,
