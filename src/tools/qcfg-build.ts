@@ -548,22 +548,22 @@ async function createEsbuildContext(
   if (options.vscodeExt || options.vscodeMock) external.push("vscode");
 
   const plugins: esbuild.Plugin[] = [
-    // work in progress: need to more fixes to make this work
-    {
-      name: "filename_dirname_replacer",
-      setup(build) {
-        build.onLoad({ filter: /.*\/bindings\/bindings.js/ }, async ({ path: filePath }) => {
-          let contents = await readFile(filePath, "utf8");
-          contents = contents
-            .replace("__dirname", "import.meta.dirname")
-            .replace("__filename", "import.meta.filename");
-          return {
-            contents,
-            loader: "js",
-          };
-        });
-      },
-    },
+    // currently unused
+    createEsbuildReplacerPlugin(
+      "filename_dirname_replacer",
+      /.*\/bindings\/bindings.js/,
+      (contents) =>
+        contents
+          .replace("__dirname", "import.meta.dirname")
+          .replace("__filename", "import.meta.filename"),
+    ),
+    // Oclif decides ESM/CJS based on file extension and defaults to CJS
+    // see https://github.com/oclif/oclif/issues/1985
+    createEsbuildReplacerPlugin(
+      "oclif-isESM-workaround",
+      /.*node_modules\/@oclif\/core\/lib\/module-loader.js/,
+      (contents) => contents.replaceAll("isESM = isPathModule(filePath)", "isESM = true"),
+    ),
   ];
 
   if (options.vscodeMock) {
@@ -658,6 +658,27 @@ async function createEsbuildContext(
 
   return esbuild.context(esbuildOptions);
 }
+
+function createEsbuildReplacerPlugin(
+  name: string,
+  filter: RegExp,
+  replacer: (_: string) => string,
+): esbuild.Plugin {
+  return {
+    name,
+    setup(build) {
+      build.onLoad({ filter }, async ({ path: filePath }) => {
+        let contents = await readFile(filePath, "utf8");
+        contents = replacer(contents);
+        return {
+          contents,
+          loader: "js",
+        };
+      });
+    },
+  };
+}
+
 async function getInputTimestamps(inputs: string[]) {
   return Promise.all(
     inputs.map(async (input) => {
