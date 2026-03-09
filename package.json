@@ -58,6 +58,8 @@
     "@sergei-dyshel/typescript": "*",
     "@stricli/auto-complete": "^1.2.6",
     "@stricli/core": "^1.2.6",
+    "@trpc/client": "^11.11.0",
+    "@trpc/server": "^11.11.0",
     "ansicolor": "^2.0.3",
     "axios": "^1.7.8",
     "chokidar": "^4.0.3",
