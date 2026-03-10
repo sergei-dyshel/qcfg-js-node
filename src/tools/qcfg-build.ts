@@ -540,6 +540,9 @@ async function createEsbuildContext(
     "deasync",
     // oclif inflates bundle by 10MB of typescript, which it doesn't use
     "typescript",
+    // es-git binary modules are not necessary as es-git will try to
+    // import *.node files directly
+    "es-git-*",
   ];
 
   const tsconfigRaw = await getRawTsconfig(options.cwd, options.tsconfig);
@@ -600,6 +603,10 @@ async function createEsbuildContext(
     mainFields: ["module", "main"],
     external,
     tsconfig,
+    loader: {
+      // make esbuild do not touch imports of *.node files, i.e. leave them as is
+      ".node": "file",
+    },
     tsconfigRaw,
     // preserve function and classes names so not to break reflection
     keepNames: true,
