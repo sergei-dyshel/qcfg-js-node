@@ -6,6 +6,7 @@ export * from "./disposable";
 export * from "./error";
 export * from "./misc";
 export * from "./open";
+export { optique } from "./optique-ns";
 export * from "./package-json";
 export * from "./process";
 export * from "./random";
