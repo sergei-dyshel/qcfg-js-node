@@ -1,6 +1,7 @@
 export * from "./abort-signal";
 export * from "./async-context";
 export * from "./clipboard";
+export { Cmd } from "./cmdline-builder-ns";
 export * from "./config-tools";
 export * from "./disposable";
 export * from "./error";
