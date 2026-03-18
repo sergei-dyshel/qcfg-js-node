@@ -25,7 +25,7 @@
  * ```
  */
 
-import { kebabCase } from "@sergei-dyshel/typescript/string";
+import { camelCase, kebabCase } from "@sergei-dyshel/typescript/string";
 
 /**
  * Specification of mapping from command line long option name to handler that describes how to
@@ -51,34 +51,41 @@ export function extend<S1 extends Schema, S2 extends Schema>(s1?: S1, s2?: S2): 
 }
 
 export function boolean(options?: BooleanOptions): Handler<boolean> {
-  return (name, value) => emitBool(name, value, options);
+  return (name, value, defaultOptions) => emitBool(name, value, { ...options, ...defaultOptions });
 }
 
 export function string(options?: CommonArgOptions): Handler<string> {
-  return (name, value) => (value ? emitArg(name, value, options) : []);
+  return (name, value, defaultOptions) =>
+    value ? emitArg(name, value, { ...options, ...defaultOptions }) : [];
 }
 
 export function booleanString(
   options?: CommonArgOptions & BooleanOptions,
 ): Handler<string | boolean> {
-  return (name, value) => {
-    if (typeof value === "string") return emitArg(name, value, options);
-    return emitBool(name, value, options);
+  return (name, value, defaultOptions) => {
+    if (typeof value === "string") return emitArg(name, value, { ...options, ...defaultOptions });
+    return emitBool(name, value, { ...options, ...defaultOptions });
   };
 }
 
 export function number(options?: CommonArgOptions): Handler<number> {
-  return (name, value) => (value ? emitArg(name, value.toString(), options) : []);
+  return (name, value, defaultOptions) =>
+    value ? emitArg(name, value.toString(), { ...options, ...defaultOptions }) : [];
 }
 
 export function count(options?: CountOptions): Handler<number> {
-  return (name, value) => (value ? emitCount(name, value, options) : []);
+  return (name, value, defaultOptions) =>
+    value ? emitCount(name, value, { ...options, ...defaultOptions }) : [];
 }
 
-export function build<S extends Schema>(schema?: S, data?: Data<S>): string[] {
+export function build<S extends Schema>(
+  schema?: S,
+  data?: Data<S>,
+  defaultOptions?: CommonOptions,
+): string[] {
   if (!data) return [];
   return Object.entries(schema ?? {}).flatMap(([name, handler]) =>
-    (handler as Handler<any>)(name, data[name]),
+    (handler as Handler<any>)(name, data[name], defaultOptions),
   );
 }
 
@@ -108,7 +115,11 @@ export interface BooleanOptions extends CommonOptions {
 
 type ArgType = string | number | boolean | string[] | number[];
 
-type Handler<A extends ArgType> = (name: string, value: A | undefined) => string[];
+type Handler<A extends ArgType> = (
+  name: string,
+  value: A | undefined,
+  defaultOptions?: CommonOptions,
+) => string[];
 
 type ToHandler<T> = T extends ArgType ? Handler<T> : never;
 
@@ -116,18 +127,23 @@ type FromHandler<T> = T extends Handler<infer A> ? A : never;
 
 type AnyHandler = ToHandler<ArgType>;
 
+/** Common options for all flags */
 interface CommonOptions {
   /** Custom option name, must be already in kebab-case */
   custom?: string;
+
+  /** Use camelCase for argument names, instead of the default kebal-case */
+  camelCase?: boolean;
 }
 
+/** Common options for flags with arguments */
 interface CommonArgOptions extends CommonOptions {
   /** Emit argument as `--name=value` instead of `--name value` */
   equals?: boolean;
 }
 
 function emitName(name: string, options?: CommonOptions, prefix = ""): string {
-  return options?.custom ?? "--" + prefix + kebabCase(name);
+  return options?.custom ?? "--" + prefix + (options?.camelCase ? camelCase : kebabCase)(name);
 }
 
 function emitArg(name: string, value: string, options?: CommonArgOptions): string[] {

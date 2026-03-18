@@ -70,6 +70,23 @@ void suite("cmdline-builder", () => {
     );
   });
 
+  void test("default kebabCase", () => {
+    assertDeepEqual(
+      Cmd.build(
+        Cmd.schema({
+          stringFlag: Cmd.string(),
+          boolFlag: Cmd.boolean(),
+        }),
+        {
+          stringFlag: "value",
+          boolFlag: true,
+        },
+        { camelCase: true },
+      ),
+      ["--stringFlag", "value", "--boolFlag"],
+    );
+  });
+
   void suite("count argument", () => {
     void test("count argument with full name", () => {
       assertDeepEqual(
