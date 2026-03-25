@@ -59,6 +59,13 @@ export function string(options?: CommonArgOptions): Handler<string> {
     value ? emitArg(name, value, { ...options, ...defaultOptions }) : [];
 }
 
+export function stringArray(options?: CommonArgOptions): Handler<string[]> {
+  return (name, value, defaultOptions) =>
+    value && value.length > 0
+      ? value.flatMap((v) => emitArg(name, v, { ...options, ...defaultOptions }))
+      : [];
+}
+
 export function booleanString(
   options?: CommonArgOptions & BooleanOptions,
 ): Handler<string | boolean> {
@@ -128,7 +135,7 @@ type FromHandler<T> = T extends Handler<infer A> ? A : never;
 type AnyHandler = ToHandler<ArgType>;
 
 /** Common options for all flags */
-interface CommonOptions {
+export interface CommonOptions {
   /** Custom option name, must be already in kebab-case */
   custom?: string;
 
