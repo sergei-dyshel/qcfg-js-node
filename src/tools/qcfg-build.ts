@@ -251,7 +251,7 @@ export class RunCommand extends BaseRunCommand {
     logger.info("Running: ", shlex.join(fullCmd));
     const result = await run(fullCmd);
     if (result.exitCode !== 0) {
-      if (this.flags.deleteIfFails ?? true) {
+      if (this.flags.deleteIfFails ?? false) {
         logger.info(`Deleting ${target.out} because command failed`);
         await unlink(target.out);
       }
