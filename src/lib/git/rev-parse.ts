@@ -87,6 +87,11 @@ export async function hash(
   return result.stdout!.trimEnd();
 }
 
+/**
+ * `git rev-parse HEAD`
+ *
+ * Get the commit hash of HEAD.
+ */
 export async function head(options?: RunOptions) {
   return hash(HEAD, { ...options, check: true, verify: true, quiet: true });
 }

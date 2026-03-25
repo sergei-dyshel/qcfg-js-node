@@ -228,7 +228,7 @@ export function clone(
     "clone",
     [repository, ...(options?.directory ? [options.directory] : [])],
     {},
-    options,
+    deepMerge(logByDefault, options),
   );
 }
 
@@ -623,9 +623,10 @@ export async function push(
 /**
  * `git merge-base`
  *
+ * This is generic version. For specific functionality, use {@link isAncestor} or {@link mergeBase}.}
  * See {@link https://git-scm.com/docs/git-merge-base}.
  */
-export async function mergeBase(
+export async function mergeBaseRaw(
   args: string[],
   options?: {
     /**
@@ -644,6 +645,15 @@ export async function mergeBase(
 }
 
 /**
+ * `git merge-base <commit1> <commit2>`
+ *
+ * Finds the best common ancestor(s) between two commits to use in a three-way merge.
+ */
+export async function mergeBase(commit1: string, commit2: string, options?: RunOptions) {
+  return (await mergeBaseRaw([commit1, commit2], options)).stdout!.trimEnd();
+}
+
+/**
  * `git merge-base --is-ancestor`
  *
  * Returns if <commit1> is an ancestor of <commit2>.
@@ -652,7 +662,7 @@ export async function mergeBase(
  * {@link https://git-scm.com/docs/git-merge-base#Documentation/git-merge-base.txt---is-ancestor}.
  */
 export async function isAncestor(commit1: string, commit2: string, options?: RunOptions) {
-  const result = await mergeBase(
+  const result = await mergeBaseRaw(
     [commit1, commit2],
     deepMerge({ ...options, isAncestor: true }, { run: { allowedExitCodes: [0, 1] } }),
   );
