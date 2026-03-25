@@ -5,8 +5,15 @@
       "name": "Attach",
       "request": "attach",
       "skipFiles": ["<node_internals>/**"],
+      "type": "node"
+    },
+    {
+      "name": "Attach (remote)",
+      "request": "attach",
+      "skipFiles": ["<node_internals>/**"],
       "type": "node",
-      "continueOnAttach": true
+      "port": 9230,
+      "sourceMaps": true
     }
   ]
 }
