@@ -614,7 +614,7 @@ async function createEsbuildContext(
     minify: options.analyze,
     lineLimit: 100,
     color: true,
-    logLevel: options.verbose ? "info" : "warning",
+    logLevel: options.verbose ? "verbose" : "warning",
     plugins: [
       ...plugins,
       {
