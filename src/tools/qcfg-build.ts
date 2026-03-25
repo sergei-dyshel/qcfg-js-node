@@ -535,6 +535,11 @@ async function createEsbuildContext(
     "import { createRequire } from 'module'; const require = createRequire(import.meta.url)";
 
   const external = [
+    // do not create copies of *.node files in dist
+    "*.node",
+    // bindings does not support ESM and it not convertable
+    "bindings",
+    // any modules that are used by tools only can be made external
     "esbuild",
     // required but not used by `http-cookie-agent` used by `NodeJS-midway`
     "deasync",
@@ -550,15 +555,24 @@ async function createEsbuildContext(
 
   if (options.vscodeExt || options.vscodeMock) external.push("vscode");
 
+  const betterSqlite3path = pathJoin(
+    dirname(resolvePackagePath("better-sqlite3", process.cwd())!),
+    "build",
+    "Release",
+    "better_sqlite3.node",
+  );
+
   const plugins: esbuild.Plugin[] = [
-    // currently unused
+    // avoid using require('bindings') - unsupported with ESM
+    // instead, provide *.node path manually
     createEsbuildReplacerPlugin(
-      "filename_dirname_replacer",
-      /.*\/bindings\/bindings.js/,
+      "better-sqlite3-avoid-bindings",
+      /.*node_modules\/better-sqlite3\/lib\/database.js/,
       (contents) =>
-        contents
-          .replace("__dirname", "import.meta.dirname")
-          .replace("__filename", "import.meta.filename"),
+        contents.replaceAll(
+          "let DEFAULT_ADDON;",
+          `let DEFAULT_ADDON = require("${betterSqlite3path}");`,
+        ),
     ),
     // Oclif decides ESM/CJS based on file extension and defaults to CJS
     // see https://github.com/oclif/oclif/issues/1985
