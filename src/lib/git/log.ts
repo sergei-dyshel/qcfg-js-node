@@ -1,11 +1,17 @@
 import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
 import { assert } from "@sergei-dyshel/typescript/error";
+import { pick } from "@sergei-dyshel/typescript/object";
+import { removeSuffix } from "@sergei-dyshel/typescript/string";
 import * as Cmd from "../cmdline-builder";
 import { type RunOptions, noCheck, runCommand, withOutErr } from "./common";
 
-type FieldType<T extends string> = T extends `${string}Date` ? Date : string;
+type ParseFieldNames = keyof typeof LOG_FORMAT_FOR_PARSE;
+type FieldType<T extends FieldName> = T extends `${string}Date` ? Date : string;
+type FieldName<T extends ParseFieldNames = ParseFieldNames> = T extends `${infer B}DateStrictIso`
+  ? `${B}Date`
+  : T;
 
-export type Entry = { [K in keyof typeof LOG_FORMAT]: FieldType<K> };
+export type Entry = { [K in FieldName]: FieldType<K> };
 
 export interface LogOptions {
   /** Limit the number of commits to output. */
@@ -25,6 +31,8 @@ export interface LogOptions {
 
   /** Show commits older than a specific date (commit date) */
   before?: DateArgType;
+
+  color?: "always" | "never" | "auto";
 }
 
 /**
@@ -54,6 +62,7 @@ export async function raw(
       fixedStrings: Cmd.boolean(),
       after: Cmd.string({ equals: true }),
       before: Cmd.string({ equals: true }),
+      color: Cmd.string({ equals: true }),
     }),
     { ...options, after: convertDate(options?.after), before: convertDate(options?.before) },
   );
@@ -64,8 +73,8 @@ export async function parse(
   args?: string | string[],
   options?: LogOptions & RunOptions,
 ): Promise<Entry[]> {
-  const keys = Object.keys(LOG_FORMAT);
-  const formatStr = Object.values(LOG_FORMAT).join("%x01");
+  const keys = Object.keys(LOG_FORMAT_FOR_PARSE);
+  const formatStr = Object.values(LOG_FORMAT_FOR_PARSE).join("%x01");
   const result = await raw(args, {
     ...deepMerge(options, withOutErr, noCheck),
     format: `format:${formatStr}`,
@@ -81,22 +90,62 @@ export async function parse(
       `Git logline does not match requested format: ${commitOut}`,
     );
     return Object.fromEntries(
-      keys.map((key, i) => [key, key.endsWith("Date") ? new Date(fields[i]) : fields[i]]),
+      keys.map((key, i) =>
+        key.endsWith("DateStrictIso")
+          ? [removeSuffix(key, "StrictIso"), new Date(fields[i])]
+          : [key, fields[i]],
+      ),
     ) as Entry;
   });
 }
 
-const LOG_FORMAT = {
+/**
+ * Git log format placeholders
+ *
+ * See {@link https://git-scm.com/docs/git-log#_pretty_formats}
+ */
+export const LOG_FORMAT = {
   hash: "%H",
+  /** Abbreviated commit hash */
+  abbrevHash: "%h",
   authorName: "%an",
   authorEmail: "%ae",
-  authorDate: "%aI",
+  /** Author email local-part (the part before the @ sign) */
+  authorEmailLocal: "%al",
+  /** Author date, short format (YYYY-MM-DD) */
+  authorDateShort: "%as",
+  /** Author date (format respects --date= option) */
+  authorDate: "%ad",
+  /** Author date, strict ISO 8601 format */
+  authorDateStrictIso: "%aI",
   subject: "%s",
   body: "%b",
   committerName: "%cn",
   committerEmail: "%ce",
-  committerDate: "%cI",
+  /** Committer date, strict ISO 8601 format */
+  committerDateStrictIso: "%cI",
+  /** Committer date (format respects --date= option) */
+  commitDate: "%cd",
+
+  green: "%Cgreen",
+  red: "%Cred",
+  blue: "%Cblue",
+  reset: "%Creset",
 } as const;
+
+/** Format placeholders to use for parsing git log */
+const LOG_FORMAT_FOR_PARSE = pick(
+  LOG_FORMAT,
+  "hash",
+  "authorName",
+  "authorEmail",
+  "authorDateStrictIso",
+  "subject",
+  "body",
+  "committerName",
+  "committerEmail",
+  "committerDateStrictIso",
+);
 
 type DateArgType = string | Date;
 
