@@ -60,6 +60,7 @@ export class Instance {
   statusUpstream = this.wrap(statusUpstream);
   branch = this.wrap(branch);
   branchList = this.wrap(branchList);
+  currentBranch = this.wrap(currentBranch);
   commitExists = this.wrap(commitExists);
   commitExistsOnRemote = this.wrap(commitExistsOnRemote);
   checkout = this.wrap(checkout);
@@ -372,12 +373,12 @@ export async function commit(
  */
 export async function statusRaw(
   args: Arrayable<string>,
-  options?: RunOptions & {
+  options?: StatusOptions & {
     porcelain?: boolean;
     nullTerminated?: boolean;
-  },
+  } & RunOptions,
 ) {
-  return runCommand("status", args, {}, options);
+  return runCommand("status", args, statusSchema, options);
 }
 
 export enum StatusUpstream {
@@ -404,6 +405,18 @@ export async function statusUpstream(
   throw new Error.Other("Can not determite status against upstream", { data: [result.stdout!] });
 }
 
+export interface StatusOptions {
+  /**
+   * Specify the handling of untracked files (default - "all");
+   *
+   * - "no" - Show no untracked files.
+   * - "normal" - Show untracked files and directories.
+   * - "all" - Also show individual files in untracked directories.
+   *   https://git-scm.com/docs/git-status#Documentation/git-status.txt---untracked-filesmode
+   */
+  untrackedFiles?: "no" | "normal" | "all";
+}
+
 /**
  * `git status --porcelain -z`
  *
@@ -411,7 +424,7 @@ export async function statusUpstream(
  *
  * See {@link statusRaw}
  */
-export async function status(options?: RunOptions): Promise<StatusEntry[]> {
+export async function status(options?: StatusOptions & RunOptions): Promise<StatusEntry[]> {
   const result = await statusRaw(undefined, {
     ...deepMerge(options, withOutErr),
     porcelain: true,
@@ -420,6 +433,10 @@ export async function status(options?: RunOptions): Promise<StatusEntry[]> {
   const lines = splitOutput(result.stdout!, true /* nullTerminated */);
   return lines.map((line) => line);
 }
+
+const statusSchema = Cmd.schema({
+  untrackedFiles: Cmd.string(),
+});
 
 /**
  * `git branch`
@@ -452,6 +469,19 @@ export async function branchList(
     deepMerge(options, withOutErr),
   );
   return splitOutput(result.stdout!);
+}
+
+/**
+ * `git branch --show-current`
+ *
+ * See {@link https://git-scm.com/docs/git-branch#Documentation/git-branch.txt---show-current}
+ *
+ * Returns name of current branch or `undefined` if not on branch.
+ */
+export async function currentBranch(options?: RunOptions) {
+  const result = await runCommand("branch", ["--show-current"], {}, deepMerge(options, withOutErr));
+  const out = result.stdout!;
+  return out === "" ? undefined : out.trimEnd();
 }
 
 export async function commitExists(hash: string, options?: RunOptions) {
@@ -711,6 +741,15 @@ export async function lsFiles(
   } & RunOptions,
 ) {
   return runCommand("ls-files", normalizeArray(files), lsFilesSchema, options);
+}
+
+/**
+ * `git stash`
+ *
+ * https://git-scm.com/docs/git-stash
+ */
+export async function stash(args: string[], options?: RunOptions) {
+  return runCommand("stash", args, {}, deepMerge(logByDefault, options));
 }
 
 const branchSchema = Cmd.schema({
