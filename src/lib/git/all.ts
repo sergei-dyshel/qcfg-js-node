@@ -74,9 +74,12 @@ export class Instance {
   mergeBase = this.wrap(mergeBase);
   isAncestor = this.wrap(isAncestor);
 
+  // REFACTOR: remove raw function
   revParseRaw = this.wrap(RevParse.raw);
   revParse = this.wrap(RevParse.hash);
+  // REFACTOR: rename to just head
   revParseHead = this.wrap(RevParse.head);
+  upstreamBranch = this.wrap(RevParse.upstreamBranch);
   showToplevel = this.wrap(RevParse.showToplevel);
   resolveGitDir = this.wrap(RevParse.resolveGitDir);
   gitDir = this.wrap(RevParse.gitDir);

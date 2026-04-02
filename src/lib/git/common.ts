@@ -179,4 +179,18 @@ export const noCheck = {
     check: false,
   },
 } as const;
+
+/**
+ * Names the commit on which you based the changes in the working tree.
+ *
+ * https://git-scm.com/docs/git-rev-parse#Documentation/git-rev-parse.txt-HEAD
+ */
 export const HEAD = "HEAD";
+
+/**
+ * Records the branch which you fetched from a remote repository with your last git fetch
+ * invocation.
+ *
+ * https://git-scm.com/docs/git-rev-parse#Documentation/git-rev-parse.txt-FETCHHEAD
+ */
+export const FETCH_HEAD = "FETCH_HEAD";

@@ -39,6 +39,21 @@ export interface Options {
    * is no working tree, report an error.
    */
   showToplevel?: boolean;
+
+  /**
+   * A non-ambiguous short name of the objects name.
+   *
+   * https://git-scm.com/docs/git-rev-parse#Documentation/git-rev-parse.txt---abbrev-refstrictloose
+   */
+  abbrevRef?: boolean;
+
+  /**
+   * Usually the object names are output in SHA-1 form (with possible ^ prefix); this option makes
+   * them output in a form as close to the original input as possible.
+   *
+   * https://git-scm.com/docs/git-rev-parse#Documentation/git-rev-parse.txt---symbolic
+   */
+  symbolic?: boolean;
 }
 
 /**
@@ -59,6 +74,8 @@ export async function raw(args?: string | string[], options?: Options & RunOptio
       resolveGitDir: Cmd.string(),
       pathFormat: Cmd.string({ equals: true }),
       showToplevel: Cmd.boolean(),
+      abbrevRef: Cmd.boolean(),
+      symbolic: Cmd.boolean(),
     },
     options,
   );
@@ -94,6 +111,26 @@ export async function hash(
  */
 export async function head(options?: RunOptions) {
   return hash(HEAD, { ...options, check: true, verify: true, quiet: true });
+}
+
+/**
+ * `git rev-parse --abbrev-ref --symbolic @{upstream}`
+ *
+ * Remote-tracking branch or `undefined`
+ */
+export async function upstreamBranch(options?: RunOptions) {
+  const result = await raw(
+    ["@{upstream}"],
+    deepMerge<Options & RunOptions>(options, withOutErr, {
+      abbrevRef: true,
+      symbolic: true,
+      run: { check: false },
+    }),
+  );
+  if (result.exitCode === 0) return result.stdout!.trimEnd();
+  if (result.exitCode === 128 && result.stderr!.includes("no upstream configured for branch"))
+    return undefined;
+  throw result.checkError();
 }
 
 /**
