@@ -105,6 +105,8 @@ export class Instance {
   logRaw = this.wrap(Log.raw);
   logParse = this.wrap(Log.parse);
 
+  clean = this.wrap(clean);
+
   // REFACTOR: add rest of git commands
 
   // TYPING: only accept functions with last parameter type extending RunOptions
@@ -755,6 +757,55 @@ export async function stash(args: string[], options?: RunOptions) {
   return runCommand("stash", args, {}, deepMerge(logByDefault, options));
 }
 
+export interface CleanOptions {
+  /** Be quiet, only report errors, but not the files that are successfully removed. */
+  quiet?: boolean;
+
+  /** Don’t actually remove anything, just show what would be done */
+  dryRun?: boolean;
+
+  /**
+   * Normally, when no <pathspec> is specified, git clean will not recurse into untracked
+   * directories to avoid removing too much. Specify -d to have it recurse into such directories as
+   * well. If a <pathspec> is specified, -d is irrelevant; all untracked files matching the
+   * specified paths (with exceptions for nested git directories mentioned under --force) will be
+   * removed.
+   */
+  removeDirectories?: boolean;
+
+  /**
+   * If the Git configuration variable clean.requireForce is not set to false, git clean will refuse
+   * to delete files or directories unless given -f. Git will refuse to modify untracked nested git
+   * repositories (directories with a .git subdirectory) unless a second -f is given.
+   */
+  force?: boolean;
+
+  /**
+   * Don’t use the standard ignore rules (see gitignore[5]), but still use the ignore rules given
+   * with -e options from the command line. This allows removing all untracked files, including
+   * build products. This can be used (possibly in conjunction with git restore or git reset) to
+   * create a pristine working directory to test a clean build.
+   *
+   * https://git-scm.com/docs/git-clean#Documentation/git-clean.txt--x
+   */
+  ignored?: boolean;
+
+  /**
+   * Remove only files ignored by Git. This may be useful to rebuild everything from scratch, but
+   * keep manually created files.
+   */
+  ignoredOnly?: boolean;
+}
+
+/**
+ * `git clean`
+ *
+ * https://git-scm.com/docs/git-clean
+ */
+export async function clean(pathspecs: string[], options?: CleanOptions & RunOptions) {
+  return runCommand("clean", pathspecs, cleanSchema, deepMerge(logByDefault, options));
+}
+
 const branchSchema = Cmd.schema({
   /**
    * Set up <branch-name>'s tracking information so <upstream> is considered <branch-name>'s
@@ -789,4 +840,11 @@ const lsFilesSchema = Cmd.schema({
   cached: Cmd.boolean(),
   stage: Cmd.boolean(),
   others: Cmd.boolean(),
+});
+
+const cleanSchema = Cmd.schema({
+  removeDirectories: Cmd.boolean({ custom: "-d" }),
+  force: Cmd.boolean(),
+  ignored: Cmd.boolean({ custom: "-x" }),
+  ignoredOnly: Cmd.boolean({ custom: "-X" }),
 });
