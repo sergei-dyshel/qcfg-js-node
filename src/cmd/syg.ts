@@ -311,6 +311,16 @@ export class SyncCommand extends RootCommand {
       multiple: true,
       multipleNonGreedy: true,
     }),
+
+    untracked: Flags.boolean({
+      summary: "Clean untracked files on remote after the sync",
+      char: "u",
+    }),
+
+    force: Flags.boolean({
+      summary: "Force push even if there are no changes",
+      char: "f",
+    }),
   });
 
   static override args = argsInput({
@@ -320,7 +330,12 @@ export class SyncCommand extends RootCommand {
   });
 
   override async run() {
-    const updated = await this.syg.sync({ remotes: this.argv, pathspecs: this.flags.path });
+    const updated = await this.syg.sync({
+      remotes: this.argv,
+      pathspecs: this.flags.path,
+      cleanUntracked: this.flags.untracked,
+      forcePush: this.flags.force,
+    });
     if (!updated) logger.warn("No remotes were updated");
   }
 }

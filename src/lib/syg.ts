@@ -351,12 +351,14 @@ export class Syg {
    *
    * Return if any of remotes were indeed updated.
    */
-  async sync(options?: {
-    /** Remotes to sync. If not given will sync default remote. */
-    remotes?: string[];
-    /** Only sync these file paths/pathspecs. */
-    pathspecs?: string[];
-  }): Promise<boolean> {
+  async sync(
+    options?: Syg.SyncOptions & {
+      /** Remotes to sync. If not given will sync default remote. */
+      remotes?: string[];
+      /** Only sync these file paths/pathspecs. */
+      pathspecs?: string[];
+    },
+  ): Promise<boolean> {
     const remotesToSync = await this.checkRemotes(options?.remotes);
     // make syg comit history as local repo
     const head = await this.git.revParseHead();
@@ -409,7 +411,7 @@ export class Syg {
     const results = await mapAsync(remotesToSync, (remote) =>
       AsyncContext.run(
         remotesToSync.length > 1 ? prefixStd(`{${remote}}`.padEnd(maxRemoteLen + 6)) : undefined,
-        () => this.internalSync(remote, expectedRemoteHead),
+        () => this.internalSync(remote, expectedRemoteHead, options),
       ),
     );
 
@@ -417,7 +419,11 @@ export class Syg {
     return results.some((updated) => updated);
   }
 
-  private async internalSync(remote: string, expectedRemoteHead: string) {
+  private async internalSync(
+    remote: string,
+    expectedRemoteHead: string,
+    options?: Syg.SyncOptions,
+  ) {
     logger.info(`Syncing ${remote}`);
     const remoteHead = await this.sygGit.revParse(`remotes/${remote}/${BRANCH}`, {
       verify: true,
@@ -433,7 +439,7 @@ export class Syg {
       cached: true,
       stat: true,
     });
-    if (remoteHead === expectedRemoteHead) {
+    if (!options?.forcePush && remoteHead === expectedRemoteHead) {
       // if there are no changes on top of normal repo head, push anyway
       logger.info("Remote is already up to date, not pushing");
       return false;
@@ -448,6 +454,11 @@ export class Syg {
     const remoteInfo = await this.getRemoteInfo(remote);
     const remoteGit = await this.remoteGit(remoteInfo);
     await remoteGit.reset([], { hard: true, quiet: !this.gitVerbose });
+
+    // run `git clean -df` to remove dangling untracked files on remote
+    if (options?.cleanUntracked) {
+      await remoteGit.clean([], { force: true, removeDirectories: true, quiet: !this.gitVerbose });
+    }
     return true;
   }
 
@@ -671,6 +682,14 @@ export namespace Syg {
      * {@link Syg.Options.cwd}.
      */
     root?: string;
+  }
+
+  export interface SyncOptions {
+    /** Clean untracked files on remote after the sync. */
+    cleanUntracked?: boolean;
+
+    /** Proceed with pushing even if there are no changes to push */
+    forcePush?: boolean;
   }
 }
 
