@@ -438,7 +438,12 @@ class Target {
     const metaOut = Object.values(metafile.outputs).find(
       (output) => output.entryPoint && absPath(output.entryPoint) === absPath(this.entrypoint),
     );
-    assertNotNull(metaOut, `Entry point ${this.entrypoint} not found in metafile`);
+
+    if (!metaOut) {
+      logger.debug(`Entry point ${this.entrypoint} not found in metafile, rebuilding`);
+      return true;
+    }
+
     const timestamps = await getInputTimestamps(Object.keys(metaOut.inputs));
     const anyDeleted = timestamps.some((ts) => ts.deleted);
     if (anyDeleted) {
