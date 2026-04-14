@@ -13,7 +13,7 @@
  */
 
 import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
-import { assert, errorCausedBy } from "@sergei-dyshel/typescript/error";
+import { assert, causedByReason } from "@sergei-dyshel/typescript/error";
 import type { Replace, WithRequired } from "@sergei-dyshel/typescript/types";
 import type {
   ChildProcess,
@@ -169,7 +169,7 @@ export class RunError extends Error {
    * If given error is caused by RunError, return {@link RunResult}.
    */
   static causeOf(err: unknown): RunResult | undefined {
-    return errorCausedBy(err, (err) => (err instanceof RunError ? err.result : undefined));
+    return causedByReason(err, (err) => (err instanceof RunError ? err.result : undefined));
   }
 }
 

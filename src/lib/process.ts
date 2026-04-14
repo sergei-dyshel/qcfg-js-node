@@ -1,4 +1,4 @@
-import { errorCausedBy } from "@sergei-dyshel/typescript/error";
+import { causedByReason } from "@sergei-dyshel/typescript/error";
 import { type Awaitable, type ElementType, extendsType } from "@sergei-dyshel/typescript/types";
 import { isAbortError, removeAbortSignalListenersLimit } from "./abort-signal";
 import { AsyncContext } from "./async-context";
@@ -44,7 +44,7 @@ export namespace OnTerminate {
    * Whether error was caused by {@link AbortSignal}
    */
   export function causedBySignal(err: unknown) {
-    return errorCausedBy(err, (err) =>
+    return causedByReason(err, (err) =>
       isAbortError(err) &&
       typeof err.cause === "string" &&
       SIGNALS.includes(err.cause as SignalsType)
