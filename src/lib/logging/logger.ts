@@ -8,25 +8,37 @@ import {
 import { LogLevel, type LogRecord } from "./core";
 import { LogHandler, type LogHandlerOptions, type LogHandlerType } from "./handler";
 
-export function registerLogHandler(handler: LogHandlerType) {
-  handlers.push(handler);
+export function registerLogHandlers(...handlers: LogHandlerType[]) {
+  allHandlers.push(...handlers);
 }
 
 export function getLogHandlers(): readonly LogHandlerType[] {
-  return handlers;
+  return allHandlers;
 }
 
 export interface LoggingOptions {
+  /**
+   * Options for default log handler.
+   *
+   * If both this and {@link LoggingOptions.handlers} are not specified, just create a default
+   * handler.
+   */
   handler?: LogHandlerOptions;
+
+  /** Additional log handlers */
+  handlers?: LogHandlerType[];
 }
 
 export function configureLogging(options?: LoggingOptions) {
-  handlers.splice(0);
-  registerLogHandler(new LogHandler(options?.handler));
+  allHandlers.splice(0);
+  if (!!options?.handler || !options?.handlers?.length) {
+    registerLogHandlers(new LogHandler(options?.handler));
+  }
+  registerLogHandlers(...(options?.handlers ?? []));
 }
 
 export function loggingConfigured() {
-  return handlers.length > 0;
+  return allHandlers.length > 0;
 }
 
 export interface ErrorFormatOptions {
@@ -145,8 +157,8 @@ export class Logger {
       args,
     };
     this.augumentRecord(record);
-    for (const handler of handlers) handler.handle(record);
+    for (const handler of allHandlers) handler.handle(record);
   }
 }
 
-const handlers: LogHandlerType[] = [];
+const allHandlers: LogHandlerType[] = [];

@@ -1,4 +1,3 @@
-import { callIfDefined } from "@sergei-dyshel/typescript";
 import { formatDate } from "@sergei-dyshel/typescript/datetime";
 import { basename } from "node:path";
 import { inspect } from "node:util";
@@ -6,11 +5,18 @@ import type { ColorizeFunction } from "../ansi-color";
 import { shortenSourcePath } from "../callsites";
 import { LogLevels, type LogLevelNameLowerCase, type LogRecord } from "./core";
 
+const DEFAULT_SEPARATOR = " ";
+
 export interface LogFormatterType {
   format: (_: LogRecord) => readonly [string, unknown[]];
 }
 
-export type LogLineComponent = (record: LogRecord, format?: LogFormatOptions) => string;
+/**
+ * Function that formats specific log record component according to the options.
+ *
+ * Parametrized by options type.
+ */
+export type LogLineComponent<Options = any> = (record: LogRecord, format?: Options) => string;
 
 /** Helpers for customizing log format */
 export namespace LogFormat {
@@ -18,7 +24,7 @@ export namespace LogFormat {
   // log components
   //
 
-  export const date: LogLineComponent = (record, format) => {
+  export const date: LogLineComponent<LogFormatOptions> = (record, format) => {
     // using Unicode tokens https://www.unicode.org/reports/tr35/tr35-dates.html#Date_Field_Symbol_Table
     let formatStr = "HH:mm:ss";
     if (!format?.date?.omitDate) formatStr = "yyyy-MM-dd " + formatStr;
@@ -26,12 +32,14 @@ export namespace LogFormat {
 
     return formatDate(record.date, formatStr);
   };
-  export const level: LogLineComponent = (record, format) => {
+
+  export const level: LogLineComponent<LogFormatOptions> = (record, format) => {
     const str = LogLevels.toString(record.level).padEnd(LogLevels.maxLength);
     const options = format?.level?.[LogLevels.toLowerCase(record.level)];
     return options?.colorizeLevel?.(str) ?? str;
   };
-  export const location: LogLineComponent = (record, format) => {
+
+  export const location: LogLineComponent<BaseLogFormatOptions> = (record, format) => {
     const options = format?.location;
     const fullPath = record.callSite.file;
     const baseName = basename(fullPath);
@@ -41,10 +49,14 @@ export namespace LogFormat {
     if (options?.showColumn) base += `:${record.callSite.column}`;
     return base;
   };
+
   export const func: LogLineComponent = (record) => record.callSite.function + "()";
+
   export const message: LogLineComponent = (record) => record.message;
+
   export const module: LogLineComponent = (record) =>
     record.module && record.module != "" ? `[${record.module}]` : "";
+
   export const instance: LogLineComponent = (record) =>
     record.instance ? `{${record.instance}}` : "";
 
@@ -52,23 +64,32 @@ export namespace LogFormat {
   // Predefined templates
   //
 
-  /** Only message, default template */
+  /** Only message */
   export const MSG_ONLY: LogFormatTemplate = [message];
 
   export const INSTANCE_AND_MSG: LogFormatTemplate = [instance, message];
 
   /** Omit location data */
-  export const SHORT = [level, module, instance, message];
+  export const SHORT = [level, instance, message];
 
   /** Full log line, including all components */
   export const FULL = [date, level, location, func, module, instance, message];
+
+  // "BASE" versions are for log handlers that have their own handling of date and level
+
+  /** Like {@link LogFormat.SHORT} but without level */
+  export const SHORT_BASE = [instance, message];
+
+  /** Like {@link LogFormat.FULL} but without date and level */
+  export const FULL_BASE = [location, func, module, instance, message];
+
+  export const DEFAULT = SHORT_BASE;
 }
 
-export interface LogFormatOptions {
-  date?: {
-    omitDate?: boolean;
-    showMilliseconds?: boolean;
-  };
+/**
+ * See {@link BaseLogFormatter} for details.
+ */
+export interface BaseLogFormatOptions {
   location?: {
     /** Show column number beside line number */
     showColumn?: boolean;
@@ -83,6 +104,20 @@ export interface LogFormatOptions {
     fileColor?: ColorizeFunction;
   };
 
+  /**
+   * Separates between log line components.
+   *
+   * Defaults to {@link DEFAULT_SEPARATOR}
+   */
+  separator?: string;
+}
+
+export interface LogFormatOptions extends BaseLogFormatOptions {
+  date?: {
+    omitDate?: boolean;
+    showMilliseconds?: boolean;
+  };
+
   /** Override options per log level */
   level?: Partial<
     Record<
@@ -93,14 +128,14 @@ export interface LogFormatOptions {
       }
     >
   >;
-
-  /** Separates between log line components */
-  separator?: string;
 }
 
-type LogFormatTemplate = (LogLineComponent | string)[];
+/**
+ * Combination of component formatters that describes full format for a log record.
+ */
+type LogFormatTemplate<Options = any> = (LogLineComponent<Options> | string)[];
 
-export interface LogFormatterOptions {
+export interface BaseLogFormatterOptions {
   /** Format of specific log line components */
   format?: LogFormatOptions;
 
@@ -109,7 +144,11 @@ export interface LogFormatterOptions {
    *
    * One should normally only use string literals and pre-made components from {@link LogFormat}.
    */
-  template?: LogFormatTemplate;
+  template?: LogFormatTemplate<BaseLogFormatOptions>;
+}
+
+export interface LogFormatterOptions extends BaseLogFormatterOptions {
+  template?: LogFormatTemplate<LogFormatOptions>;
 
   /**
    * Serialize arguments to end of log line, should be used for text-only appenders.
@@ -126,25 +165,54 @@ export interface LogFormatterOptions {
   serialize?: (arg: unknown) => string;
 }
 
-export class LogFormatter implements LogFormatterType {
-  private serialize: (arg: unknown) => string;
+/**
+ * Formats only components specific to this logging framework.
+ *
+ * Standard components like data, level, structured args should be handled by the handler.
+ */
+export class BaseLogFormatter implements LogFormatterType {
+  /** Can be changed in runtime */
+  template?: LogFormatTemplate<BaseLogFormatOptions>;
 
-  constructor(public options?: LogFormatterOptions) {
-    this.serialize = options?.serialize ?? inspect;
+  constructor(readonly options?: BaseLogFormatterOptions) {
+    this.template = options?.template;
   }
 
   format(record: LogRecord) {
     const parts: string[] = [];
-    for (const component of this.options?.template ?? LogFormat.MSG_ONLY) {
+    for (const component of this.template ?? LogFormat.SHORT_BASE) {
       const part =
         typeof component === "string" ? component : component(record, this.options?.format);
       if (part !== "") parts.push(part);
     }
+    return [this.join(parts), record.args] as const;
+  }
+
+  protected join(parts: string[]) {
+    return parts.join(this.options?.format?.separator ?? DEFAULT_SEPARATOR);
+  }
+}
+
+export class LogFormatter extends BaseLogFormatter {
+  declare options?: LogFormatterOptions;
+  declare template?: LogFormatTemplate<LogFormatOptions>;
+
+  private serialize: (arg: unknown) => string;
+
+  constructor(options?: LogFormatterOptions) {
+    super(options);
+    this.serialize = options?.serialize ?? inspect;
+  }
+
+  override format(record: LogRecord) {
+    let [logLine] = super.format(record);
+
+    const colorizeLine =
+      this.options?.format?.level?.[LogLevels.toLowerCase(record.level)]?.colorizeLine;
+    if (colorizeLine) logLine = colorizeLine(logLine);
+
+    const parts: string[] = [logLine];
     if (this.options?.serializeArgs) parts.push(record.args.map(this.serialize).join(" "));
-    const logLine = callIfDefined(
-      this.options?.format?.level?.[LogLevels.toLowerCase(record.level)]?.colorizeLine,
-      parts.join(this.options?.format?.separator ?? " "),
-    );
-    return [logLine, this.options?.serializeArgs ? [] : record.args] as const;
+    return [this.join(parts), this.options?.serializeArgs ? [] : record.args] as const;
   }
 }
