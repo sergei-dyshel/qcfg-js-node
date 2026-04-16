@@ -5,6 +5,7 @@ export { Cmd } from "./cmdline-builder-ns";
 export * from "./config-tools";
 export * from "./disposable";
 export * from "./error";
+export * from "./glob";
 export * from "./misc";
 export * from "./open";
 export { optique } from "./optique-ns";

@@ -75,6 +75,7 @@
     "git-url-parse": "^14.0.0",
     "global-prefix": "^4.0.0",
     "got": "^14.4.7",
+    "minimatch": "^10.0.1",
     "oclif": "^4.22.79",
     "open": "^11.0.0",
     "ora": "^8.0.1",
