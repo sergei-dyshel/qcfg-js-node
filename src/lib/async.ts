@@ -1,5 +1,6 @@
 import { fail } from "@sergei-dyshel/typescript/error";
 import { clearTimeout, setTimeout } from "timers";
+import { setTimeout as setTimeoutPromise } from "timers/promises";
 import { AsyncContext } from "./async-context";
 
 export async function waitForever() {
@@ -39,6 +40,23 @@ export class AsyncRequestCoalescer<T, R> {
     } catch (err) {
       entries.forEach((entry) => entry.reject(err));
     }
+  }
+}
+
+export async function asyncWait(
+  waitingFor: string,
+  intervalMs: number,
+  timeoutMs: number,
+  predicate: () => boolean | Promise<boolean>,
+) {
+  const start = Date.now();
+  for (;;) {
+    const result = predicate();
+    const value = result instanceof Promise ? await result : result;
+    if (value) return;
+    const now = Date.now();
+    if (now - start > timeoutMs) throw new Error(`Timeout waiting for ${waitingFor}`);
+    await setTimeoutPromise(intervalMs);
   }
 }
 
