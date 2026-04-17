@@ -3,13 +3,20 @@ import { normalizeArray } from "@sergei-dyshel/typescript/array";
 import type { Arrayable, Awaitable } from "@sergei-dyshel/typescript/types";
 import { type ChokidarOptions, type FSWatcher, watch } from "chokidar";
 import type { EventName } from "chokidar/handler.js";
+import glob from "glob";
 import * as fs from "node:fs";
 import { constants, lstat, mkdir, open, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { promisify } from "node:util";
 import { AsyncContext } from "./async-context";
 import { randomAlphaNumChars } from "./random";
 
 export { emptyDir, pathExists as exists } from "fs-extra";
+
+export const globSync = glob.sync;
+
+export const globAsync: (pattern: string, options?: glob.IOptions) => Promise<string[]> =
+  promisify(glob);
 
 export function isDirectorySync(path: string) {
   try {
