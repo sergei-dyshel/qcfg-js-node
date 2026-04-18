@@ -147,9 +147,7 @@ export interface BaseLogFormatterOptions {
   template?: LogFormatTemplate<BaseLogFormatOptions>;
 }
 
-export interface LogFormatterOptions extends BaseLogFormatterOptions {
-  template?: LogFormatTemplate<LogFormatOptions>;
-
+export interface SerializeOptions {
   /**
    * Serialize arguments to end of log line, should be used for text-only appenders.
    *
@@ -163,6 +161,10 @@ export interface LogFormatterOptions extends BaseLogFormatterOptions {
    * By default {@link inspect} is used.
    */
   serialize?: (arg: unknown) => string;
+}
+
+export interface LogFormatterOptions extends BaseLogFormatterOptions, SerializeOptions {
+  template?: LogFormatTemplate<LogFormatOptions>;
 }
 
 /**
