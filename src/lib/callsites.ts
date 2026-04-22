@@ -1,7 +1,14 @@
 import { assert, fail } from "@sergei-dyshel/typescript/error";
+import { removePrefix } from "@sergei-dyshel/typescript/string";
 import { join } from "node:path";
-import { mapSourcePosition, type Position } from "source-map-support";
+import { install, mapSourcePosition, type Position } from "source-map-support";
 import { split } from "./path";
+
+const FILE_URI_PREFIX = "file://";
+
+export function installSourceMapSupport() {
+  install();
+}
 
 /**
  * See https://v8.dev/docs/stack-trace-api
@@ -151,15 +158,17 @@ export function formatErrorStackFrame(
         case "absolute":
           return frame.file;
         case "url":
+          if (frame.file.includes("://")) return frame.file;
           assert(
             frame.file.startsWith("/"),
             `Expected absolute path in error stack trace: ${frame.file}`,
           );
-          return `file:/${frame.file}`;
+          return `${FILE_URI_PREFIX}${frame.file}`;
         // return `vscode://file${frame.file} `;
         case "relative":
         case undefined:
-          return shortenSourcePath(frame.file);
+          // if non-file URI, do not do anything
+          return frame.file.includes("://") ? frame.file : shortenSourcePath(frame.file);
       }
       fail("unreachable");
     };
@@ -173,7 +182,7 @@ function parseStackFrame(line: string): ParsedErrorStackFrame {
   if (match)
     return {
       function: match[1],
-      file: match[2],
+      file: removePrefix(match[2], FILE_URI_PREFIX),
       line: parseInt(match[3]),
       column: parseInt(match[4]),
     };
@@ -181,7 +190,7 @@ function parseStackFrame(line: string): ParsedErrorStackFrame {
   match = line.match(/^\s+at\s(.*?):(\d+):(\d+)$/);
   if (match) {
     return {
-      file: match[1],
+      file: removePrefix(match[1], FILE_URI_PREFIX),
       line: parseInt(match[2]),
       column: parseInt(match[3]),
     };
