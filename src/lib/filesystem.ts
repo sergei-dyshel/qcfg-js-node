@@ -140,6 +140,10 @@ export async function makeFileParentDir(filePath: string) {
   }
 }
 
+export async function touchFile(path: string) {
+  await using _ = await open(path, "w");
+}
+
 export class FileWatcher implements DisposableLike {
   readonly watcher: FSWatcher;
 
