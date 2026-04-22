@@ -25,5 +25,11 @@ depends = ['build-prerequisites', 'gen-config-schema']
 run = 'qcfg-build build src/tools/* src/cmd/*'
 
 [tasks.copy-es-git]
+usage = '''
+    arg <dst> help="Destiation dir"
+'''
 dir = '{{cwd}}'
-run = 'cp -u {{config_root}}/napi/es-git*'
+run = '''
+    rsync --info=name -a {{config_root}}/napi/es-git* {{usage.dst}}
+    rm -rf {{usage.dst}}/es-git*.rpath_patched
+'''
