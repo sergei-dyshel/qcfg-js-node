@@ -32,7 +32,8 @@
     "./async": "./src/lib/async.ts",
     "./terminal": "./src/lib/terminal.ts",
     "./config": "./src/lib/config.ts",
-    "./trpc": "./src/lib/trpc.ts"
+    "./trpc": "./src/lib/trpc.ts",
+    "./es-git": "./src/lib/es-git-ns.ts"
   },
   "prettier": "@sergei-dyshel/prettier-config",
   "scripts": {

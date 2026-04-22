@@ -23,3 +23,7 @@ run = [
 [tasks.build]
 depends = ['build-prerequisites', 'gen-config-schema']
 run = 'qcfg-build build src/tools/* src/cmd/*'
+
+[tasks.copy-es-git]
+dir = '{{cwd}}'
+run = 'cp -u {{config_root}}/napi/es-git*'
