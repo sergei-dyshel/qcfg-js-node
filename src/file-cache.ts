@@ -22,7 +22,10 @@ export interface WriteOptions extends ReadOptions {
 export class FileCache {
   constructor(readonly directory: string) {}
 
-  async readExt<O extends ReadOptions>(key: string, options?: O) {
+  async read<O extends ReadOptions>(
+    key: string,
+    options?: O,
+  ): Promise<FileCache.Entry<DataType<O>>> {
     const path = join(this.directory, key);
     try {
       await using file = await open(path, "r");
@@ -33,10 +36,6 @@ export class FileCache {
         throw new FileCache.KeyDoesNotExistError(`Key does not exist: ${key}`, { cause: err });
       throw new FileCache.ReadError(`Failed to read: ${path}`, { cause: err });
     }
-  }
-
-  async read<O extends ReadOptions>(key: string, options?: O) {
-    return (await this.readExt(key, options)).data;
   }
 
   async write<D extends string | Uint8Array>(key: string, data: D, options?: WriteOptionsType<D>) {
@@ -56,6 +55,11 @@ export class FileCache {
 }
 
 export namespace FileCache {
+  export interface Entry<D> {
+    data: D;
+    time: Date;
+  }
+
   export class Error extends LoggableError {}
 
   export class ReadError extends Error {}

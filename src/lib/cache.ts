@@ -1,111 +1,94 @@
-import { jsonStableStringify } from "@sergei-dyshel/typescript";
-import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { FileCache } from "../file-cache";
 import { emptyDir } from "./filesystem";
-import { GlobalLock } from "./lock";
-import { InstanceLogger, ModuleLogger } from "./logging";
 
-const OBJ_DIR = "objects";
-
-const logger = new ModuleLogger({ name: "cache" });
-
-interface Record<K, V> {
-  key: K;
-  value: V;
-}
+export { FileCache };
 
 export interface CacheRetrievalOptions<V> {
-  /** Condition under which to ignore cache and retrieve resource */
-  condition?: (v: V) => boolean;
+  /**
+   * Condition under which to ignore cache and retrieve resource.
+   *
+   * @param entry Can be used to determine staleness of the entry
+   */
+  condition?: (entry: FileCache.Entry<V>) => boolean;
+
   /** Ignore cache and force retrieval */
   force?: boolean;
-  /** Combine cached and retrieved into result value */
-  combine?: (cached: V, retrieved: V) => V;
+
+  /**
+   * Combine cached and retrieved into result value
+   *
+   * If function return only part of the new value, e.g. new records since last retrieval, this
+   * callback can be used to merge data
+   */
+  combine?: (cached: FileCache.Entry<V>, retrieved: GlobalCache.Value<V>) => GlobalCache.Value<V>;
 }
 
-export class GlobalCache {
-  private lock: GlobalLock;
+export class GlobalCache extends FileCache {
   bypass = false;
-
-  private get objectsDir() {
-    return join(this.directory, OBJ_DIR);
-  }
 
   constructor(
     /** Directory to store cache in */
-    private directory: string,
-    private options?: {
-      /** Cache name, will be used as logger instance */
-      name?: string;
-    },
+    directory: string,
   ) {
-    this.lock = new GlobalLock(new InstanceLogger(this.options?.name, { parent: logger }));
-    mkdirSync(this.objectsDir, { recursive: true });
+    super(directory);
+    mkdirSync(directory, { recursive: true });
   }
 
-  async get<K, V>(key: K): Promise<V | undefined> {
+  protected async get<V>(key: string): Promise<FileCache.Entry<V> | undefined> {
     if (this.bypass) return undefined;
-    const path = this.keyToPath(key);
     try {
-      const buf = await this.withLock(async () => await readFile(path, { encoding: "utf8" }));
-      const rec = JSON.parse(buf) as Record<K, V>;
-      if (jsonStableStringify(rec.key) === jsonStableStringify(key)) return rec.value;
+      const result = await this.read(key, { encoding: "utf8" });
+      return { data: JSON.parse(result.data) as V, time: result.time };
     } catch (err) {
-      const error = err as object;
-      if ("code" in error && error.code === "ENOENT") return undefined;
+      if (err instanceof FileCache.KeyDoesNotExistError) return undefined;
       throw err;
     }
-    return undefined;
   }
 
-  async set<K, V>(key: K, value: V) {
-    const path = this.keyToPath(key);
-    const rec: Record<K, V> = {
-      key,
-      value,
-    };
-    await this.withLock(async () => {
-      await writeFile(path, jsonStableStringify(rec));
-    });
+  protected async set<V>(key: string, value: V, options?: { time?: Date }) {
+    await this.write(key, JSON.stringify(value), { time: options?.time });
   }
 
-  async retrieve<K, V>(
-    key: K,
-    func: (cached: V | undefined) => Promise<V>,
+  async retrieve<V>(
+    key: string,
+    /**
+     * Get new value for the key.
+     *
+     * @param cached Current value in the cache, its timestamp can be used to augment value with new
+     *   data, e.g. return new records added after previous timestamp
+     */
+    func: (cached?: FileCache.Entry<V>) => Promise<GlobalCache.Value<V>>,
     options?: CacheRetrievalOptions<V>,
-  ): Promise<V> {
-    const cached = (await this.get(key)) as V | undefined;
-    if ((!cached || options?.force) ?? options?.condition?.(cached)) {
-      let value: V = await func(cached);
-      if (cached && options?.combine) value = options.combine(cached, value);
-      await this.set(key, value);
-      return value;
+  ): Promise<FileCache.Entry<V>> {
+    const cached = await this.get<V>(key);
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
+    if (!cached || options?.force || options?.condition?.(cached)) {
+      let result = await func(cached);
+      if (cached && options?.combine) {
+        result = options.combine(cached, result);
+      }
+      await this.set(key, result.data, { time: result.time });
+      const entry = await this.get<V>(key);
+      // entry should always exist after set, unless bypass is on
+      return entry ?? { data: result.data, time: result.time ?? new Date() };
     }
     return cached;
   }
 
   async wipe() {
-    await this.withLock(async () => {
-      await emptyDir(this.objectsDir);
-    });
+    await emptyDir(this.directory);
   }
+}
 
-  private keyToPath(key: any): string {
-    const hash = this.calcHash(key);
-    return join(this.directory, OBJ_DIR, hash);
+export namespace GlobalCache {
+  /**
+   * Data to be store in cache.
+   *
+   * If `time` is not provided, use current time.
+   */
+  export interface Value<D> {
+    data: D;
+    time?: Date;
   }
-
-  private calcHash(key: any): string {
-    const hash = createHash("sha256");
-    hash.update(typeof key === "string" ? key : jsonStableStringify(key));
-    return hash.digest("hex");
-  }
-
-  async withLock<T>(f: () => Promise<T>): Promise<T> {
-    return this.lock.with(this.directory, f);
-  }
-
-  // DEBUG: add command to wipe cache (for debugging)
 }

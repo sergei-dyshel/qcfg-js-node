@@ -27,7 +27,7 @@ void suite("file-cache", () => {
       const time = new Date(2026, 3, 12, 14, 30, 0);
 
       await cache.write(key, data, { time });
-      const result = await cache.readExt(key);
+      const result = await cache.read(key);
       assertDeepEqual(Buffer.from(result.data), Buffer.from(data));
       assertDeepEqual(result.time, time);
     }),
@@ -43,7 +43,7 @@ void suite("file-cache", () => {
       const time = new Date(2026, 3, 2, 9, 15, 0);
 
       await cache.write(key, data, { time });
-      const result = await cache.readExt(key, { encoding: "utf8" });
+      const result = await cache.read(key, { encoding: "utf8" });
       assertDeepEqual(result.data, data);
       assertDeepEqual(result.time, time);
     }),
