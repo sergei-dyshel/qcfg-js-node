@@ -43,12 +43,12 @@ import type {
   PJSON,
 } from "@oclif/core/interfaces";
 import * as PluginAutoComplete from "@sergei-dyshel/oclif-plugin-autocomplete-cjs";
-import { sortInKeyOrder } from "@sergei-dyshel/typescript/array";
+import { normalizeArray, sortInKeyOrder } from "@sergei-dyshel/typescript/array";
 import { assert, assertNotNull } from "@sergei-dyshel/typescript/error";
 import { DefaultMap } from "@sergei-dyshel/typescript/map";
 import { mapEntries, mapKeys, objectEntries } from "@sergei-dyshel/typescript/object";
 import { camelCase, kebabCase } from "@sergei-dyshel/typescript/string";
-import { canBeUndefined, extendsType } from "@sergei-dyshel/typescript/types";
+import { type Arrayable, canBeUndefined, extendsType } from "@sergei-dyshel/typescript/types";
 import {
   configureLogging,
   logError,
@@ -473,7 +473,7 @@ export function runCli(
     const defaultCommand =
       typeof options.defaultCommand === "string"
         ? options.defaultCommand
-        : commandName(options.defaultCommand);
+        : commandNames(options.defaultCommand)[0];
     assert(
       defaultCommand in allOclifCommands,
       `Command ${defaultCommand} not found in list or registered commands`,
@@ -531,21 +531,37 @@ export const OCLIF_COMMANDS_SYMBOL_NAME = Object.keys({ allOclifCommands })[0];
  * Class decorator for adding Oclif command.
  */
 export function command(
-  name: string | string[],
+  name: Arrayable<string>,
   options?: {
     /** Parent command name */
     parent?: CommandClass;
   },
 ) {
-  const joinedName = Array.isArray(name) ? name.join(":") : name;
+  // BUG: multi-component name doesn't work with aliases
+  const joinedName = normalizeArray(name).join(":");
+
   return (constructor: DecoratedCommandClass) => {
-    const parentPrefix = options?.parent ? commandName(options.parent) + ":" : "";
-    const fullName = parentPrefix + joinedName;
-    constructor[COMMAND_NAME] = fullName;
+    // if child class doesn't have aliases it will inherit parent's
+    // which we don't want
+    if (options?.parent?.aliases === constructor.aliases) {
+      constructor.aliases = []; // prevent duplicate aliases
+    }
 
-    constructor.aliases = constructor.aliases.map((alias) => parentPrefix + alias);
+    const names: string[] = [];
+    if (options?.parent) {
+      for (const parentName of commandNames(options.parent))
+        for (const name of [joinedName, ...constructor.aliases])
+          names.push(parentName + ":" + name);
+    } else {
+      names.push(joinedName, ...constructor.aliases);
+    }
 
-    allOclifCommands[fullName] = constructor;
+    const mainName = names[0];
+    constructor[COMMAND_NAME] = mainName;
+
+    constructor.aliases = names.splice(1);
+
+    allOclifCommands[mainName] = constructor;
   };
 }
 
@@ -669,16 +685,25 @@ export class OclifHelp extends Help {
      * Append aliases to summary
      */
     const summary = super.summary(cmd);
-    if (summary && cmd.aliases.length) {
-      return summary + ` (aliases: ${cmd.aliases.join(", ")})`;
+    if (!summary) return summary;
+
+    // cmd.id would be full name with spaces
+    const id = cmd.id.split(" ").at(-1)!;
+    // each alias would be full name with semicolons
+    // we want to only extract last component of full name and show it in help
+    const aliases = new Set(cmd.aliases.map((alias) => alias.split(":").at(-1)!));
+    aliases.delete(id);
+
+    if (aliases.size) {
+      return summary + ` (aliases: ${[...aliases].join(", ")})`;
     }
     return summary;
   }
 }
 
-/** Extract command name from decorated class */
-function commandName(command: DecoratedCommandClass) {
+/** Extract full command names, including aliases, from decorated class. */
+function commandNames(command: DecoratedCommandClass) {
   const name = command[COMMAND_NAME];
   assertNotNull(name, `Command ${command.name} not decorated with with "@command"`);
-  return name;
+  return [name, ...command.aliases];
 }
