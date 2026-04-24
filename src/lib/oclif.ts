@@ -506,7 +506,11 @@ export function runCli(
           },
           helpOptions: {
             flagSortOrder: "none",
-            maxWidth: 80,
+            /**
+             * Oclif help formatter supports undefined and uses terminal width, but typing for some
+             * reason doesn't allow undefined
+             */
+            maxWidth: undefined as unknown as number,
             hideAliasesFromRoot: true,
           },
           hooks,
@@ -535,8 +539,12 @@ export function command(
 ) {
   const joinedName = Array.isArray(name) ? name.join(":") : name;
   return (constructor: DecoratedCommandClass) => {
-    const fullName = options?.parent ? commandName(options.parent) + ":" + joinedName : joinedName;
+    const parentPrefix = options?.parent ? commandName(options.parent) + ":" : "";
+    const fullName = parentPrefix + joinedName;
     constructor[COMMAND_NAME] = fullName;
+
+    constructor.aliases = constructor.aliases.map((alias) => parentPrefix + alias);
+
     allOclifCommands[fullName] = constructor;
   };
 }
@@ -628,10 +636,12 @@ class MyCommandHelp extends CommandHelp {
 
 /** Must export this class in main file */
 export class OclifHelp extends Help {
-  // eslint-disable-next-line @typescript-eslint/no-useless-constructor
   constructor(config: Interfaces.Config) {
-    // may do some changes here
-    super(config);
+    /**
+     * For some reason oclif doesn't populate help options automatically, need to pass them manually
+     * as second argument
+     */
+    super(config, config.pjson.oclif.helpOptions);
   }
 
   protected override getCommandHelpClass(command: Command.Loadable): CommandHelp {
@@ -648,6 +658,21 @@ export class OclifHelp extends Help {
     // IMPROVE: make this configurable
     const commands = super.sortedCommands;
     return sortInKeyOrder(commands, (cmd) => cmd.id, Object.keys(allOclifCommands));
+  }
+
+  protected override formatCommands(commands: Array<Command.Loadable>): string {
+    return super.formatCommands(commands);
+  }
+
+  protected override summary(cmd: Command.Loadable) {
+    /**
+     * Append aliases to summary
+     */
+    const summary = super.summary(cmd);
+    if (summary && cmd.aliases.length) {
+      return summary + ` (aliases: ${cmd.aliases.join(", ")})`;
+    }
+    return summary;
   }
 }
 
