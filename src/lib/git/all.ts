@@ -607,7 +607,7 @@ export async function version(options?: RunOptions) {
     deepMerge(options, { run: { stdout: "pipe" } }),
   );
   const verStr = result.stdout!.trimEnd();
-  const match = verStr.match(/^git version ((\d+)\.(\d+)\.(\d+))/);
+  const match = /^git version ((\d+)\.(\d+)\.(\d+))/.exec(verStr);
   if (!match) throw new Error.Parse("Failed to parse git version output: " + verStr);
   return match[1];
 }

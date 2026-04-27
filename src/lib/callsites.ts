@@ -63,7 +63,7 @@ function getCallsites() {
       return callSitesWithoutCurrent;
     };
 
-    new Error().stack;
+    void new Error().stack;
     return result;
   } finally {
     Error.prepareStackTrace = _prepareStackTrace;
@@ -80,12 +80,11 @@ export class CallSite {
 
   get position() {
     // REFACTOR: use memoize decorator
-    if (!this._position)
-      this._position = mapSourcePosition({
-        source: this.callsite.getFileName()!,
-        line: this.callsite.getLineNumber()!,
-        column: this.callsite.getColumnNumber()!,
-      });
+    this._position ??= mapSourcePosition({
+      source: this.callsite.getFileName()!,
+      line: this.callsite.getLineNumber()!,
+      column: this.callsite.getColumnNumber()!,
+    });
     return this._position;
   }
 
@@ -178,7 +177,7 @@ export function formatErrorStackFrame(
 }
 
 function parseStackFrame(line: string): ParsedErrorStackFrame {
-  let match = line.match(/^\s+at\s+(.*?)\s+\((.*?):(\d+):(\d+)\)$/);
+  let match = /^\s+at\s+(.*?)\s+\((.*?):(\d+):(\d+)\)$/.exec(line);
   if (match)
     return {
       function: match[1],
@@ -187,7 +186,7 @@ function parseStackFrame(line: string): ParsedErrorStackFrame {
       column: parseInt(match[4]),
     };
 
-  match = line.match(/^\s+at\s(.*?):(\d+):(\d+)$/);
+  match = /^\s+at\s(.*?):(\d+):(\d+)$/.exec(line);
   if (match) {
     return {
       file: removePrefix(match[1], FILE_URI_PREFIX),
@@ -195,7 +194,7 @@ function parseStackFrame(line: string): ParsedErrorStackFrame {
       column: parseInt(match[3]),
     };
   }
-  match = line.match(/^\s+at\s(.*)$/);
+  match = /^\s+at\s(.*)$/.exec(line);
   if (match) {
     return { function: match[1] };
   }
@@ -204,7 +203,7 @@ function parseStackFrame(line: string): ParsedErrorStackFrame {
 }
 
 export function parseErrorStack(stack: string): ParsedErrorStackFrame[] {
-  const match = stack.match(/^\s+at .*/ms);
+  const match = /^\s+at .*/ms.exec(stack);
   assert(match !== null, "Could not find stacktrace start in error stack");
   return match[0].split("\n").slice(1).map(parseStackFrame);
 }

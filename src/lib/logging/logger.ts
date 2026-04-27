@@ -124,7 +124,7 @@ export class Logger {
           .map((frame) => formatErrorStackFrame(frame, options?.stackFrameFormat));
         msg += "\n" + filteredFrames.join("\n");
       } catch (err) {
-        msg += `\n(Couldn not parse error stack trace: ${String(err)})\n${String(error.stack)}`;
+        msg += `\n(Couldn not parse error stack trace: ${String(err)})\n${error.stack}`;
       }
     }
     const data = error instanceof LoggableError ? (error.data ?? []) : [];

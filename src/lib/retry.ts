@@ -25,16 +25,14 @@ export async function retry<R>(
     onError?: (err: unknown) => Awaitable<void>;
   },
 ) {
+  let delayMs = options?.delayMs ?? DEFAULT_DELAY_MS;
   for (;;) {
-    let delayMs = options?.delayMs ?? DEFAULT_DELAY_MS;
     try {
       return await func();
     } catch (err) {
       await options?.onError?.(err);
       await AsyncContext.setTimeout(delayMs);
-      delayMs = Math.min(
-        (delayMs * (options?.backoffFactor ?? 1), options?.maxDelayMs ?? Infinity),
-      );
+      delayMs = Math.min(delayMs * (options?.backoffFactor ?? 1), options?.maxDelayMs ?? Infinity);
     }
   }
 }

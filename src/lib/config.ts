@@ -109,7 +109,7 @@ export interface ConfigProvider {
   /**
    * Get configuration values for a given path
    *
-   * @param path - Configuration path as array of keys
+   * @param key - Configuration path as array of keys
    * @param cwd - Optional current working directory
    * @returns Array of configuration values
    */
@@ -280,7 +280,7 @@ function extractProperties(sectionSpec: Section, path = ""): Record<string, Prop
   return result;
 }
 
-function buildObject<S extends Section>(sectionSpec: S, path: readonly string[] = []) {
+function buildObject(sectionSpec: Section, path: readonly string[] = []) {
   const result: any = {};
   for (const [name, spec] of Object.entries(sectionSpec)) {
     if (isProperty(spec)) {

@@ -46,7 +46,7 @@ export class GlobalCache extends FileCache {
     }
   }
 
-  protected async set<V>(key: string, value: V, options?: { time?: Date }) {
+  protected async set(key: string, value: unknown, options?: { time?: Date }) {
     await this.write(key, JSON.stringify(value), { time: options?.time });
   }
 
@@ -62,7 +62,6 @@ export class GlobalCache extends FileCache {
     options?: CacheRetrievalOptions<V>,
   ): Promise<FileCache.Entry<V>> {
     const cached = await this.get<V>(key);
-    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
     if (!cached || options?.force || options?.condition?.(cached)) {
       let result = await func(cached);
       if (cached && options?.combine) {

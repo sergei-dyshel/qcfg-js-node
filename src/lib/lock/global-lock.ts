@@ -15,7 +15,7 @@ export class GlobalLock {
   /**
    * Run function while locked.
    *
-   * Must use same @param directory on each invocation.
+   * Must use same `directory` on each invocation.
    */
   async with<T>(directory: string, f: () => Promise<T>): Promise<T> {
     if (this.refCount === 0) {

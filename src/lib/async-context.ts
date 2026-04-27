@@ -103,7 +103,6 @@ export namespace AsyncContext {
     }
 
     // await is needed so that DisposableStack callbacks do not run too early
-    // eslint-disable-next-line @typescript-eslint/await-thenable
     return await asyncContext.run(context, callback);
   }
 

@@ -453,19 +453,17 @@ class Target {
 
     const stats = await stat(this.out);
     const entryTs = stats.mtimeMs;
-    let shouldRebuild = false;
     if (buildScriptTs > entryTs) {
       logger.debug(`${this.out} is older than build script, rebuilding`);
       return true;
-    } else {
-      shouldRebuild = timestamps.some((ts) => {
-        if (ts.timestampMs! > entryTs) {
-          logger.debug(`${this.out} is older than its dependency ${ts.input}, rebuilding`);
-          return true;
-        }
-        return false;
-      });
     }
+    const shouldRebuild = timestamps.some((ts) => {
+      if (ts.timestampMs! > entryTs) {
+        logger.debug(`${this.out} is older than its dependency ${ts.input}, rebuilding`);
+        return true;
+      }
+      return false;
+    });
     if (shouldRebuild) return true;
 
     logger.debug(`${this.out} is up to date`);
@@ -712,7 +710,7 @@ async function getInputTimestamps(inputs: string[]) {
         const stats = await stat(input);
         const timestampMs = stats.mtimeMs;
         return { input, timestampMs, deleted: false };
-      } catch (err) {
+      } catch {
         // assuming file doesn't exist
         return { input, deleted: true };
       }

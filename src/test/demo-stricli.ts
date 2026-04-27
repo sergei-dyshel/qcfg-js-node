@@ -19,7 +19,7 @@ interface FooCommandFlags {
 }
 
 function foo(this: LocalContext, flags: FooCommandFlags) {
-  console.log(`foo flags: ${String(flags)}`);
+  console.log(`foo flags: ${JSON.stringify(flags)}`);
 }
 
 export const fooCommand = buildCommand({
@@ -72,7 +72,7 @@ export const fooCommand = buildCommand({
   },
 });
 
-// eslint-disable-next-line @typescript-eslint/no-empty-interface
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface BarCommandFlags {}
 
 function bar(this: LocalContext, _flags: BarCommandFlags) {
@@ -103,7 +103,7 @@ export const nestedRoutes = buildRouteMap({
   },
 });
 
-// eslint-disable-next-line @typescript-eslint/no-empty-interface
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 interface SubdirCommandFlags {
   // ...
 }

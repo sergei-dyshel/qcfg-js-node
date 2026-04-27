@@ -219,7 +219,7 @@ export abstract class BaseCommand extends Command {
 
     const restArg = canBeUndefined(this.ctor.args[REST_ARG_NAME]);
     if (restArg) {
-      assert(!!this.ctor.strict, "Can not use `strict = false` with 'rest' args");
+      assert(this.ctor.strict, "Can not use `strict = false` with 'rest' args");
       assert(
         Object.keys(this.ctor.args).at(-1) === REST_ARG_NAME,
         "Rest arg must be defined last in args",
@@ -288,7 +288,7 @@ export abstract class BaseCommand extends Command {
 
     const kebabFlags = mapEntries(canBeUndefined(this.ctor.flags) ?? {}, convertFlagEntry);
     const kebabBaseFlags = mapEntries(
-      canBeUndefined((super.ctor as typeof BaseCommand).baseFlags as FlagsInput) ?? {},
+      canBeUndefined((super.ctor as typeof BaseCommand).baseFlags) ?? {},
       convertFlagEntry,
     );
     const kebabArgs = mapEntries(
@@ -309,10 +309,8 @@ export abstract class BaseCommand extends Command {
       },
       fullArgv,
     );
-    this.flags = mapKeys(flags, toCamelCase) as typeof this.flags;
-    this.args = mapKeys(args, (arg) =>
-      arg === REST_ARG_NAME ? arg : toCamelCase(arg),
-    ) as typeof this.args;
+    this.flags = mapKeys(flags, toCamelCase);
+    this.args = mapKeys(args, (arg) => (arg === REST_ARG_NAME ? arg : toCamelCase(arg)));
     this.argv = argv as string[];
   }
 }

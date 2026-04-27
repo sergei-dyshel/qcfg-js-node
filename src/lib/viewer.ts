@@ -126,7 +126,7 @@ export class Output implements AsyncDisposable {
       try {
         await this.file.sync();
         await this.file.close();
-      } catch (err) {
+      } catch {
         // swallow file errors (if it's closed already)
       }
     }
@@ -177,7 +177,7 @@ export class Output implements AsyncDisposable {
       } else {
         filename = options.defaultFilename;
       }
-      if (!dirname) dirname = (await TempDirectory.create()).name;
+      dirname ??= (await TempDirectory.create()).name;
       return pathJoin(dirname, filename);
     })();
     const file = await open(path, "w");

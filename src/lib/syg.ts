@@ -99,8 +99,8 @@ export class Syg {
   }
 
   /**
-   * Find syg root directory in {@link Syg.BaseOptions.cwd} (current directory) or parent directories
-   * if `readOnly` not set.
+   * Find syg root directory in {@link SygNs.BaseOptions.cwd} (current directory) or parent
+   * directories if `readOnly` not set.
    *
    * Throw error if not found.
    */
@@ -169,7 +169,7 @@ export class Syg {
     directory?: string,
     options?: { setDefault?: boolean; setup?: boolean; force?: boolean },
   ): Promise<Syg.RemoteInfo> {
-    if (!directory) directory = process.cwd();
+    directory ??= process.cwd();
     let setDefault = options?.setDefault;
     if (name in (await this.getRemotes())) {
       if (!options?.force) throw new Syg.Error(`Remote ${name} already exists`);
@@ -198,7 +198,7 @@ export class Syg {
   }
 
   /**
-   * Get mapping from remote name to {@link Syg.RemoteInfo}.
+   * Get mapping from remote name to {@link SygNs.RemoteInfo}.
    */
   async getRemotes(options?: { noDefault?: boolean }): Promise<Record<string, Syg.RemoteInfo>> {
     const gitRemotes = await this.sygGit.remoteList();
@@ -232,8 +232,7 @@ export class Syg {
   ) {
     if (options?.noCache ?? this.cachedRemotes === undefined)
       this.cachedRemotes = await this.getRemotes();
-    if (!remote)
-      remote = await this.getDefaultRemote({ check: !options?.notRequired, allowOnly: true });
+    remote ??= await this.getDefaultRemote({ check: !options?.notRequired, allowOnly: true });
     if (!remote) {
       return undefined;
     }
@@ -679,7 +678,7 @@ export namespace Syg {
      * Work tree root. Must contain `.git` directory.
      *
      * Syg git directory will be created also in this directory. If missing, use
-     * {@link Syg.Options.cwd}.
+     * {@link SygNs.Options.cwd}.
      */
     root?: string;
   }
@@ -692,6 +691,10 @@ export namespace Syg {
     forcePush?: boolean;
   }
 }
+
+// Only used for JSDOC references
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const SygNs = Syg;
 
 const preReceiveHook = dedent`
   #!/bin/bash

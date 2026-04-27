@@ -265,6 +265,7 @@ type KeyToValueType<K extends string | keyof KnownKeys> = K extends keyof KnownK
 type RemoteKeyToValueType<K extends string | keyof KnownRemoteKeys> =
   K extends keyof KnownRemoteKeys ? KnownRemoteKeys[K] : ValueType;
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const knownRemoteKeys = {
   /**
    * The URL of a remote repository.

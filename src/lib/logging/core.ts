@@ -30,6 +30,7 @@ export namespace LogLevels {
 
   export function addVerbosity(level: LogLevel, verbosity: number) {
     assert(verbosity >= 0);
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- narrowing number to LogLevel enum
     return Math.max(level - verbosity, LogLevel.TRACE) as LogLevel;
   }
 

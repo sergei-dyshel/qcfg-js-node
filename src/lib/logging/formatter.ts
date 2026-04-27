@@ -77,9 +77,11 @@ export namespace LogFormat {
 
   // "BASE" versions are for log handlers that have their own handling of date and level
 
+  // eslint-disable-next-line jsdoc/no-undefined-types
   /** Like {@link LogFormat.SHORT} but without level */
   export const SHORT_BASE = [instance, message];
 
+  // eslint-disable-next-line jsdoc/no-undefined-types
   /** Like {@link LogFormat.FULL} but without date and level */
   export const FULL_BASE = [location, func, module, instance, message];
 
