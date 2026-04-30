@@ -59,7 +59,8 @@ import {
 } from "./logging";
 import { basename } from "./path";
 
-export { Args, CLIError, Command, CommandError, Config, Hook, type InferredArgs };
+export { Args, CLIError, Command, Config, type InferredArgs };
+export type { CommandError, Hook };
 
 export class OclifError extends CLIError {}
 
