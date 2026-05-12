@@ -5,6 +5,7 @@ import * as Cmd from "../cmdline-builder";
 import { exists, isDirectory, isFile } from "../filesystem";
 import { pathJoin } from "../path";
 import { Subprocess } from "../subprocess-ns";
+import * as Branch from "./branch";
 import {
   Error,
   HEAD,
@@ -24,7 +25,7 @@ import * as Log from "./log";
 import * as Remote from "./remote";
 import * as RevParse from "./rev-parse";
 
-export { Config, Diff, Error, HEAD, Log, Remote, RevParse, type RunOptions };
+export { Branch, Config, Diff, Error, HEAD, Log, Remote, RevParse, type RunOptions };
 
 export const DEFAULT_GIT_DIR = ".git";
 
@@ -58,11 +59,7 @@ export class Instance {
   statusRaw = this.wrap(statusRaw);
   status = this.wrap(status);
   statusUpstream = this.wrap(statusUpstream);
-  branch = this.wrap(branch);
-  branchList = this.wrap(branchList);
-  currentBranch = this.wrap(currentBranch);
   commitExists = this.wrap(commitExists);
-  commitExistsOnRemote = this.wrap(commitExistsOnRemote);
   checkout = this.wrap(checkout);
   getBlob = this.wrap(getBlob);
   fetch = this.wrap(fetch);
@@ -73,6 +70,11 @@ export class Instance {
   push = this.wrap(push);
   mergeBase = this.wrap(mergeBase);
   isAncestor = this.wrap(isAncestor);
+
+  branch = this.wrap(Branch.branch);
+  branchList = this.wrap(Branch.branchList);
+  currentBranch = this.wrap(Branch.currentBranch);
+  commitExistsOnRemote = this.wrap(Branch.commitExistsOnRemote);
 
   lsFilesRaw = this.wrap(lsFilesRaw);
   lsFiles = this.wrap(lsFiles);
@@ -447,52 +449,6 @@ const statusSchema = Cmd.schema({
   untrackedFiles: Cmd.string(),
 });
 
-/**
- * `git branch`
- *
- * Modifying variant of the command. For listing branches use {@link branchList}.
- *
- * {@link https://git-scm.com/docs/git-branch}
- */
-export async function branch(
-  args: Arrayable<string>,
-  options?: Cmd.Data<typeof branchSchema> & RunOptions,
-) {
-  return runCommand("branch", args, branchSchema, deepMerge(logByDefault, options));
-}
-
-/**
- * `git branch --list`
- *
- * Returns list of branches as string.
- *
- * See {@link branch}
- */
-export async function branchList(
-  options?: Cmd.Data<typeof branchListSchema> & RunOptions,
-): Promise<string[]> {
-  const result = await runCommand(
-    "branch",
-    ["--list"],
-    branchListSchema,
-    deepMerge(options, withOutErr),
-  );
-  return splitOutput(result.stdout!);
-}
-
-/**
- * `git branch --show-current`
- *
- * See {@link https://git-scm.com/docs/git-branch#Documentation/git-branch.txt---show-current}
- *
- * Returns name of current branch or `undefined` if not on branch.
- */
-export async function currentBranch(options?: RunOptions) {
-  const result = await runCommand("branch", ["--show-current"], {}, deepMerge(options, withOutErr));
-  const out = result.stdout!;
-  return out === "" ? undefined : out.trimEnd();
-}
-
 export async function commitExists(hash: string, options?: RunOptions) {
   const result = await catFile(`${hash}^{commit}`, {
     ...deepMerge(options, withOutErr, noCheck),
@@ -501,11 +457,6 @@ export async function commitExists(hash: string, options?: RunOptions) {
   if (result.exitCode === 128) return false;
   result.check();
   return true;
-}
-
-export async function commitExistsOnRemote(commit: string, options?: RunOptions): Promise<boolean> {
-  const branches = await branchList({ ...options, remotes: true, contains: commit });
-  return branches.length > 0;
 }
 
 /**
@@ -879,22 +830,6 @@ export interface CleanOptions {
 export async function clean(pathspecs: string[], options?: CleanOptions & RunOptions) {
   return runCommand("clean", pathspecs, cleanSchema, deepMerge(logByDefault, options));
 }
-
-const branchSchema = Cmd.schema({
-  /**
-   * Set up <branch-name>'s tracking information so <upstream> is considered <branch-name>'s
-   * upstream branch. If no <branch-name> is specified, then it defaults to the current branch.
-   */
-  setUpstreamTo: Cmd.string(),
-
-  /** Be more quiet when creating or deleting a branch, suppressing non-error messages */
-  quiet: Cmd.boolean(),
-});
-
-const branchListSchema = Cmd.schema({
-  remotes: Cmd.boolean(),
-  contains: Cmd.string(),
-});
 
 const checkoutSchema = Cmd.schema({
   branch: Cmd.string({ custom: "-b" }),
