@@ -18,34 +18,16 @@ const logger = new ModuleLogger();
 
 testConfigureLogging();
 
-function gitTest(fn: (_: Git.RunOptions) => Awaitable<void>) {
+function gitTest(fn: (git: Git.Instance) => Awaitable<void>) {
   return testInDir(async () => {
     const options: Git.RunOptions = { run: { log: { logger, shouldLog: true } } };
-    await Git.init({ initialBranch: DEFAULT_BRANCH, ...options });
-    return fn(options);
+    const git = new Git.Instance(options);
+    await git.init({ initialBranch: DEFAULT_BRANCH });
+    return fn(git);
   });
 }
 
-async function commitFile(
-  filename: string,
-  content: string,
-  message: string,
-  options: Git.RunOptions,
-) {
-  await writeFile(filename, content);
-  assertDeepEqual(await Git.status(options), [`?? ${filename}`]);
-  await Git.add(filename, options);
-  assertDeepEqual(await Git.status(options), [`A  ${filename}`]);
-  await Git.commit({ message, ...options });
-  assertDeepEqual(await Git.status(options), []);
-}
-
-async function gitCommitFile(
-  git: Git.Instance,
-  filename: string,
-  content: string,
-  message: string,
-) {
+async function commitFile(git: Git.Instance, filename: string, content: string, message: string) {
   await writeFile(filename, content);
   assertDeepEqual(await git.status(), [`?? ${filename}`]);
   await git.add(filename);
@@ -54,38 +36,34 @@ async function gitCommitFile(
   assertDeepEqual(await git.status(), []);
 }
 
-function setUser(options: Git.RunOptions) {
-  return Git.Config.setUser(USER_NAME, USER_EMAIL, options);
-}
-
 void suite("git", () => {
   void test(
     "isGitRoot",
-    gitTest(async (options) => {
-      assert(await Git.isRepoRoot(options));
+    gitTest(async (git) => {
+      assert(await git.isRepoRoot());
     }),
   );
 
   void test(
     "add and check remote",
-    gitTest(async (options) => {
+    gitTest(async (git) => {
       const uriStr = "git@github.com:sergei-dyshel/git-test.git";
-      await Git.Remote.add("origin", uriStr, options);
-      const remotes = await Git.Remote.list(options);
+      await git.remoteAdd("origin", uriStr);
+      const remotes = await git.remoteList();
       assertDeepEqual(remotes["origin"].fetch?.toString(), uriStr);
       assertDeepEqual(remotes["origin"].push?.toString(), uriStr);
-      assertDeepEqual(await Git.Config.Remote.get("origin", "url", options), uriStr);
+      assertDeepEqual(await git.getConfigRemote("origin", "url"), uriStr);
     }),
   );
 
   void test(
     "add and commit files, verify log",
-    gitTest(async (options) => {
-      await setUser(options);
-      await commitFile("test.txt", "test", "test\n\nbody", options);
-      assertDeepEqual(await Git.status(options), []);
-      const logEntries = await Git.Log.parse([], options);
-      const hash = await Git.RevParse.head(options);
+    gitTest(async (git) => {
+      await git.setUser(USER_NAME, USER_EMAIL);
+      await commitFile(git, "test.txt", "test", "test\n\nbody");
+      assertDeepEqual(await git.status(), []);
+      const logEntries = await git.logParse();
+      const hash = await git.revParseHead();
       assertDeepEqual(
         logEntries.map((l) => omit(l, "authorDate", "committerDate")),
         [
@@ -105,63 +83,56 @@ void suite("git", () => {
 
   void test(
     "getting and setting config (unknown key)",
-    gitTest(async (options) => {
+    gitTest(async (git) => {
       const key = "test.key";
       const boolVal = true;
 
       // key not defined
-      assertDeepEqual(await Git.Config.getCustom(key, options), undefined);
-      await assertRejects(
-        () => Git.Config.getCustom(key, { check: true, ...options }),
-        Git.Config.Error,
-      );
+      assertDeepEqual(await git.getConfigCustom(key), undefined);
+      await assertRejects(() => git.getConfigCustom(key, { check: true }), Git.Config.Error);
 
       // set key on local
-      await Git.Config.setCustom(key, boolVal, options);
-      assertDeepEqual(await Git.Config.getCustom(key, { ...options, type: "bool" }), boolVal);
+      await git.setConfigCustom(key, boolVal);
+      assertDeepEqual(await git.getConfigCustom(key, { type: "bool" }), boolVal);
       // global is still not set
-      assertDeepEqual(
-        await Git.Config.getCustom(key, { global: true, type: "bool", ...options }),
-        undefined,
-      );
+      assertDeepEqual(await git.getConfigCustom(key, { global: true, type: "bool" }), undefined);
 
       // unset key on local
-      await Git.Config.unsetCustom(key, options);
-      assertDeepEqual(await Git.Config.getCustom(key, options), undefined);
+      await git.unsetConfigCustom(key);
+      assertDeepEqual(await git.getConfigCustom(key), undefined);
     }),
   );
 
   void test(
     "getting and setting config (known key)",
-    gitTest(async (options) => {
-      await setUser(options);
+    gitTest(async (git) => {
+      await git.setUser(USER_NAME, USER_EMAIL);
 
-      assertDeepEqual<string | undefined>(await Git.Config.get("user.name", options), USER_NAME);
-      assertDeepEqual<number | undefined>(await Git.Config.get("core.abbrev", options), 8);
+      assertDeepEqual<string | undefined>(await git.getConfig("user.name"), USER_NAME);
+      assertDeepEqual<number | undefined>(await git.getConfig("core.abbrev"), 8);
 
-      await Git.Config.set("rebase.autoStash", true, options);
-      assertDeepEqual<boolean | undefined>(await Git.Config.get("rebase.autoStash", options), true);
+      await git.setConfig("rebase.autoStash", true);
+      assertDeepEqual<boolean | undefined>(await git.getConfig("rebase.autoStash"), true);
 
       // setting boolean config to non-boolean value shouuld work but triggers type error
       // @ts-expect-error
-      await Git.Config.set("rebase.autoStash", "invalid", options);
+      await git.setConfig("rebase.autoStash", "invalid");
     }),
   );
 
   void test(
     "diff + getBlob",
-    gitTest(async (options) => {
-      await commitFile("test1.txt", "test line", "test1", options);
-      const firstCommit = await Git.RevParse.head(options);
+    gitTest(async (git) => {
+      await commitFile(git, "test1.txt", "test line", "test1");
+      const firstCommit = await git.revParseHead();
       const TEST2_TXT = "test2.txt";
       const TEST2_CONTENT = "test line 2";
-      await commitFile(TEST2_TXT, TEST2_CONTENT, "test1", options);
+      await commitFile(git, TEST2_TXT, TEST2_CONTENT, "test1");
       const TEST3_TXT = "test3.txt";
       const TEST3_CONTENT = "test line 3";
-      await commitFile(TEST3_TXT, TEST3_CONTENT, "test1", options);
-      const lastCommit = await Git.RevParse.head(options);
-      const diff = await Git.Diff.parse(`${firstCommit}..${lastCommit}`, options);
-      // console.log(diff);
+      await commitFile(git, TEST3_TXT, TEST3_CONTENT, "test1");
+      const lastCommit = await git.revParseHead();
+      const diff = await git.diffParse(`${firstCommit}..${lastCommit}`);
       assertDeepEqual(Object.keys(diff), [TEST2_TXT, TEST3_TXT]);
       for (const file of [TEST2_TXT, TEST3_TXT]) {
         assertDeepEqual(omit(diff[file], "dstFile"), {
@@ -171,43 +142,39 @@ void suite("git", () => {
         });
         assertDeepEqual(omit(diff[file].dstFile!, "blob"), { path: file, mode: "100644" });
       }
-      assertDeepEqual(
-        (await Git.getBlob(diff[TEST2_TXT].dstFile!.blob, options)).toString(),
-        TEST2_CONTENT,
-      );
+      assertDeepEqual((await git.getBlob(diff[TEST2_TXT].dstFile!.blob)).toString(), TEST2_CONTENT);
     }),
   );
 
   void test(
     "commit exists",
-    gitTest(async (options) => {
-      await commitFile("test1.txt", "test line", "test1", options);
-      const commit = await Git.RevParse.head(options);
-      assert(await Git.commitExists(commit, options));
-      assert(await Git.commitExists(gitShortHash(commit), options));
-      assert(!(await Git.commitExists("deadbeef", options)));
+    gitTest(async (git) => {
+      await commitFile(git, "test1.txt", "test line", "test1");
+      const commit = await git.revParseHead();
+      assert(await git.commitExists(commit));
+      assert(await git.commitExists(gitShortHash(commit)));
+      assert(!(await git.commitExists("deadbeef")));
     }),
   );
 
   void test(
     "rev-parse directories",
-    gitTest(async (options) => {
-      const toplevel = await Git.RevParse.showToplevel(options);
+    gitTest(async (git) => {
+      const toplevel = await git.showToplevel();
       assertDeepEqual(toplevel, process.cwd());
 
       const gitDir = pathJoin(process.cwd(), Git.DEFAULT_GIT_DIR);
-      assertDeepEqual(await Git.RevParse.resolveGitDir(gitDir, options), gitDir);
+      assertDeepEqual(await git.resolveGitDir(gitDir), gitDir);
     }),
   );
 
   void test(
     "git log filtering",
-    gitTest(async (options) => {
-      const git = new Git.Instance(options);
-      await gitCommitFile(git, "test1.txt", "test line", "commit1\n\nfoo bar");
+    gitTest(async (git) => {
+      await commitFile(git, "test1.txt", "test line", "commit1\n\nfoo bar");
       // make commits have different seconds in commit date
       await setTimeout(1500);
-      await gitCommitFile(git, "test2.txt", "test line", "commit2\n\nfoo qux");
+      await commitFile(git, "test2.txt", "test line", "commit2\n\nfoo qux");
 
       const log1 = await git.logParse(undefined, { grep: "bar" });
       assertDeepEqual(log1.length, 1);
