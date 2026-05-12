@@ -74,6 +74,9 @@ export class Instance {
   mergeBase = this.wrap(mergeBase);
   isAncestor = this.wrap(isAncestor);
 
+  lsFilesRaw = this.wrap(lsFilesRaw);
+  lsFiles = this.wrap(lsFiles);
+
   // REFACTOR: remove raw function
   revParseRaw = this.wrap(RevParse.raw);
   revParse = this.wrap(RevParse.hash);
@@ -705,48 +708,75 @@ export async function isAncestor(commit1: string, commit2: string, options?: Run
   return result.exitCode === 0;
 }
 
+export interface LsFilesOptions {
+  /**
+   * Show all files cached in Git's index, i.e. all tracked files.
+   *
+   * (This is the default if no -c/-s/-d/-o/-u/-k/-m/--resolve-undo options are specified.)
+   */
+  cached?: boolean;
+
+  /** Show other (i.e. untracked) files in the output */
+  others?: boolean;
+
+  /** Show staged contents' mode bits, object name and stage number in the output. */
+  stage?: boolean;
+
+  /**
+   * Show only ignored files in the output.
+   *
+   * Must be used with either an explicit `cached` or `others`. When showing files in the index
+   * (i.e. when used with `cached`), print only those files matching an exclude pattern. When
+   * showing "other" files (i.e. when used with `others`), show only those matched by an exclude
+   * pattern. Standard ignore rules are not automatically activated; therefore, at least one of the
+   * --exclude* options is required.
+   */
+  ignored?: boolean;
+
+  /**
+   * Show information about unmerged files in the output, but do not show any other tracked files
+   * (forces `stage`, overrides `cached`).
+   */
+  unmerged?: boolean;
+
+  /**
+   * Use NUL line terminator instead of newline.
+   *
+   * See {@link lsFiles}
+   */
+  nullTerminated?: boolean;
+}
+
 /**
  * `git ls-files`
  *
- * See {@link https://git-scm.com/docs/git-ls-files}
+ * Raw variant that returns the subprocess result. For parsed output, use {@link lsFiles}.
+ *
+ * @param files Files to show. If no files are given all files which match the other specified
+ *   criteria are shown.
+ *
+ *   See {@link https://git-scm.com/docs/git-ls-files}
+ */
+export async function lsFilesRaw(files: Arrayable<string>, options?: LsFilesOptions & RunOptions) {
+  return runCommand("ls-files", normalizeArray(files), lsFilesSchema, options);
+}
+
+/**
+ * `git ls-files`
+ *
+ * Returns parsed list of file paths.
+ *
+ * See {@link lsFilesRaw}
  */
 export async function lsFiles(
   files: Arrayable<string>,
-  options?: {
-    /**
-     * Show all files cached in Git’s index, i.e. all tracked files.
-     *
-     * (This is the default if no -c/-s/-d/-o/-u/-k/-m/--resolve-undo options are specified.)
-     */
-    cached?: boolean;
-
-    /** Show other (i.e. untracked) files in the output */
-    others?: boolean;
-
-    /** Show staged contents' mode bits, object name and stage number in the output. */
-    stage?: boolean;
-
-    /**
-     * Show only ignored files in the output.
-     *
-     * Must be used with either an explicit `cached` or `others`. When showing files in the index
-     * (i.e. when used with `cached`), print only those files matching an exclude pattern. When
-     * showing "other" files (i.e. when used with `others`), show only those matched by an exclude
-     * pattern. Standard ignore rules are not automatically activated; therefore, at least one of
-     * the --exclude* options is required.
-     */
-    ignored?: boolean;
-
-    /**
-     * Show information about unmerged files in the output, but do not show any other tracked files
-     * (forces `stage`, overrides `cached`).
-     */
-    unmerged?: boolean;
-
-    verbose?: boolean;
-  } & RunOptions,
-) {
-  return runCommand("ls-files", normalizeArray(files), lsFilesSchema, options);
+  options?: Omit<LsFilesOptions, "nullTerminated"> & RunOptions,
+): Promise<string[]> {
+  const result = await lsFilesRaw(files, {
+    ...deepMerge(options, withOutErr),
+    nullTerminated: true,
+  });
+  return splitOutput(result.stdout!, true /* nullTerminated */);
 }
 
 /**

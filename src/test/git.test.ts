@@ -30,6 +30,7 @@ function gitTest(fn: (git: Git.Instance) => Awaitable<void>) {
 async function commitFile(git: Git.Instance, filename: string, content: string, message: string) {
   await writeFile(filename, content);
   assertDeepEqual(await git.status(), [`?? ${filename}`]);
+  assertDeepEqual(await git.lsFiles(undefined, { others: true }), [filename]);
   await git.add(filename);
   assertDeepEqual(await git.status(), [`A  ${filename}`]);
   await git.commit({ message });
@@ -123,7 +124,8 @@ void suite("git", () => {
   void test(
     "diff + getBlob",
     gitTest(async (git) => {
-      await commitFile(git, "test1.txt", "test line", "test1");
+      const TEST1_TXT = "test1.txt";
+      await commitFile(git, TEST1_TXT, "test line", "test1");
       const firstCommit = await git.revParseHead();
       const TEST2_TXT = "test2.txt";
       const TEST2_CONTENT = "test line 2";
@@ -131,6 +133,12 @@ void suite("git", () => {
       const TEST3_TXT = "test3.txt";
       const TEST3_CONTENT = "test line 3";
       await commitFile(git, TEST3_TXT, TEST3_CONTENT, "test1");
+      assertDeepEqual((await git.lsFiles(undefined, { cached: true })).toSorted(), [
+        TEST1_TXT,
+        TEST2_TXT,
+        TEST3_TXT,
+      ]);
+
       const lastCommit = await git.revParseHead();
       const diff = await git.diffParse(`${firstCommit}..${lastCommit}`);
       assertDeepEqual(Object.keys(diff), [TEST2_TXT, TEST3_TXT]);
