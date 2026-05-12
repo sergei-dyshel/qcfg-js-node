@@ -22,10 +22,11 @@ import {
 import * as Config from "./config";
 import * as Diff from "./diff";
 import * as Log from "./log";
+import * as MergeBase from "./merge-base";
 import * as Remote from "./remote";
 import * as RevParse from "./rev-parse";
 
-export { Branch, Config, Diff, Error, HEAD, Log, Remote, RevParse, type RunOptions };
+export { Branch, Config, Diff, Error, HEAD, Log, MergeBase, Remote, RevParse, type RunOptions };
 
 export const DEFAULT_GIT_DIR = ".git";
 
@@ -68,8 +69,8 @@ export class Instance {
   version = this.wrap(version);
   show = this.wrap(show);
   push = this.wrap(push);
-  mergeBase = this.wrap(mergeBase);
-  isAncestor = this.wrap(isAncestor);
+  mergeBase = this.wrap(MergeBase.mergeBase);
+  isAncestor = this.wrap(MergeBase.isAncestor);
 
   branch = this.wrap(Branch.branch);
   branchList = this.wrap(Branch.branchList);
@@ -608,55 +609,6 @@ export async function push(
     },
     deepMerge(logByDefault, options),
   );
-}
-
-/**
- * `git merge-base`
- *
- * This is generic version. For specific functionality, use {@link isAncestor} or {@link mergeBase}.}
- * See {@link https://git-scm.com/docs/git-merge-base}.
- */
-export async function mergeBaseRaw(
-  args: string[],
-  options?: {
-    /**
-     * Check if the first <commit> is an ancestor of the second <commit>, and exit with status 0 if
-     * true, or with status 1 if not. Errors are signaled by a non-zero status that is not 1.
-     */
-    isAncestor?: boolean;
-  } & RunOptions,
-) {
-  return runCommand(
-    "merge-base",
-    args,
-    Cmd.schema({ isAncestor: Cmd.boolean() }),
-    deepMerge<RunOptions>(withOut, options),
-  );
-}
-
-/**
- * `git merge-base <commit1> <commit2>`
- *
- * Finds the best common ancestor(s) between two commits to use in a three-way merge.
- */
-export async function mergeBase(commit1: string, commit2: string, options?: RunOptions) {
-  return (await mergeBaseRaw([commit1, commit2], options)).stdout!.trimEnd();
-}
-
-/**
- * `git merge-base --is-ancestor`
- *
- * Returns if <commit1> is an ancestor of <commit2>.
- *
- * See
- * {@link https://git-scm.com/docs/git-merge-base#Documentation/git-merge-base.txt---is-ancestor}.
- */
-export async function isAncestor(commit1: string, commit2: string, options?: RunOptions) {
-  const result = await mergeBaseRaw(
-    [commit1, commit2],
-    deepMerge({ ...options, isAncestor: true }, { run: { allowedExitCodes: [0, 1] } }),
-  );
-  return result.exitCode === 0;
 }
 
 export interface LsFilesOptions {
