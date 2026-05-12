@@ -23,10 +23,23 @@ import * as Config from "./config";
 import * as Diff from "./diff";
 import * as Log from "./log";
 import * as MergeBase from "./merge-base";
+import * as Rebase from "./rebase";
 import * as Remote from "./remote";
 import * as RevParse from "./rev-parse";
 
-export { Branch, Config, Diff, Error, HEAD, Log, MergeBase, Remote, RevParse, type RunOptions };
+export {
+  Branch,
+  Config,
+  Diff,
+  Error,
+  HEAD,
+  Log,
+  MergeBase,
+  Rebase,
+  Remote,
+  RevParse,
+  type RunOptions,
+};
 
 export const DEFAULT_GIT_DIR = ".git";
 
@@ -113,6 +126,9 @@ export class Instance {
 
   clean = this.wrap(clean);
   mergetool = this.wrap(mergetool);
+
+  rebase = this.wrap(Rebase.rebase);
+  rebaseDo = this.wrap(Rebase.rebaseDo);
 
   // REFACTOR: add rest of git commands
 
