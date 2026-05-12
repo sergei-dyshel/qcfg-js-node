@@ -106,6 +106,7 @@ export class Instance {
   logParse = this.wrap(Log.parse);
 
   clean = this.wrap(clean);
+  mergetool = this.wrap(mergetool);
 
   // REFACTOR: add rest of git commands
 
@@ -757,6 +758,49 @@ export async function stash(args: string[], options?: RunOptions) {
   return runCommand("stash", args, {}, deepMerge(logByDefault, options));
 }
 
+/**
+ * `git mergetool`
+ *
+ * Run merge conflict resolution tools to resolve merge conflicts.
+ *
+ * See {@link https://git-scm.com/docs/git-mergetool}.
+ */
+export async function mergetool(
+  files?: Arrayable<string>,
+  options?: {
+    /**
+     * Use the merge resolution program specified by <tool>.
+     *
+     * See
+     * {@link https://git-scm.com/docs/git-mergetool#Documentation/git-mergetool.txt---toollttoolgt}.
+     */
+    tool?: string;
+
+    /**
+     * When set, the default merge tool will be read from the configured `merge.guitool` variable
+     * instead of `merge.tool`.
+     *
+     * See {@link https://git-scm.com/docs/git-mergetool#Documentation/git-mergetool.txt---gui}.
+     */
+    gui?: boolean;
+
+    /**
+     * Prompt before each invocation of the merge resolution program to give the user a chance to
+     * skip the path. Enabled by default.
+     *
+     * See {@link https://git-scm.com/docs/git-mergetool#Documentation/git-mergetool.txt---prompt}.
+     */
+    prompt?: boolean;
+  } & RunOptions,
+) {
+  return runCommand(
+    "mergetool",
+    normalizeArray(files),
+    mergetoolSchema,
+    deepMerge(logByDefault, options),
+  );
+}
+
 export interface CleanOptions {
   /** Be quiet, only report errors, but not the files that are successfully removed. */
   quiet?: boolean;
@@ -847,4 +891,10 @@ const cleanSchema = Cmd.schema({
   force: Cmd.boolean(),
   ignored: Cmd.boolean({ custom: "-x" }),
   ignoredOnly: Cmd.boolean({ custom: "-X" }),
+});
+
+const mergetoolSchema = Cmd.schema({
+  tool: Cmd.string(),
+  gui: Cmd.boolean(),
+  prompt: Cmd.boolean({ invert: true, default: true }),
 });
