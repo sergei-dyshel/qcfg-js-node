@@ -1,4 +1,4 @@
-import { projConfigSpec } from "../cmd/proj";
+import { projConfigSpec } from "../cmd/proj/common";
 import { generateConfigJsonSchema, generateCurrentConfig, type Section, section } from "./config";
 import { rsyncConfigSpec } from "./rsync";
 import { sygConfigSpec } from "./syg";
@@ -11,6 +11,7 @@ export const allConfigSpec = section({
   ...viewerConfigSpec,
   ...rsyncConfigSpec,
   ...sygConfigSpec,
+  ...projConfigSpec,
 });
 
 export async function runConfigTool(spec: Section, initFn: () => Promise<void>) {

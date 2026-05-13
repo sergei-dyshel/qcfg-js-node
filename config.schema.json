@@ -17,6 +17,20 @@
     "syg.execSource": {
       "type": "string",
       "description": "Shell file to source on remote when running syg.exec"
+    },
+    "proj.gui": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ],
+      "description": "path to GUI tool to use"
     }
   }
 }

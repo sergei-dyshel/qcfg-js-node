@@ -1,9 +1,11 @@
+import { checkNotNull } from "@sergei-dyshel/typescript/error";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { initCliConfig } from "../lib";
-import { rimraf } from "../lib/filesystem";
-import { Git } from "../lib/git";
-import { RootLogger } from "../lib/logging";
+import { initCliConfig } from "../../lib/cli";
+import * as Config from "../../lib/config";
+import { rimraf } from "../../lib/filesystem";
+import { Git } from "../../lib/git";
+import { RootLogger } from "../../lib/logging";
 import {
   allOclifCommands,
   Args,
@@ -16,15 +18,19 @@ import {
   flagsInput,
   OclifHelp,
   runCli,
-} from "../lib/oclif";
-import { absPath } from "../lib/path";
-import { confirmYesNo } from "../lib/terminal";
+} from "../../lib/oclif";
+import { absPath } from "../../lib/path";
+import { run } from "../../lib/subprocess";
+import { confirmYesNo } from "../../lib/terminal";
+import { projConfigSpec } from "./common";
 
 export { allOclifCommands, OclifHelp };
 
 const logger = RootLogger.get();
 
 const GIT_DIR = ".q-proj.git";
+
+const config = Config.getConfig(projConfigSpec).proj;
 
 abstract class RootCommand extends BaseCommandWithVerbosity {
   declare protected flags: CommandFlags<typeof RootCommand>;
@@ -65,6 +71,22 @@ abstract class RootCommand extends BaseCommandWithVerbosity {
       logger.info("Pull is not needed");
       return;
     }
+  }
+
+  protected async mergeIfNeeded() {
+    const unmerged = await this.cloneGit.lsFiles([], { unmerged: true });
+    if (unmerged.length > 0) {
+      logger.warn("You have unmerged files (pull conflict?)");
+      await this.cloneGit.mergetool(undefined, { prompt: false });
+    } else {
+      logger.info("No unmerged files");
+    }
+  }
+
+  protected async runGui(_options?: { yes?: boolean; reset?: boolean }) {
+    const cmd = config.gui;
+    checkNotNull(cmd, "gui is not configured");
+    return run(cmd);
   }
 }
 
@@ -157,5 +179,5 @@ export class StatusCommand extends RootCommand {
 }
 
 void runCli(import.meta.filename, import.meta.dirname, {
-  description: "proj - project config files manager",
+  description: "proj - project dotfiles and config files manager",
 });
