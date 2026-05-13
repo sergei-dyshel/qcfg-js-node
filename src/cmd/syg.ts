@@ -1,5 +1,6 @@
 import { dedent } from "@sergei-dyshel/typescript/string";
-import { initCliConfig, Ssh } from "../lib";
+import { Ssh } from "../lib";
+import { initCliConfig } from "../lib/cli";
 import { RootLogger } from "../lib/logging";
 import {
   allOclifCommands,

@@ -2,7 +2,7 @@ import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
 import { assert } from "@sergei-dyshel/typescript/error";
 import type { Awaitable } from "@sergei-dyshel/typescript/types";
 import { mkdir, readFile } from "fs/promises";
-import { initCliConfig } from "./config-tools";
+import { initCliConfig } from "./cli";
 import { emptyDir, exists } from "./filesystem";
 import {
   configureLogging,

@@ -6,7 +6,7 @@ import type { ElementType } from "@sergei-dyshel/typescript/types";
 import { zod } from "@sergei-dyshel/typescript/zod";
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { initCliConfig } from "../lib";
+import { initCliConfig } from "../lib/cli";
 import { exists } from "../lib/filesystem";
 import {
   InstanceLogger,

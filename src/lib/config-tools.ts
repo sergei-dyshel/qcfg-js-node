@@ -1,12 +1,5 @@
-import {
-  configPath,
-  generateConfigJsonSchema,
-  generateCurrentConfig,
-  isConfigProviderSet,
-  type Section,
-  section,
-  setConfigProvider,
-} from "./config";
+import { projConfigSpec } from "../cmd/proj";
+import { generateConfigJsonSchema, generateCurrentConfig, type Section, section } from "./config";
 import { rsyncConfigSpec } from "./rsync";
 import { sygConfigSpec } from "./syg";
 import { tempDirectoryConfigSpec } from "./tempDirectory";
@@ -19,11 +12,6 @@ export const allConfigSpec = section({
   ...rsyncConfigSpec,
   ...sygConfigSpec,
 });
-
-export async function initCliConfig() {
-  if (isConfigProviderSet()) return;
-  setConfigProvider(await configPath(process.env["QCFG_JS_CONFIG_PATH"]));
-}
 
 export async function runConfigTool(spec: Section, initFn: () => Promise<void>) {
   const yargs = Yargs.create()

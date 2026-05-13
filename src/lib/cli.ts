@@ -1,4 +1,5 @@
 import { createInterface } from "node:readline/promises";
+import { configPath, isConfigProviderSet, setConfigProvider } from "./config";
 
 export async function prompt(question: string) {
   const rl = createInterface(process.stdin, process.stdout);
@@ -28,4 +29,8 @@ export async function confirm(question: string) {
         console.log(`Invalid answer: ${answer}, expecting (y/n/yes/no)`);
     }
   }
+}
+export async function initCliConfig() {
+  if (isConfigProviderSet()) return;
+  setConfigProvider(await configPath(process.env["QCFG_JS_CONFIG_PATH"]));
 }
