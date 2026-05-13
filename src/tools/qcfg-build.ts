@@ -661,7 +661,8 @@ async function createEsbuildContext(
             );
 
             if (options.analyze) {
-              logger.info(await esbuild.analyzeMetafile(result.metafile, { color: true }));
+              const analysis = await esbuild.analyzeMetafile(result.metafile, { color: true });
+              logger.warn("Analysis results", analysis);
             }
 
             if (options.watchRun) {
