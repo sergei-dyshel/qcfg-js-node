@@ -1,6 +1,6 @@
 import { formatDate } from "@sergei-dyshel/typescript/datetime";
 import { basename } from "node:path";
-import { inspect } from "node:util";
+import { inspect as nodeInspect, type InspectOptions } from "node:util";
 import type { ColorizeFunction } from "../ansi-color";
 import { shortenSourcePath } from "../callsites";
 import { LogLevels, type LogLevelNameLowerCase, type LogRecord } from "./core";
@@ -149,20 +149,18 @@ export interface BaseLogFormatterOptions {
   template?: LogFormatTemplate<BaseLogFormatOptions>;
 }
 
+/** Function that converts a log argument to string. */
+export type LogSerialize = (arg: unknown) => string;
+
 export interface SerializeOptions {
   /**
    * Serialize arguments to end of log line, should be used for text-only appenders.
    *
-   * Use {@link LogFormatterOptions.serialize} to custom conversion to string.
+   * - `true` — serialize using {@link nodeInspect}
+   * - Function — serialize using custom {@link LogSerialize} function
+   * - `undefined/false` (default) — don't serialize, pass args through as-is
    */
-  serializeArgs?: boolean;
-
-  /**
-   * Custom function to convert arguments to string.
-   *
-   * By default {@link inspect} is used.
-   */
-  serialize?: (arg: unknown) => string;
+  serialize?: boolean | LogSerialize;
 }
 
 export interface LogFormatterOptions extends BaseLogFormatterOptions, SerializeOptions {
@@ -201,11 +199,16 @@ export class LogFormatter extends BaseLogFormatter {
   declare options?: LogFormatterOptions;
   declare template?: LogFormatTemplate<LogFormatOptions>;
 
-  private serialize: (arg: unknown) => string;
+  private serialize?: LogSerialize;
 
   constructor(options?: LogFormatterOptions) {
     super(options);
-    this.serialize = options?.serialize ?? inspect;
+    this.serialize =
+      typeof options?.serialize === "function"
+        ? options.serialize
+        : options?.serialize === true
+          ? LogSerialize.Default
+          : undefined;
   }
 
   override format(record: LogRecord) {
@@ -216,7 +219,46 @@ export class LogFormatter extends BaseLogFormatter {
     if (colorizeLine) logLine = colorizeLine(logLine);
 
     const parts: string[] = [logLine];
-    if (this.options?.serializeArgs) parts.push(record.args.map(this.serialize).join(" "));
-    return [this.join(parts), this.options?.serializeArgs ? [] : record.args] as const;
+    if (this.serialize) parts.push(record.args.map(this.serialize).join(" "));
+    return [this.join(parts), this.serialize ? [] : record.args] as const;
+  }
+}
+
+export namespace LogSerialize {
+  export function inspect(options?: InspectOptions): LogSerialize {
+    return (arg) => nodeInspect(arg, options);
+  }
+
+  /**
+   * Default serialization function
+   *
+   * Uses {@link inspect} with default options.
+   */
+  export const Default = inspect();
+
+  /**
+   * Default placeholdr for truncated arguments.
+   */
+  export const defaultPlaceholder = "<truncated>";
+
+  /**
+   * Limit serialization function by length - return placeholder if too long.
+   */
+  export function limitLength(
+    options: {
+      maxLength?: number;
+      maxLines?: number;
+      placeholder?: string;
+    },
+    serialize?: LogSerialize,
+  ): LogSerialize {
+    return (arg) => {
+      const str = (serialize ?? Default)(arg);
+      const placeholder = options.placeholder ?? defaultPlaceholder;
+      if (options.maxLength && str.length > options.maxLength) return placeholder;
+      if (options.maxLines && (str.match(/\n/g) ?? "").length > options.maxLines)
+        return placeholder;
+      return str;
+    };
   }
 }
