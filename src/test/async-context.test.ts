@@ -1,6 +1,7 @@
 import { lockFnWithHooks, Mutex } from "@sergei-dyshel/typescript";
-import { assert, assertRejects } from "@sergei-dyshel/typescript/error";
+import { assert, assertDeepEqual, assertRejects } from "@sergei-dyshel/typescript/error";
 import { suite, test } from "@sergei-dyshel/typescript/testing";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { setTimeout } from "node:timers/promises";
 import { AsyncContext } from "../lib";
 
@@ -23,6 +24,43 @@ class ExpectedError extends Error {
 }
 
 void suite("async-context", () => {
+  void suite("async-local-storage", { only: true }, () => {
+    void test("enter-with", async () => {
+      const asc = new AsyncLocalStorage<string>();
+      const CONTEXT = "in-context";
+      asc.enterWith(CONTEXT);
+      assertDeepEqual(asc.getStore(), CONTEXT);
+      const promise = setTimeout(100).then(() => {
+        assertDeepEqual(asc.getStore(), CONTEXT);
+      });
+      assertDeepEqual(asc.getStore(), CONTEXT);
+      await promise;
+      assertDeepEqual(asc.getStore(), CONTEXT);
+    });
+    void test("run-sync", async () => {
+      const asc = new AsyncLocalStorage<string>();
+      const CONTEXT = "in-context";
+      const promise = asc.run(CONTEXT, async () => {
+        assertDeepEqual(asc.getStore(), CONTEXT);
+        await setTimeout(100);
+        assertDeepEqual(asc.getStore(), CONTEXT);
+      });
+      assertDeepEqual(asc.getStore(), undefined);
+      await promise;
+      assertDeepEqual(asc.getStore(), undefined);
+    });
+    void test("run-await", async () => {
+      const asc = new AsyncLocalStorage<string>();
+      const CONTEXT = "in-context";
+      await asc.run(CONTEXT, async () => {
+        assertDeepEqual(asc.getStore(), CONTEXT);
+        await setTimeout(100);
+        assertDeepEqual(asc.getStore(), CONTEXT);
+      });
+      assertDeepEqual(asc.getStore(), undefined);
+    });
+  });
+
   void suite("run-with-lock-fn", () => {
     /**
      * Callback does not throw
