@@ -6,6 +6,7 @@ export * from "./config-tools";
 export * from "./disposable";
 export * from "./error";
 export * from "./glob";
+export { MacOS } from "./macos-ns";
 export * from "./misc";
 export * from "./open";
 export { optique } from "./optique-ns";
