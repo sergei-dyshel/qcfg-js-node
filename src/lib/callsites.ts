@@ -131,7 +131,7 @@ export type ParsedErrorStackFrame =
 
 export interface StackFrameFormatOptions {
   file: /** Use absolute path as in the original stack trace */
-  | "absolute"
+    | "absolute"
     /**
      * Shorten to path relative to some appropriate parent directory, like `src`.
      *
