@@ -77,7 +77,7 @@ export function booleanString(
 
 export function number(options?: CommonArgOptions): Handler<number> {
   return (name, value, defaultOptions) =>
-    value ? emitArg(name, value.toString(), { ...options, ...defaultOptions }) : [];
+    value !== undefined ? emitArg(name, value.toString(), { ...options, ...defaultOptions }) : [];
 }
 
 export function count(options?: CountOptions): Handler<number> {

@@ -87,6 +87,18 @@ void suite("cmdline-builder", () => {
     );
   });
 
+  void test("number argument with zero value", () => {
+    assertDeepEqual(
+      Cmd.build(
+        Cmd.schema({
+          numberFlag: Cmd.number(),
+        }),
+        { numberFlag: 0 },
+      ),
+      ["--number-flag", "0"],
+    );
+  });
+
   void suite("count argument", () => {
     void test("count argument with full name", () => {
       assertDeepEqual(
