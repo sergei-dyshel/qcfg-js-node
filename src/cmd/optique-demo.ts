@@ -142,9 +142,9 @@ const prog: Program<"sync", Config> = {
 function main() {
   // Run with comprehensive configuration
   const config: Config = run(prog, {
-    help: { mode: "both", group: "Commands" }, // Both --help and help command
+    help: "both", // Both --help and help command
     version: prog.metadata.version, // Enable version display
-    completion: { mode: "command", group: "Commands" },
+    completion: "command",
     aboveError: "usage", // Show usage on errors
     // colors are not good with my themes
     colors: false, // Colored output
