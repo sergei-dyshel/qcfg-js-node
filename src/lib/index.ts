@@ -12,6 +12,7 @@ export * from "./open";
 export { optique } from "./optique-ns";
 export * from "./package-json";
 export * from "./process";
+export { Pushover } from "./pushover-ns";
 export * from "./random";
 export { shlex } from "./shlex";
 export { Ssh } from "./ssh-ns";

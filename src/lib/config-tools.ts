@@ -1,5 +1,6 @@
 import { projConfigSpec } from "../cmd/proj/common";
 import { generateConfigJsonSchema, generateCurrentConfig, type Section, section } from "./config";
+import { pushoverConfigSpec } from "./pushover";
 import { rsyncConfigSpec } from "./rsync";
 import { sygConfigSpec } from "./syg";
 import { tempDirectoryConfigSpec } from "./tempDirectory";
@@ -9,6 +10,7 @@ import { Yargs } from "./yargs-ns";
 export const allConfigSpec = section({
   ...tempDirectoryConfigSpec,
   ...viewerConfigSpec,
+  ...pushoverConfigSpec,
   ...rsyncConfigSpec,
   ...sygConfigSpec,
   ...projConfigSpec,

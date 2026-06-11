@@ -10,6 +10,21 @@
       "type": "string",
       "description": "Default GUI viewer command"
     },
+    "pushover.token": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Pushover application API token"
+    },
+    "pushover.user": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Pushover user or group key"
+    },
+    "pushover.device": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Default Pushover device name"
+    },
     "rsync.defaultRemoteRsyncPath": {
       "type": "string",
       "description": "Default path to remote rsync binary file"
