@@ -24,4 +24,4 @@ This package bootstraps the monorepo's build system. The `build-prerequisites` t
 - New Node.js library modules go in `src/lib/`.
 - Only Node-specific code belongs here — pure TypeScript utilities belong in `qcfg-js-typescript`.
 - Follow the same subpath export pattern: add an entry to `package.json` `exports` for new modules that callers should import directly.
-- Use the `-ns` file suffix for namespace re-export wrappers (e.g., `subprocess-ns.ts` re-exports as `export * as Subprocess from "./subprocess"`).
+- Use the `-ns` file suffix for namespace re-export wrappers (e.g., `subprocess-ns.ts` re-exports as `export * as Subprocess from "./subprocess"`). Modules with a `-ns.ts` wrapper must be exposed via `index.ts` (`export { Subprocess } from "./subprocess-ns"`), **not** via a `package.json` subpath.
