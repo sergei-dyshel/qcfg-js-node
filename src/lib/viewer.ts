@@ -49,6 +49,7 @@ export class Output implements AsyncDisposable {
     private readonly filter?: ChildProcess,
     readonly filePath?: string,
     public file?: FileHandle,
+    private readonly startViewerOnFirstWrite?: boolean,
   ) {
     if (stream) {
       assert(file === undefined);
@@ -82,7 +83,7 @@ export class Output implements AsyncDisposable {
 
   /** Should be called on first output to stream */
   private start() {
-    if (this.firstWrite) {
+    if (this.firstWrite && (this.startViewerOnFirstWrite ?? true)) {
       this.firstWrite = false;
       if (this.viewer && this.filePath) {
         this.runViewer();
@@ -141,6 +142,8 @@ export class Output implements AsyncDisposable {
     viewer?: string;
     /** Filter command */
     filter?: string;
+    /** Start viewer on first write, false by default */
+    startViewerOnFirstWrite?: boolean;
   }): Promise<Output> {
     const viewer = options.viewer ?? config.viewer;
     const toStdout =
@@ -184,7 +187,14 @@ export class Output implements AsyncDisposable {
     // if output filename may be needed by user, increase level
     const fileLogLevel = path === options.output ? LogLevel.INFO : LogLevel.WARN;
     logger.log(fileLogLevel, `Writing to file ${path}`);
-    return new Output(undefined /* stream */, viewer, filterProc, path, file);
+    return new Output(
+      undefined /* stream */,
+      viewer,
+      filterProc,
+      path,
+      file,
+      options.startViewerOnFirstWrite,
+    );
   }
 
   static async createFile(path: string) {
