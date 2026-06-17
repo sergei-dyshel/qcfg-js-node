@@ -15,7 +15,7 @@ import { randomInt } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { AsyncContext } from "../lib/async-context";
 import { LockFile } from "../lib/lock/lock-file";
-import { configureLogging, LogLevel, LogLevels, RootLogger } from "../lib/logging";
+import { LogHandler, LogLevel, LogLevels, registerLogHandlers, RootLogger } from "../lib/logging";
 import { prefixStd } from "../lib/stream";
 import { run } from "../lib/subprocess";
 
@@ -83,7 +83,9 @@ async function main() {
     .strict()
     .parseSync();
 
-  configureLogging({ handler: { level: LogLevels.addVerbosity(LogLevel.WARN, args.verbose) } });
+  registerLogHandlers(
+    new LogHandler({ level: LogLevels.addVerbosity(LogLevel.WARN, args.verbose) }),
+  );
   OnTerminate.install();
 
   try {

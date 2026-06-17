@@ -1,9 +1,68 @@
-export { merge, object, or } from "@optique/core/constructs";
-export { message } from "@optique/core/message";
-export { map, multiple, optional, withDefault } from "@optique/core/modifiers";
+import { merge, object, or } from "@optique/core/constructs";
+import { message } from "@optique/core/message";
+import { map, multiple, optional, withDefault } from "@optique/core/modifiers";
+import { argument, command, constant, flag, option } from "@optique/core/primitives";
+import { defineProgram } from "@optique/core/program";
+import { choice, integer, string } from "@optique/core/valueparser";
+import { path, run } from "@optique/run";
+import {
+  LogHandler,
+  type LogHandlerOptions,
+  LogLevel,
+  LogLevels,
+  registerLogHandlers,
+} from "./logging";
+
 export type { InferValue } from "@optique/core/parser";
-export { argument, command, constant, flag, option } from "@optique/core/primitives";
-export { defineProgram } from "@optique/core/program";
 export type { Program } from "@optique/core/program";
-export { choice, integer, string } from "@optique/core/valueparser";
-export { path, run } from "@optique/run";
+export {
+  argument,
+  choice,
+  command,
+  constant,
+  defineProgram,
+  flag,
+  integer,
+  map,
+  merge,
+  message,
+  multiple,
+  object,
+  option,
+  optional,
+  or,
+  path,
+  run,
+  string,
+  withDefault,
+};
+
+/** Standard `-v`/`--verbose` integer level option, defaulting to 0. */
+export const verbose = object({
+  verbose: withDefault(
+    option("-v", "--verbose", integer({ metavar: "LEVEL" }), {
+      description: message`Log verbosity level`,
+    }),
+    0,
+  ),
+});
+
+/**
+ * Initialize logging based on the {@link verbose} option in parsed CLI options.
+ *
+ * The log level is computed from `options.verbose` on top of `loggingOptions.baseLogLevel` (default
+ * {@link LogLevel.WARN}). Any other {@link LogHandlerOptions} fields are forwarded to the underlying
+ * {@link LogHandler}.
+ */
+export function configureLogging(
+  options: { verbose: number },
+  loggingOptions?: Omit<LogHandlerOptions, "level"> & { baseLogLevel?: LogLevel },
+) {
+  const { baseLogLevel = LogLevel.WARN, ...handlerOptions } = loggingOptions ?? {};
+  registerLogHandlers(
+    new LogHandler({
+      ...handlerOptions,
+      level: LogLevels.addVerbosity(baseLogLevel, options.verbose),
+    }),
+  );
+}

@@ -1,10 +1,7 @@
 import { assert } from "@sergei-dyshel/typescript/error";
-import { configureLogging } from "../lib/logging";
 import { Alerter } from "../lib/macos";
 
 async function main() {
-  configureLogging();
-
   const options: Alerter.SimpleMessageOptions = {
     title: "Alerter demo test",
     subtitle: "Follow instructions",

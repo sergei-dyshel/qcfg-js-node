@@ -5,11 +5,12 @@ import { mkdir, readFile } from "fs/promises";
 import { initCliConfig } from "./cli";
 import { emptyDir, exists } from "./filesystem";
 import {
-  configureLogging,
-  type LoggingOptions,
+  LogHandler,
+  type LogHandlerOptions,
   LogLevel,
   LogLevels,
   ModuleLogger,
+  registerLogHandlers,
 } from "./logging";
 import { withChdir } from "./process";
 import { TempDirectory } from "./tempDirectory";
@@ -63,10 +64,10 @@ export function testInTestDir(fn: () => Awaitable<void>) {
   };
 }
 
-export function testConfigureLogging(options?: LoggingOptions) {
+export function testConfigureLogging(options?: LogHandlerOptions) {
   const envLevel = process.env["QCFG_TEST_LOG_LEVEL"];
   const logLevel = envLevel ? LogLevels.fromString(envLevel) : LogLevel.WARN;
-  configureLogging(deepMerge({ handler: { level: logLevel } }, options));
+  registerLogHandlers(new LogHandler(deepMerge({ level: logLevel }, options)));
 }
 
 export function testInDir(fn: () => Awaitable<void>) {

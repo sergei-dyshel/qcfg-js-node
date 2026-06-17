@@ -50,12 +50,12 @@ import { mapEntries, mapKeys, objectEntries } from "@sergei-dyshel/typescript/ob
 import { camelCase, kebabCase } from "@sergei-dyshel/typescript/string";
 import { type Arrayable, canBeUndefined, extendsType } from "@sergei-dyshel/typescript/types";
 import {
-  configureLogging,
   logError,
-  loggingConfigured,
+  LogHandler,
   type LogHandlerOptions,
   LogLevel,
   LogLevels,
+  registerLogHandlers,
 } from "./logging";
 import { basename } from "./path";
 
@@ -364,12 +364,12 @@ export abstract class BaseCommandWithVerbosity extends BaseCommand {
   protected logHandlerOptions: Omit<LogHandlerOptions, "level"> | undefined = {};
 
   protected configureLogging() {
-    configureLogging({
-      handler: {
+    registerLogHandlers(
+      new LogHandler({
         ...this.logHandlerOptions,
         level: LogLevels.addVerbosity(this.verboseBaseLogLevel, this.verbose),
-      },
-    });
+      }),
+    );
   }
   /** Must call parent method when overriding */
   public override async init() {
@@ -384,10 +384,7 @@ export abstract class BaseCommandWithVerbosity extends BaseCommand {
   protected override catch(err: CommandError) {
     // If error happened before all arguments are parsed (e.g. wrong flags)
     // we can not use super.catch because oclif's handle function will
-    // print help using default Help which doesn't include our hacks for dash/underscore replacement
-    if (!loggingConfigured()) {
-      configureLogging();
-    }
+    // print help using default Help which doesn't include our hacks for dash/underscore replacement.
 
     // Show verbose error only DEBUG loglevel
     // this.flags may be not populated yet

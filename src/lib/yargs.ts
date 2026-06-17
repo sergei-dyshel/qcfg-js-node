@@ -1,7 +1,7 @@
 import { extendsType } from "@sergei-dyshel/typescript/types";
 import yargs, { type Argv, type Options } from "yargs";
 import { hideBin } from "yargs/helpers";
-import { configureLogging, logError, LogLevel, LogLevels } from "./logging";
+import { logError, LogHandler, LogLevel, LogLevels, registerLogHandlers } from "./logging";
 import { OnTerminate } from "./process";
 
 export type { Argv, InferredOptionTypes } from "yargs";
@@ -107,10 +107,10 @@ export const verbose = options({
 
 export function addVerbose<T>(yargs: Argv<T>, options?: { baseLogLevel?: LogLevel }) {
   return yargs.options(verbose).middleware((opts) => {
-    configureLogging({
-      handler: {
+    registerLogHandlers(
+      new LogHandler({
         level: LogLevels.addVerbosity(options?.baseLogLevel ?? LogLevel.WARN, opts.verbose),
-      },
-    });
+      }),
+    );
   });
 }

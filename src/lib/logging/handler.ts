@@ -1,3 +1,5 @@
+import { mkdir, open } from "node:fs/promises";
+import { dirname } from "node:path";
 import { ConsoleAppender, type LogAppender } from "./appender";
 import type { LogLevel, LogRecord } from "./core";
 import { LogFormatter, type LogFormatterOptions, type LogFormatterType } from "./formatter";
@@ -32,9 +34,13 @@ export abstract class BaseLogHandler implements LogHandlerType {
   protected filters: LogFilter[] = [];
 }
 
-export interface LogHandlerOptions extends BaseLogHandlerOptions {
-  dropArgs?: boolean;
+/** Options accepted by {@link FileLogHandler.create}. */
+export interface FileLogHandlerOptions extends BaseLogHandlerOptions {
   formatter?: LogFormatterOptions;
+}
+
+export interface LogHandlerOptions extends FileLogHandlerOptions {
+  dropArgs?: boolean;
   appenders?: LogAppender[];
 }
 
@@ -52,5 +58,25 @@ export class LogHandler extends BaseLogHandler {
     if (!this.shouldHandle(record)) return;
     const [logLine, args] = this.formatter.format(record);
     for (const appender of this.appenders) appender.append(logLine, args);
+  }
+}
+
+/** {@link LogHandler} that appends to a file, creating its parent directory if missing. */
+export class FileLogHandler extends LogHandler {
+  private constructor(options: LogHandlerOptions) {
+    super(options);
+  }
+
+  /**
+   * Open `filename` for append (creating parent directories as needed) and return a handler writing
+   * to it.
+   */
+  static async create(filename: string, options?: FileLogHandlerOptions) {
+    await mkdir(dirname(filename), { recursive: true });
+    const filehandle = await open(filename, "a");
+    return new FileLogHandler({
+      ...options,
+      appenders: [new ConsoleAppender({ filehandle })],
+    });
   }
 }

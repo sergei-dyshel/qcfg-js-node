@@ -20,7 +20,7 @@ import {
 import { LogLevel } from "../lib/logging";
 import { testConfigureLogging, testInDir } from "../lib/testing";
 
-testConfigureLogging({ handler: { level: LogLevel.DEBUG } });
+testConfigureLogging({ level: LogLevel.DEBUG });
 
 const ajv = new Ajv();
 

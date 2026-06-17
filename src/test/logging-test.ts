@@ -7,11 +7,11 @@ import {
   InstanceLogger,
   LogFormat,
   LogFormatter,
+  LogHandler,
   LogLevel,
   ModuleLogger,
-  configureLogging,
   getLogHandlers,
-  type LogHandler,
+  registerLogHandlers,
 } from "../lib/logging";
 
 function dateInjection() {
@@ -56,9 +56,9 @@ class MyConsoleAppender extends ConsoleAppender {
 function main() {
   let msg: string;
   const appender = new MyConsoleAppender();
-  configureLogging({
-    handler: { formatter: { template: LogFormat.FULL }, appenders: [appender] },
-  });
+  registerLogHandlers(
+    new LogHandler({ formatter: { template: LogFormat.FULL }, appenders: [appender] }),
+  );
   const logger = new ModuleLogger({ parent: libraryLogger, now: dateInjection });
 
   msg = "Verifying full log format";
