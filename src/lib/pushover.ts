@@ -201,6 +201,13 @@ const MESSAGE_ENDPOINT = "https://api.pushover.net/1/messages.json";
 
 const config = getConfig(pushoverConfigSpec).pushover;
 
+/**
+ * Check if Pushover is configured by user
+ */
+export function configured() {
+  return !!config.token && !!config.user;
+}
+
 function buildPayload(message: string, options: MessageOptions = {}): Payload {
   const token = options.token ?? config.token;
   const user = options.user ?? config.user;

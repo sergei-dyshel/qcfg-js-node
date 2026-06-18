@@ -46,6 +46,31 @@
         }
       ],
       "description": "path to GUI tool to use"
+    },
+    "agentHook.logFile": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Path to log file"
+    },
+    "agentHook.logLevel": {
+      "type": "string",
+      "enum": ["1", "2", "3", "4", "5", "6", "TRACE", "DEBUG", "INFO", "WARN", "ERROR", "FATAL"],
+      "description": "Default log level"
+    },
+    "agentHook.sshHost": {
+      "type": "string",
+      "description": "SSH host for reverse tunnel"
+    },
+    "agentHook.sshSource": {
+      "type": "string",
+      "description": "Env file to source when running over reverse SSH tunnel"
+    },
+    "agentHook.sshCommand": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "SSH command to run over reverse tunnel"
     }
   }
 }

@@ -1,0 +1,321 @@
+/**
+ * @file AI agent hook notification command.
+ *
+ *   Auto-detects agent type and event from input, shows OS notification that user can click and focus
+ *   the window.
+ */
+
+import { assertNotNull, LoggableError } from "@sergei-dyshel/typescript/error";
+import { parseNumber } from "@sergei-dyshel/typescript/string";
+import { basename } from "node:path";
+import { text } from "node:stream/consumers";
+import { AsyncContext, Cmd, Pushover, shlex, Ssh } from "../../lib";
+import { initCliConfig } from "../../lib/cli";
+import { getConfig } from "../../lib/config";
+import {
+  FileLogHandler,
+  LogFormat,
+  LogHandler,
+  LogLevel,
+  LogLevels,
+  registerLogHandlers,
+  RootLogger,
+} from "../../lib/logging";
+import * as Alerter from "../../lib/macos/alerter";
+import { AltTab } from "../../lib/macos/alt-tab";
+import { optique as opt } from "../../lib/optique-ns";
+import { untildify } from "../../lib/path";
+import { prefixStd } from "../../lib/stream";
+import { agentHookConfigSpec } from "./config";
+
+const cli = opt.merge(
+  opt.verbose,
+  opt.object({
+    windowId: opt.optional(
+      opt.option("--window-id", opt.integer({ min: 1 }), {
+        description: opt.message`Window ID to notify about and focus. By default take window ID from environment variable.`,
+      }),
+    ),
+
+    message: opt.optional(
+      opt.option("--message", opt.string(), {
+        description: opt.message`Overide notification message body. By default use hook event type and name.`,
+      }),
+    ),
+    logFile: opt.optional(
+      opt.option("--log-file", opt.path(), {
+        description: opt.message`Path to log file. If not specified, use stderr when running in terminal or configured path otherwise. Use '-' to force stderr.`,
+      }),
+    ),
+    sshCommand: opt.optional(
+      opt.option("--ssh-command", opt.string(), {
+        description: opt.message`Command to run over SSH reverse tunnel.`,
+      }),
+    ),
+    remote: opt.optional(
+      opt.flag("--remote", {
+        description: opt.message`Indicate running remotely.`,
+      }),
+    ),
+    forceFallback: opt.optional(
+      opt.flag("--force-fallback", {
+        description: opt.message`Force fallback to Pushover notification if SSH fails.`,
+      }),
+    ),
+    cwd: opt.optional(
+      opt.option("--cwd", opt.string(), {
+        description: opt.message`Working directory to use for window title fallback.`,
+      }),
+    ),
+  }),
+);
+
+type Options = opt.InferValue<typeof cli>;
+
+const logger = RootLogger.get();
+
+const config = getConfig(agentHookConfigSpec).agentHook;
+
+const prog: opt.Program<"sync", Options> = {
+  parser: cli,
+  metadata: {
+    name: basename(process.argv[1]),
+    version: "1.0.0",
+    brief: opt.message`Notify when an agent hook fires in an inactive window`,
+  },
+};
+
+async function main() {
+  const options = opt.run(prog, {
+    help: "both",
+    version: prog.metadata.version,
+    colors: false,
+    aboveError: "usage",
+  });
+
+  try {
+    await mainImpl(options);
+  } catch (err) {
+    // logging falls back to a default handler on first message if none was configured
+    logger.logError(err);
+    process.exitCode = 1;
+  }
+  process.exit();
+}
+
+type ClaudeHookEventName =
+  | "PreToolUse"
+  | "PostToolUse"
+  | "UserPromptSubmit"
+  | "SessionStart"
+  | "SessionEnd"
+  | "Stop"
+  | "SubagentStop"
+  | "PreCompact";
+
+interface ClaudeHookInput {
+  session_id: string;
+  transcript_path: string;
+  cwd: string;
+  permission_mode?: string;
+  hook_event_name: ClaudeHookEventName;
+}
+
+interface ClaudeHookSpecificOutput {
+  hookEventName: string;
+  additionalContext?: string;
+}
+
+// TODO: unused for now
+export interface ClaudeHookOutput {
+  hookSpecificOutput?: ClaudeHookSpecificOutput;
+  continue?: boolean;
+  stopReason?: string;
+  suppressOutput?: boolean;
+  systemMessage?: string;
+}
+
+async function mainImpl(options: Options) {
+  await initCliConfig();
+  const loggingToStderr = await configureLogging(options);
+
+  logger.debug("Started with command line", process.argv.slice(2));
+  logger.debug("Parsed options", options);
+  logger.trace("Environment variables", process.env);
+
+  const message = await getMessage(options);
+  logger.info(`Message: ${message}`);
+
+  const windowId = options.windowId ?? parseNumber(process.env["VSCODE_WINDOW_ID"]);
+  if (windowId) {
+    logger.info(`Target window ID ${windowId}`);
+  } else {
+    logger.warn("No target window ID");
+  }
+
+  if (options.remote) {
+    logger.info("Invoked remotely");
+  } else if (process.env["SSH_CONNECTION"]) {
+    logger.info("Detected SSH connection");
+    const sshHost = config.sshHost;
+    assertNotNull(sshHost, "SSH reverse tunnel host is not configured");
+    const command = options.sshCommand
+      ? shlex.split(options.sshCommand)
+      : (config.sshCommand ?? [process.argv[1]]);
+    command.push(
+      ...Cmd.build(cmdSchema, {
+        windowId,
+        remote: true,
+        message,
+        logFile: loggingToStderr ? "-" : undefined,
+        verbose: options.verbose,
+        cwd: process.cwd(),
+      }),
+    );
+    if (options.forceFallback) {
+      await sendPushover(message, options);
+    } else {
+      const result = await AsyncContext.run(prefixStd("{remote} "), () =>
+        Ssh.runCommand(sshHost, command, {
+          log: { shouldLog: true, logLevel: LogLevel.DEBUG },
+          source: config.sshSource,
+        }),
+      );
+      if (result.exitCode !== 0) {
+        logger.error(`Remote command failed with exit code ${result.exitCode}`);
+        await sendPushover(message, options);
+      } else {
+        logger.info("Remote command finished");
+      }
+    }
+    return;
+  }
+
+  const windows = await AltTab.listWindows();
+  logger.trace("Listed windows", windows);
+
+  let title: string;
+
+  if (windowId) {
+    const targetWindow = windows.find((window) => window.id === windowId);
+    if (targetWindow === undefined) {
+      logger.error("Could not find target window", windows);
+      title = fallbackTitle(options);
+    } else {
+      logger.debug("Resolved target window", targetWindow);
+
+      const activeWindowId = await AltTab.getActiveWindowId();
+      logger.info(`Resolved active window with ID ${activeWindowId}`);
+      if (activeWindowId === windowId) {
+        logger.info("Target window is already active, skipping notification");
+        return;
+      }
+
+      title = targetWindow.title;
+      logger.info(`Window title: ${title}`);
+    }
+  } else {
+    title = fallbackTitle(options);
+    logger.info(`Using cwd as window title: ${title}"`);
+  }
+  const clicked = await Alerter.simpleMessage(message, { title });
+
+  if (clicked && windowId) {
+    logger.info("Focusing target window");
+    await AltTab.focusWindow(windowId);
+  }
+}
+
+async function configureLogging(options: Options) {
+  let logFile =
+    options.logFile === "-"
+      ? undefined
+      : (options.logFile ?? (process.stderr.isTTY ? undefined : config.logFile));
+  if (logFile) {
+    logFile = untildify(logFile);
+  }
+  const defaultLogLevel = config.logLevel ? LogLevels.fromString(config.logLevel) : undefined;
+  registerLogHandlers(
+    logFile
+      ? await FileLogHandler.create(logFile, {
+          level: LogLevels.addVerbosity(defaultLogLevel ?? LogLevel.DEBUG, options.verbose),
+          formatter: {
+            template: [LogFormat.date, LogFormat.level, LogFormat.message],
+          },
+          inspectOptions: { compact: false },
+        })
+      : new LogHandler({
+          level: LogLevels.addVerbosity(defaultLogLevel ?? LogLevel.INFO, options.verbose),
+          formatter: {
+            template: [LogFormat.level, LogFormat.message],
+          },
+        }),
+  );
+  // add separator when appending to log file
+  if (logFile) logger.warn("================================================");
+  else logger.warn("Logging to stderr");
+  return !logFile;
+}
+
+async function sendPushover(message: string, options: Options) {
+  if (Pushover.configured()) {
+    logger.info("Falling back to Pushover");
+    await Pushover.sendMessage(message, { title: fallbackTitle(options) });
+  } else {
+    logger.warn("Pushover is not configured");
+  }
+}
+
+function fallbackTitle(options: Options) {
+  if (options.remote) {
+    assertNotNull(options.cwd, "cwd is required when running remotely");
+  }
+  const cwd = options.cwd ?? process.cwd();
+  return basename(cwd);
+}
+
+function parseHookInput(rawInput: string) {
+  const input = rawInput.trim();
+  if (!input) {
+    logger.debug("Hook input is empty");
+    return undefined;
+  }
+
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+    const parsedInput = JSON.parse(input);
+    logger.debug("Hook input", parsedInput);
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+    return parsedInput;
+  } catch (err) {
+    throw new LoggableError("Could not parse hook input as JSON", { cause: err, data: [input] });
+  }
+}
+
+async function getMessage(options: Options) {
+  if (options.remote) {
+    assertNotNull(options.message, "message is required when running remotely");
+  }
+
+  if (options.message) return options.message;
+
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+  const input = parseHookInput(process.stdin.isTTY ? "" : await text(process.stdin));
+  if (process.env["CLAUDECODE"]) {
+    const claudeInput = input as ClaudeHookInput;
+    return `Claude code: ${claudeInput.hook_event_name}`;
+  }
+
+  return `Agent event`;
+}
+
+const cmdSchema = Cmd.schema({
+  windowId: Cmd.number(),
+  message: Cmd.string(),
+  remote: Cmd.boolean(),
+  logFile: Cmd.string(),
+  verbose: Cmd.count(),
+  cwd: Cmd.string(),
+});
+
+await main();

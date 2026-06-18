@@ -1,3 +1,5 @@
+import { createWriteStream } from "node:fs";
+import { agentHookConfigSpec } from "../cmd/agent-hook/config";
 import { projConfigSpec } from "../cmd/proj/common";
 import { generateConfigJsonSchema, generateCurrentConfig, type Section, section } from "./config";
 import { pushoverConfigSpec } from "./pushover";
@@ -14,6 +16,7 @@ export const allConfigSpec = section({
   ...rsyncConfigSpec,
   ...sygConfigSpec,
   ...projConfigSpec,
+  ...agentHookConfigSpec,
 });
 
 export async function runConfigTool(spec: Section, initFn: () => Promise<void>) {

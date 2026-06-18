@@ -112,7 +112,7 @@ export function run(host: string, command?: Command, options?: RunOptions) {
 export type RunCommandOptions = {
   /** Directory to change on remote before executing rest of command */
   cwd?: string;
-  /** Shell file to source fore executing command */
+  /** Shell file to source before executing command */
   source?: string;
 } & RunOptions;
 
