@@ -1,6 +1,7 @@
 import { max, numberCompare } from "@sergei-dyshel/typescript/array";
 import { enumUtil } from "@sergei-dyshel/typescript/enum";
 import { assert } from "@sergei-dyshel/typescript/error";
+import { objectKeys } from "@sergei-dyshel/typescript/object";
 import type { CallSite } from "../callsites";
 
 export enum LogLevel {
@@ -34,7 +35,7 @@ export namespace LogLevels {
     return Math.max(level - verbosity, LogLevel.TRACE) as LogLevel;
   }
 
-  export const strings = Object.keys(LogLevel) as LogLevelName[];
+  export const strings = objectKeys(LogLevel);
   export const values = [...enumUtil(LogLevel).values()];
 
   /** Max length of log level string */
