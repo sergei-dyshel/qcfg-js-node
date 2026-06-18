@@ -11,23 +11,28 @@ export const agentHookConfigSpec = section({
   agentHook: section({
     logFile: property({
       schema: zod.string().min(1),
-      description: "Path to log file",
+      description:
+        "Default log file path. Used when --log-file is not given and stderr is not a TTY.",
     }),
     logLevel: property({
       schema: logLevelSchema,
-      description: "Default log level",
+      description: "Default base log level. Verbose flags (-v) add on top of this level.",
     }),
     sshHost: property({
       schema: zod.string(),
-      description: "SSH host for reverse tunnel",
+      description:
+        "Reverse SSH tunnel host to forward the hook to when running inside an SSH session",
     }),
     sshSource: property({
       schema: zod.string(),
-      description: "Env file to source when running over reverse SSH tunnel",
+      description:
+        "File to source on the reverse SSH host before invoking the forwarded command (e.g. to set up PATH or environment variables).",
     }),
     sshCommand: property({
       schema: zod.array(zod.string()),
-      description: "SSH command to run over reverse tunnel",
+      description:
+        "Command to run on the reverse SSH host when forwarding the hook. Overridable via --ssh-command. " +
+        "Defaults to invoking the hook binary's own path (base name) on the remote side.",
     }),
   }),
 });

@@ -33,38 +33,38 @@ const cli = opt.merge(
   opt.object({
     windowId: opt.optional(
       opt.option("--window-id", opt.integer({ min: 1 }), {
-        description: opt.message`Window ID to notify about and focus. By default take window ID from environment variable.`,
+        description: opt.message`ID of the window to notify about and focus on click. If omitted, try VSCODE_WINDOW_ID env variable.`,
       }),
     ),
 
     message: opt.optional(
       opt.option("--message", opt.string(), {
-        description: opt.message`Overide notification message body. By default use hook event type and name.`,
+        description: opt.message`Notification message body. If omitted, an auto-generated label based on the agent type and hook event is used. Required when --remote is set.`,
       }),
     ),
     logFile: opt.optional(
       opt.option("--log-file", opt.path(), {
-        description: opt.message`Path to log file. If not specified, use stderr when running in terminal or configured path otherwise. Use '-' to force stderr.`,
+        description: opt.message`Path to log file. Use '-' to force logging to stderr. If omitted, logs to stderr when stderr is a TTY, otherwise to configured file..`,
       }),
     ),
     sshCommand: opt.optional(
       opt.option("--ssh-command", opt.string(), {
-        description: opt.message`Command to run over SSH reverse tunnel.`,
+        description: opt.message`Command to run on the reverse SSH host. Overrides configuration. By default use current binary name.`,
       }),
     ),
     remote: opt.optional(
       opt.flag("--remote", {
-        description: opt.message`Indicate running remotely.`,
+        description: opt.message`Mark this invocation as the forwarded run on the reverse SSH host.`,
       }),
     ),
     forceFallback: opt.optional(
       opt.flag("--force-fallback", {
-        description: opt.message`Force fallback to Pushover notification if SSH fails.`,
+        description: opt.message`Skip the SSH reverse-tunnel notification and send a Pushover notification immediately.`,
       }),
     ),
     cwd: opt.optional(
       opt.option("--cwd", opt.string(), {
-        description: opt.message`Working directory to use for window title fallback.`,
+        description: opt.message`Working directory used to derive the notification title (basename) when no target window is available.`,
       }),
     ),
   }),
