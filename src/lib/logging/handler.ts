@@ -1,5 +1,6 @@
 import { mkdir, open } from "node:fs/promises";
 import { dirname } from "node:path";
+import type { InspectOptions } from "node:util";
 import { ConsoleAppender, type LogAppender } from "./appender";
 import type { LogLevel, LogRecord } from "./core";
 import { LogFormatter, type LogFormatterOptions, type LogFormatterType } from "./formatter";
@@ -37,6 +38,7 @@ export abstract class BaseLogHandler implements LogHandlerType {
 /** Options accepted by {@link FileLogHandler.create}. */
 export interface FileLogHandlerOptions extends BaseLogHandlerOptions {
   formatter?: LogFormatterOptions;
+  inspectOptions?: InspectOptions;
 }
 
 export interface LogHandlerOptions extends FileLogHandlerOptions {
@@ -51,7 +53,9 @@ export class LogHandler extends BaseLogHandler {
   constructor(options?: LogHandlerOptions) {
     super(options);
     this.formatter = new LogFormatter(options?.formatter);
-    this.appenders = options?.appenders ?? [new ConsoleAppender()];
+    this.appenders = options?.appenders ?? [
+      new ConsoleAppender({ inspectOptions: options?.inspectOptions }),
+    ];
   }
 
   override handle(record: LogRecord) {
@@ -76,7 +80,7 @@ export class FileLogHandler extends LogHandler {
     const filehandle = await open(filename, "a");
     return new FileLogHandler({
       ...options,
-      appenders: [new ConsoleAppender({ filehandle })],
+      appenders: [new ConsoleAppender({ filehandle, inspectOptions: options?.inspectOptions })],
     });
   }
 }
