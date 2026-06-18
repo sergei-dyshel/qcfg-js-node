@@ -161,7 +161,7 @@ async function mainImpl(options: Options) {
     assertNotNull(sshHost, "SSH reverse tunnel host is not configured");
     const command = options.sshCommand
       ? shlex.split(options.sshCommand)
-      : (config.sshCommand ?? [process.argv[1]]);
+      : (config.sshCommand ?? [basename(process.argv[1])]);
     command.push(
       ...Cmd.build(cmdSchema, {
         windowId,
