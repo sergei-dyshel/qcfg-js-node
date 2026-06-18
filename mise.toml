@@ -16,7 +16,7 @@ run = 'qcfg-build build src/tools/qcfg-resolve-package.ts'
 [tasks.gen-config-schema]
 wait_for = ['build-qcfg-build']
 run = [
-    'qcfg-build run src/tools/config.ts schema >config.schema.json',
+    'qcfg-build run src/tools/config.ts schema -o config.schema.json',
     'prettier --write config.schema.json'
 ]
 
