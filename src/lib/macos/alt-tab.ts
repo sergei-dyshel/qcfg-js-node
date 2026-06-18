@@ -1,7 +1,10 @@
 import { sortByKey } from "@sergei-dyshel/typescript/array";
+import { ModuleLogger } from "../logging";
 import { Subprocess } from "../subprocess-ns";
 
 const ALT_TAB = "/Applications/AltTab.app/Contents/MacOS/AltTab";
+
+const logger = new ModuleLogger();
 
 export namespace AltTab {
   export interface Window {
@@ -29,11 +32,13 @@ export namespace AltTab {
     const result = await runAltTab("--detailed-list");
     // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
     const windows = JSON.parse(result.stdout!).windows as Window[];
-    return sortByKey(windows, (win) => win.id);
+    return sortByKey(windows, (win) => win.lastFocusOrder);
   }
 
   export async function getActiveWindowId(): Promise<number> {
-    return (await listWindows()).at(-1)!.id;
+    const activeWin = (await listWindows()).at(0)!;
+    logger.debug("Active window", activeWin);
+    return activeWin.id;
   }
 
   export async function focusWindow(windowId: number) {
