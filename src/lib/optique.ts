@@ -39,11 +39,13 @@ export {
 
 /** Standard `-v`/`--verbose` integer level option, defaulting to 0. */
 export const verbose = object({
-  verbose: withDefault(
-    option("-v", "--verbose", integer({ metavar: "LEVEL" }), {
-      description: message`Log verbosity level`,
-    }),
-    0,
+  verbose: map(
+    multiple(
+      option("-v", "--verbose", {
+        description: message`Log verbosity level`,
+      }),
+    ),
+    (v) => v.length,
   ),
 });
 
