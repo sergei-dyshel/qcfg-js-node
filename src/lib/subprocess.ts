@@ -13,13 +13,13 @@
  */
 
 import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
-import { assert, causedByReason } from "@sergei-dyshel/typescript/error";
-import type { Replace, WithRequired } from "@sergei-dyshel/typescript/types";
+import { assert } from "@sergei-dyshel/typescript/error";
 import type {
   ChildProcess,
+  CommonOptions,
   IOType,
+  MessagingOptions,
   PromiseWithChild,
-  SpawnOptionsWithoutStdio,
   SpawnSyncOptions,
   exec,
 } from "node:child_process";
@@ -28,36 +28,23 @@ import { ReadStream, WriteStream } from "node:fs";
 import { Socket } from "node:net";
 import { PassThrough, Stream, type Readable, type Writable } from "node:stream";
 import * as consumers from "node:stream/consumers";
-import { anyAbortSignal } from "./abort-signal";
 import { AsyncContext } from "./async-context";
-import { LogLevel, RootLogger, type Logger } from "./logging";
-import { shlex } from "./shlex";
-
-/** @file Wrapper over Node's `child_process` that more resembles Python's subprocess module. */
-
-const DEFAULT_LOG_PREFIX = "+ ";
-const DEFAULT_LOG_LEVEL = LogLevel.DEBUG;
-
-export interface RunLogOptions {
-  /** Logging occurs only if this flag is set */
-  shouldLog?: boolean;
-
-  /** Logger to use, if not defined logging won't happen */
-  logger?: Logger;
-
-  /** Log level, by default {@link DEFAULT_LOG_LEVEL} */
-  logLevel?: LogLevel;
-
-  /** Prefix to prepend to logged command line, by default {@link DEFAULT_LOG_PREFIX} */
-  prefix?: string;
-}
-
-export type Command = string | string[];
+import {
+  RunError,
+  RunResult,
+  joinCommand,
+  logRun,
+  resolveAbortSignal,
+  type Command,
+  type RunOptions,
+  type Runner,
+} from "./runner";
 
 /** Subset of {@link IOType} */
 type StdioType = "pipe" | "ignore";
 
-export interface SubprocessRunOptions {
+// PRIVATE
+interface SubprocessStdioOptions {
   /** Similar to {@link SpawnSyncOptions.input}, pass this text to stdin. */
   input?: string;
   stdin?: StdioType | Readable;
@@ -67,16 +54,21 @@ export interface SubprocessRunOptions {
     | Writable
     /** Redirect stderr to stdout */
     | "stdout";
-
-  allowedExitSignals?: NodeJS.Signals[];
-  allowedExitCodes?: number[];
-  /** Raise error if process exits with non-allowed exit code */
-  check?: boolean;
-  throwIfAborted?: boolean;
 }
 
-export type RunOptions = Replace<SpawnOptionsWithoutStdio, { signal?: AbortSignal | null }> &
-  SubprocessRunOptions & { log?: RunLogOptions };
+export interface SubprocessRunOptions extends RunOptions, SubprocessStdioOptions {
+  /**
+   * Maximum time (in ms) the process is allowed to run before being killed. See
+   * {@link CommonOptions.timeout}.
+   */
+  timeout?: number;
+
+  /** Signal used to kill the process on timeout or abort. See {@link MessagingOptions.killSignal}. */
+  killSignal?: NodeJS.Signals | number;
+
+  /** Signals that are allowed as a successful termination cause. */
+  allowedExitSignals?: NodeJS.Signals[];
+}
 
 /**
  * Error when spawning process.
@@ -91,85 +83,72 @@ export type RunOptions = Replace<SpawnOptionsWithoutStdio, { signal?: AbortSigna
 export class SpawnError extends Error {
   constructor(
     public readonly command: Command,
-    public readonly options: RunOptions | undefined,
+    public readonly options: SubprocessRunOptions | undefined,
     err: unknown,
   ) {
     super("Spawning process failed", { cause: err });
   }
 }
 
-export class RunResult {
-  constructor(
-    public readonly command: Command,
-    public readonly options: RunOptions | undefined,
-    public readonly process: ChildProcess,
-    public readonly stdoutBuffer?: Buffer,
-    public readonly stderrBuffer?: Buffer,
-  ) {}
+/** {@link RunError} subclass that includes the terminating signal in its message. */
+export class SubprocessRunError extends RunError {
+  constructor(public override readonly result: SubprocessRunResult) {
+    super(result);
+    this.message = result.signalCode
+      ? `Command '${joinCommand(result.command)}' was killed by signal ${result.signalCode}`
+      : SubprocessRunError.exitedMessage(result);
+  }
 
-  get stdout() {
+  /**
+   * If given error is caused by {@link SubprocessRunError}, return its {@link SubprocessRunResult}.
+   */
+  static override causeOf(err: unknown): SubprocessRunResult | undefined {
+    const result = RunError.causeOf(err);
+    return result instanceof SubprocessRunResult ? result : undefined;
+  }
+}
+
+export class SubprocessRunResult extends RunResult {
+  constructor(
+    command: Command,
+    public override readonly options: SubprocessRunOptions | undefined,
+    public readonly process: ChildProcess,
+    public override readonly stdoutBuffer: Buffer | undefined,
+    public readonly stderrBuffer: Buffer | undefined,
+  ) {
+    super(command, options);
+  }
+
+  /** Captured stdout as a string, or `undefined` if stdout was not piped/captured. */
+  override get stdout() {
     return this.stdoutBuffer?.toString();
   }
 
-  get stderr() {
+  /** Captured stderr as a string, or `undefined` if stderr was not piped/captured. */
+  override get stderr() {
     return this.stderrBuffer?.toString();
   }
 
-  get exitCode() {
+  override get exitCode() {
     return this.process.exitCode;
   }
 
+  /** Signal that terminated the process, or `null` if it exited normally or has not exited. */
   get signalCode() {
     return this.process.signalCode;
   }
 
-  /** Process was killed because {@link RunOptions.signal} was raised. */
-  get isAborted() {
-    return this.options?.signal?.aborted ?? false;
+  override checkFails() {
+    if (
+      this.signalCode != null &&
+      !(this.options?.allowedExitSignals ?? []).includes(this.signalCode)
+    )
+      return true;
+    return super.checkFails();
   }
 
-  checkError() {
-    return new RunError(this);
-  }
-
-  checkFails() {
-    return (
-      (this.signalCode != null &&
-        !(this.options?.allowedExitSignals ?? []).includes(this.signalCode)) ||
-      (this.exitCode !== null && !(this.options?.allowedExitCodes ?? [0]).includes(this.exitCode))
-    );
-  }
-
-  check() {
-    if (this.checkFails()) {
-      this.options?.signal?.throwIfAborted();
-      throw this.checkError();
-    }
-  }
-}
-
-export type RunResultWithOut = WithRequired<RunResult, "stdout">;
-export type RunResultWithOutErr = WithRequired<RunResult, "stdout" | "stderr">;
-
-export function joinCommand(command: Command) {
-  return typeof command === "string" ? command : shlex.join(command);
-}
-
-export class RunError extends Error {
-  constructor(public readonly result: RunResult) {
-    const cmd = joinCommand(result.command);
-    const reason = result.signalCode
-      ? `was killed by signal ${result.signalCode}`
-      : `exited with code ${result.exitCode}`;
-    super(`Command '${cmd}' ${reason}`);
-    this.name = "CheckError";
-  }
-
-  /**
-   * If given error is caused by RunError, return {@link RunResult}.
-   */
-  static causeOf(err: unknown): RunResult | undefined {
-    return causedByReason(err, (err) => (err instanceof RunError ? err.result : undefined));
+  override checkError() {
+    return new SubprocessRunError(this);
   }
 }
 
@@ -188,10 +167,10 @@ function isValidStdioStream(stream: Stream): stream is StdioStream {
 }
 
 /**
- * Convert `stdin/stdout/stderr` options in {@link RunOptions} to descriptors suitable for passing to
- * {@link child_process.spawn}.
+ * Convert `stdin/stdout/stderr` options in {@link SubprocessRunOptions} to descriptors suitable for
+ * passing to {@link child_process.spawn}.
  */
-function buildStdio({ input, stdin, stdout, stderr }: RunOptions) {
+function buildStdio({ input, stdin, stdout, stderr }: SubprocessRunOptions) {
   const spawnIn: IOType | StdioStream = input
     ? "pipe"
     : stdin === undefined
@@ -231,15 +210,21 @@ function buildStdio({ input, stdin, stdout, stderr }: RunOptions) {
   return [spawnIn, spawnOut, spawnErr] as const;
 }
 
-/** Similar to {@link child_process.spawn} */
-export function spawn(command: Command, options?: RunOptions) {
-  const signal =
-    options?.signal === null
-      ? undefined
-      : anyAbortSignal(AsyncContext.get().signal, options?.signal);
+/**
+ * Similar to {@link child_process.spawn}.
+ *
+ * When {@link SubprocessRunOptions.shell} is truthy, a multi-element argv `command` is rejected at
+ * runtime per Node's DEP0190 — pass a single string (or 1-element argv) instead.
+ */
+export function spawn(command: Command, options?: SubprocessRunOptions) {
+  const signal = resolveAbortSignal(options?.signal);
 
-  const cmd = typeof command === "string" ? command : command[0];
-  const args = typeof command === "string" ? [] : command.slice(1);
+  const cmd = options?.shell
+    ? joinCommand(command, true /* shell */)
+    : typeof command === "string"
+      ? command
+      : command[0];
+  const args = options?.shell || typeof command === "string" ? [] : command.slice(1);
 
   logRun(command, options?.log);
 
@@ -312,9 +297,12 @@ export function spawn(command: Command, options?: RunOptions) {
 
 /**
  * Behaves similarly to {@link exec} but allows customizing stdin/stdout/stderr behavior like
- * {@link child_process.spawn}
+ * {@link child_process.spawn}.
+ *
+ * When {@link SubprocessRunOptions.shell} is truthy, a multi-element argv `command` is rejected at
+ * runtime per Node's DEP0190 — pass a single string (or 1-element argv) instead.
  */
-export function run(command: Command, options?: RunOptions) {
+export function run(command: Command, options?: SubprocessRunOptions) {
   const proc = spawn(command, options);
 
   const procPromise = new Promise<void>((resolve, reject) => {
@@ -326,43 +314,36 @@ export function run(command: Command, options?: RunOptions) {
     });
   });
 
-  const promise: Promise<RunResult> = Promise.all([
+  const promise: Promise<SubprocessRunResult> = Promise.all([
     procPromise,
     proc.stdout ? consumers.buffer(proc.stdout) : undefined,
     proc.stderr ? consumers.buffer(proc.stderr) : undefined,
   ])
-    .then(([_, stdout, stderr]) => new RunResult(command, options, proc, stdout, stderr))
+    .then(([_, stdout, stderr]) => new SubprocessRunResult(command, options, proc, stdout, stderr))
     .then((result) => {
       if (options?.check) result.check();
       return result;
     });
 
-  const promiseWithChild = promise as PromiseWithChild<RunResult>;
+  const promiseWithChild = promise as PromiseWithChild<SubprocessRunResult>;
   promiseWithChild.child = proc;
   return promiseWithChild;
 }
 
-export function logRun(command: Command, options?: RunLogOptions) {
-  const logger = options?.logger ?? RootLogger.get();
-  if (!options?.shouldLog) return;
-  const prefix = options.prefix ?? DEFAULT_LOG_PREFIX;
-  const logLevel = options.logLevel ?? DEFAULT_LOG_LEVEL;
-  logger.log(logLevel, prefix + joinCommand(command));
-}
-
 /**
- * Abstracts running a command.
+ * Convenience alias for a runner that takes {@link SubprocessRunOptions}.
  *
- * Used by APIs like Git to allow running commands over SSH etc.
+ * Result is typed as the abstract {@link RunResult} so that non-subprocess runners (e.g. VSCode
+ * tasks) can also satisfy this contract; callers needing subprocess-specific fields should narrow
+ * with `instanceof SubprocessRunResult` (or use {@link SubprocessRunError.causeOf}).
  */
-export type Runner<Options = RunOptions> = (
-  command: Command,
-  options?: Options,
-) => Promise<RunResult>;
+export type SubprocessRunner = Runner<SubprocessRunOptions>;
 
 /**
  * Wraps {@link run} by adding default overridable run option.
  */
-export function subprocessRunner(options?: RunOptions): Runner {
+export function subprocessRunner(
+  options?: SubprocessRunOptions,
+): Runner<SubprocessRunOptions, SubprocessRunResult> {
   return async (command, opts) => run(command, deepMerge(options, opts));
 }

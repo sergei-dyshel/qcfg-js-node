@@ -1,4 +1,4 @@
-import { assertDeepEqual } from "@sergei-dyshel/typescript/error";
+import { assertDeepEqual, assertThrows } from "@sergei-dyshel/typescript/error";
 import { suite, test } from "@sergei-dyshel/typescript/testing";
 import { AsyncContext } from "../lib/async-context";
 import { transformStd } from "../lib/stream";
@@ -54,5 +54,9 @@ void suite("subprocess", () => {
     });
     assertDeepEqual(result.stdout, `${stdoutMsg}\n${stderrMsg}\n`);
     assertDeepEqual(result.stderr, undefined);
+  });
+
+  void test("run multi-element argv with shell=true rejects (DEP0190)", () => {
+    assertThrows(() => run(["echo", "hello"], { shell: true }), /DEP0190/);
   });
 });

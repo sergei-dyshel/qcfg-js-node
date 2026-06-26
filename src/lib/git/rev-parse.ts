@@ -1,7 +1,15 @@
 import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
-import type { Subprocess } from "..";
 import * as Cmd from "../cmdline-builder";
-import { Error, HEAD, noCheck, runCommand, type RunOptions, withOut, withOutErr } from "./common";
+import {
+  Error,
+  HEAD,
+  noCheck,
+  runCommand,
+  type RunnerRunOptions,
+  type RunOptions,
+  withOut,
+  withOutErr,
+} from "./common";
 
 export interface Options {
   /**
@@ -96,7 +104,7 @@ export async function hash(
   args: string | string[],
   options?: Options & { check?: boolean } & RunOptions,
 ) {
-  const runOptions: Subprocess.RunOptions = options?.check
+  const runOptions: RunnerRunOptions = options?.check
     ? { check: true }
     : { check: true, allowedExitCodes: [0, 1] };
   const result = await raw(args, deepMerge(options, withOut, { run: runOptions }));

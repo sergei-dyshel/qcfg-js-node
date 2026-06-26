@@ -3,8 +3,16 @@ import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
 import { LoggableError, assert } from "@sergei-dyshel/typescript/error";
 import type { Arrayable } from "@sergei-dyshel/typescript/types";
 import * as Cmd from "../cmdline-builder";
-import { logRun, type Command, type RunLogOptions, type Runner } from "../subprocess";
+import {
+  logRun,
+  type Command,
+  type RunLogOptions,
+  type Runner,
+  type RunOptions as RunnerRunOptions,
+} from "../runner";
 import { Subprocess } from "../subprocess-ns";
+
+export type { RunnerRunOptions };
 
 /** Base class for all errors */
 export class Error extends LoggableError {
@@ -80,9 +88,11 @@ export type RunOptions = CommonOptions & {
   /** Path to git executable. By default use `git`. */
   gitBin?: string;
 
+  /** Runner used to execute the git subprocess. Defaults to {@link Subprocess.run}. */
   runner?: Runner;
 
-  run?: Subprocess.RunOptions;
+  /** Options forwarded to the underlying subprocess runner (cwd, env, stdio, etc.). */
+  run?: Subprocess.SubprocessRunOptions;
 
   /**
    * Options for logging git command

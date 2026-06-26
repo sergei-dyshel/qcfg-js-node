@@ -5,7 +5,7 @@ import type { FunctionWithArgs, Tail } from "@sergei-dyshel/typescript/types";
 import * as Fs from "node:fs/promises";
 import { normalize } from "node:path";
 import * as Cmd from "./cmdline-builder";
-import { joinCommand, logRun, type Command, type RunLogOptions, type Runner } from "./subprocess";
+import { joinCommand, logRun, type Command, type RunLogOptions } from "./runner";
 import { Subprocess } from "./subprocess-ns";
 
 export const LOCALHOST = "localhost";
@@ -88,8 +88,10 @@ export type RunOptions = Cmd.Data<typeof sshSchema> & {
    */
   log?: RunLogOptions;
 
-  runner?: Subprocess.Runner;
-  run?: Subprocess.RunOptions;
+  /** Runner used to execute the SSH subprocess. Defaults to {@link Subprocess.run}. */
+  runner?: Subprocess.SubprocessRunner;
+  /** Options forwarded to the underlying subprocess runner (cwd, env, stdio, etc.). */
+  run?: Subprocess.SubprocessRunOptions;
 };
 
 /**
@@ -125,24 +127,28 @@ export function runCommand(host: string, command: Command, options?: RunCommandO
     let cmd = "";
     if (options.source) cmd += `source ${options.source}; `;
     if (options.cwd) cmd += `set -e; cd ${options.cwd}; `;
-    cmd += joinCommand(command);
+    cmd += joinCommand(command, false /* shell */);
     return run(host, cmd, omit(options, "log"));
   }
   return run(host, command, omit(options, "log"));
 }
 
 /**
- * Create {@link Runner} to run commands over SSH that can be passed to any function accepting
- * generic runner (e.g. Git).
+ * Create {@link Subprocess.SubprocessRunner} to run commands over SSH that can be passed to any
+ * function accepting generic runner (e.g. Git).
  */
-export function runner(host: string, sshOptions?: RunCommandOptions): Runner {
-  return (command, options) =>
-    runCommand(
+export function runner(host: string, sshOptions?: RunCommandOptions): Subprocess.SubprocessRunner {
+  return (command, options) => {
+    // SSH always executes the remote command through a login shell, so a `shell: true` request
+    // from the caller is honored by collapsing the command to a single string up front.
+    const joined = options?.shell ? joinCommand(command, true /* shell */) : command;
+    return runCommand(
       host,
-      command,
+      joined,
       // `log` parameter given in Subprocess.RunOptions  will be used to log SSH command itself and not full shell line
       deepMerge(sshOptions, { log: options?.log }, { run: omit(options, "log") }),
     );
+  };
 }
 
 /**

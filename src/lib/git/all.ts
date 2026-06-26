@@ -1,9 +1,11 @@
 import { normalizeArray } from "@sergei-dyshel/typescript/array";
 import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
+import { assertInstanceOf } from "@sergei-dyshel/typescript/error";
 import type { AnyFunction, Arrayable } from "@sergei-dyshel/typescript/types";
 import * as Cmd from "../cmdline-builder";
 import { exists, isDirectory, isFile } from "../filesystem";
 import { pathJoin } from "../path";
+import { logRun } from "../runner";
 import { Subprocess } from "../subprocess-ns";
 import * as Branch from "./branch";
 import {
@@ -150,7 +152,7 @@ export class Instance {
  * automatically prepended based on options.
  */
 export async function run(args: string[], options?: RunOptions) {
-  Subprocess.logRun(["git", ...args], options?.log);
+  logRun(["git", ...args], options?.log);
   return internalRun([...Cmd.build(preCmdSchema, options), ...args], options);
 }
 
@@ -509,7 +511,13 @@ export async function show(obj: string, options?: RunOptions) {
 }
 
 export async function getBlob(hash: string, options?: RunOptions) {
-  return (await show(hash, deepMerge(options, withOutErr))).stdoutBuffer!;
+  const result = await show(hash, deepMerge(options, withOutErr));
+  assertInstanceOf(
+    result,
+    Subprocess.SubprocessRunResult,
+    "getBlob requires a Runner that captures stdout as a Buffer",
+  );
+  return result.stdoutBuffer!;
 }
 
 /**

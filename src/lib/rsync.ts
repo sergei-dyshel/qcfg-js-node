@@ -6,7 +6,7 @@ import { assert } from "@sergei-dyshel/typescript/error";
 import { zod } from "@sergei-dyshel/typescript/zod";
 import * as Cmd from "./cmdline-builder";
 import { getConfig, property, section } from "./config";
-import { run, type Runner, type RunOptions } from "./subprocess";
+import { run, type SubprocessRunner, type SubprocessRunOptions } from "./subprocess";
 import { TempDirectory } from "./tempDirectory";
 
 /**
@@ -56,8 +56,8 @@ export type RsyncInfoOptions = Partial<
 export interface RsyncOptions {
   /** Path to local rsync binary or wrapper script */
   localRsyncPath?: string;
-  runner?: Runner;
-  run?: RunOptions;
+  runner?: SubprocessRunner;
+  run?: SubprocessRunOptions;
 
   /** List of files to sync. Will be copied to temp file and passed as `--files-from` */
   files?: string[] | string;
@@ -143,7 +143,7 @@ const cmdSchema = Cmd.schema({
   filesFrom: Cmd.string({ equals: true }),
 });
 
-const defaultRunOptions: RunOptions = {
+const defaultRunOptions: SubprocessRunOptions = {
   check: true,
 };
 

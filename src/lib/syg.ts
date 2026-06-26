@@ -18,9 +18,9 @@ import { Git } from "./git";
 import { ModuleLogger } from "./logging";
 import { absPath, pathJoin, relPath } from "./path";
 import { rsync, type RsyncOptions } from "./rsync";
+import type { Command } from "./runner";
 import { Ssh } from "./ssh-ns";
 import { prefixStd } from "./stream";
-import type { Command } from "./subprocess";
 import type { Subprocess } from "./subprocess-ns";
 
 /**
@@ -533,7 +533,10 @@ export class Syg {
     }
   }
 
-  async exec(command: Command, options?: { remote?: string; run?: Subprocess.RunOptions }) {
+  async exec(
+    command: Command,
+    options?: { remote?: string; run?: Subprocess.SubprocessRunOptions },
+  ) {
     const info = await this.getRemoteInfo(options?.remote);
     return Ssh.runCommand(info.host, command, {
       cwd: info.directory,

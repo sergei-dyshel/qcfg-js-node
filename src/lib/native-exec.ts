@@ -1,12 +1,13 @@
 import { LoggableError } from "@sergei-dyshel/typescript/error";
 import { allowGlobalImports, importGlobalModule } from "./import";
+import type { Command, Runner } from "./runner";
 import type { Subprocess } from "./subprocess-ns";
 
 /**
  * Run POSIX exec call. See {@link https://www.npmjs.com/package/@triggi/native-exec}.
  */
 export async function nativeExec(
-  command: Subprocess.Command,
+  command: Command,
   newEnv?: Record<string, string>,
 ): Promise<never> {
   // see https://github.com/olisto/native-exec/blob/master/index.js
@@ -21,17 +22,17 @@ export async function nativeExec(
 }
 
 /**
- * Same as {@link nativeExec} but with signature suitable to be used as {@link Subprocess.Runner}.
+ * Same as {@link nativeExec} but with signature suitable to be used as a {@link Runner}.
  *
  * NOTE: Any options are ignored.
  */
 export function nativeExecRunner(
-  command: Subprocess.Command,
-  _?: Subprocess.RunOptions,
-): Promise<Subprocess.RunResult> {
+  command: Command,
+  _?: Subprocess.SubprocessRunOptions,
+): Promise<Subprocess.SubprocessRunResult> {
   void nativeExec(command);
   // we will not get here anyway
-  return Promise.resolve(undefined as unknown as Subprocess.RunResult);
+  return Promise.resolve(undefined as unknown as Subprocess.SubprocessRunResult);
 }
 
 export class GlobalModuleRequireError extends LoggableError {}
