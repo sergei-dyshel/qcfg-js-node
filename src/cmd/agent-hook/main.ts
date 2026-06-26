@@ -26,7 +26,7 @@ import { AltTab } from "../../lib/macos/alt-tab";
 import { optique as opt } from "../../lib/optique-ns";
 import { untildify } from "../../lib/path";
 import { prefixStd } from "../../lib/stream";
-import { agentHookConfigSpec } from "./config";
+import { agentHookConfigSpec } from "./common";
 
 const cli = opt.merge(
   opt.verbose,
