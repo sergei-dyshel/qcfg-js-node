@@ -189,14 +189,10 @@ export function joinCommand(command: Command, shell?: boolean) {
   return typeof command === "string" ? command : shlex.join(command);
 }
 
-// REVIEW: shorten this jsdoc
 /**
- * Resolve a user-provided abort signal value into a single effective {@link AbortSignal}.
+ * Combine a user-supplied abort signal with the ambient {@link AsyncContext} signal.
  *
- * - `undefined` — inherit the ambient {@link AsyncContext.signal} (if any).
- * - `null` — explicitly opt out of any abort handling.
- * - `AbortSignal` — combined with the ambient {@link AsyncContext.signal} via {@link anyAbortSignal} so
- *   the effective signal aborts if either fires.
+ * `undefined` inherits the ambient signal; `null` opts out of all abort handling.
  */
 export function resolveAbortSignal(
   signal: AbortSignal | null | undefined,
