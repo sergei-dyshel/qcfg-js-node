@@ -1,3 +1,4 @@
+export * from "../cmd/agent-hook/common";
 export * from "./abort-signal";
 export * from "./async-context";
 export * from "./clipboard";

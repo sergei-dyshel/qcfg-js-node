@@ -1,10 +1,17 @@
-/**
- * @file Configuration spec for the agent hook command.
- */
-
 import { zod } from "@sergei-dyshel/typescript/zod";
 import { property, section } from "../../lib/config";
 import { logLevelSchema } from "../../lib/logging";
+import * as Alerter from "../../lib/macos/alerter";
+
+/** Notification group ID used to dedupe agent-hook notifications for a given VSCode window. */
+export function agentHookNotificationGroup(windowId: number) {
+  return `agent-hook-window-${windowId}`;
+}
+
+/** Dismiss any pending agent-hook notification for the given VSCode window. */
+export async function agentHookClearNotification(windowId: number) {
+  await Alerter.remove(agentHookNotificationGroup(windowId));
+}
 
 /** Configuration consumed by the agent hook command. */
 export const agentHookConfigSpec = section({

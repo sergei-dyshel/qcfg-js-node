@@ -26,7 +26,7 @@ import { AltTab } from "../../lib/macos/alt-tab";
 import { optique as opt } from "../../lib/optique-ns";
 import { untildify } from "../../lib/path";
 import { prefixStd } from "../../lib/stream";
-import { agentHookConfigSpec } from "./common";
+import { agentHookConfigSpec, agentHookNotificationGroup } from "./common";
 
 const cli = opt.merge(
   opt.verbose,
@@ -218,7 +218,10 @@ async function mainImpl(options: Options) {
     title = fallbackTitle(options);
     logger.info(`Using cwd as window title: ${title}"`);
   }
-  const clicked = await Alerter.simpleMessage(message, { title });
+  const clicked = await Alerter.simpleMessage(message, {
+    title,
+    group: windowId ? agentHookNotificationGroup(windowId) : undefined,
+  });
 
   if (clicked && windowId) {
     logger.info("Focusing target window");
