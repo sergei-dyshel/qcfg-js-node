@@ -5,7 +5,7 @@
  *   the window.
  */
 
-import { assertNotNull, LoggableError } from "@sergei-dyshel/typescript/error";
+import { assert, assertNotNull, LoggableError } from "@sergei-dyshel/typescript/error";
 import { parseNumber } from "@sergei-dyshel/typescript/string";
 import { basename } from "node:path";
 import { text } from "node:stream/consumers";
@@ -26,20 +26,25 @@ import { AltTab } from "../../lib/macos/alt-tab";
 import { optique as opt } from "../../lib/optique-ns";
 import { untildify } from "../../lib/path";
 import { prefixStd } from "../../lib/stream";
-import { agentHookConfigSpec, agentHookNotificationGroup } from "./common";
+import { agentHookConfigSpec, agentHookNotificationGroup, VSCODE_WINDOW_ID_ENV } from "./common";
 
 const cli = opt.merge(
   opt.verbose,
   opt.object({
     windowId: opt.optional(
       opt.option("--window-id", opt.integer({ min: 1 }), {
-        description: opt.message`ID of the window to notify about and focus on click. If omitted, try VSCODE_WINDOW_ID env variable.`,
+        description: opt.message`ID of the window to notify about and focus on click. If omitted, try ${VSCODE_WINDOW_ID_ENV} env variable.`,
       }),
     ),
 
     message: opt.optional(
       opt.option("--message", opt.string(), {
         description: opt.message`Notification message body. If omitted, an auto-generated label based on the agent type and hook event is used. Required when --remote is set.`,
+      }),
+    ),
+    hookName: opt.optional(
+      opt.option("--hook-name", opt.string(), {
+        description: opt.message`Name of the agent hook event (e.g. Claude hook event name like "PreToolUse"). When omitted, parsed from hook JSON input on stdin.`,
       }),
     ),
     logFile: opt.optional(
@@ -143,19 +148,21 @@ async function mainImpl(options: Options) {
   logger.debug("Parsed options", options);
   logger.trace("Environment variables", process.env);
 
-  const message = await getMessage(options);
+  const hookName = await getHookName(options);
+  if (hookName) logger.info(`Hook name: ${hookName}`);
+
+  const message = getMessage(options, hookName);
   logger.info(`Message: ${message}`);
 
-  const windowId = options.windowId ?? parseNumber(process.env["VSCODE_WINDOW_ID"]);
+  const windowId = options.windowId ?? parseNumber(process.env[VSCODE_WINDOW_ID_ENV]);
   if (windowId) {
     logger.info(`Target window ID ${windowId}`);
   } else {
     logger.warn("No target window ID");
   }
 
-  if (options.remote) {
-    logger.info("Invoked remotely");
-  } else if (process.env["SSH_CONNECTION"]) {
+  if (isSSH()) {
+    assert(!options.remote, "cannot be remote when running in SSH");
     logger.info("Detected SSH connection");
     const sshHost = config.sshHost;
     assertNotNull(sshHost, "SSH reverse tunnel host is not configured");
@@ -167,6 +174,7 @@ async function mainImpl(options: Options) {
         windowId,
         remote: true,
         message,
+        hookName,
         logFile: loggingToStderr ? "-" : undefined,
         verbose: options.verbose,
         cwd: process.cwd(),
@@ -187,6 +195,17 @@ async function mainImpl(options: Options) {
       } else {
         logger.info("Remote command finished");
       }
+    }
+    return;
+  }
+
+  if (options.remote) {
+    logger.info("Invoked remotely");
+  }
+
+  if (hookName === "SessionStart") {
+    if (process.env["VSCODE_PID"] && !windowId) {
+      await Alerter.simpleMessage(`${message} - no window ID`);
     }
     return;
   }
@@ -295,18 +314,28 @@ function parseHookInput(rawInput: string) {
   }
 }
 
-async function getMessage(options: Options) {
+async function getHookName(options: Options): Promise<string | undefined> {
+  if (options.hookName) return options.hookName;
+  if (options.remote) return undefined;
+
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+  const input = parseHookInput(process.stdin.isTTY ? "" : await text(process.stdin));
+  if (input && isClaude()) {
+    const claudeInput = input as ClaudeHookInput;
+    return claudeInput.hook_event_name;
+  }
+  return undefined;
+}
+
+function getMessage(options: Options, hookName: string | undefined) {
   if (options.remote) {
     assertNotNull(options.message, "message is required when running remotely");
   }
 
   if (options.message) return options.message;
 
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-  const input = parseHookInput(process.stdin.isTTY ? "" : await text(process.stdin));
-  if (process.env["CLAUDECODE"]) {
-    const claudeInput = input as ClaudeHookInput;
-    return `Claude code: ${claudeInput.hook_event_name}`;
+  if (hookName && isClaude()) {
+    return `Claude code: ${hookName}`;
   }
 
   return `Agent event`;
@@ -315,10 +344,21 @@ async function getMessage(options: Options) {
 const cmdSchema = Cmd.schema({
   windowId: Cmd.number(),
   message: Cmd.string(),
+  hookName: Cmd.string(),
   remote: Cmd.boolean(),
   logFile: Cmd.string(),
   verbose: Cmd.count(),
   cwd: Cmd.string(),
 });
+
+/** Whether this process is running inside an SSH session. */
+function isSSH() {
+  return process.env["SSH_CONNECTION"] !== undefined;
+}
+
+/** Whether this process was spawned by Claude Code. */
+function isClaude() {
+  return process.env["CLAUDECODE"] !== undefined;
+}
 
 await main();

@@ -3,6 +3,9 @@ import { property, section } from "../../lib/config";
 import { logLevelSchema } from "../../lib/logging";
 import * as Alerter from "../../lib/macos/alerter";
 
+/** Name of the environment variable carrying the current VSCode window ID. */
+export const VSCODE_WINDOW_ID_ENV = "VSCODE_WINDOW_ID";
+
 /** Notification group ID used to dedupe agent-hook notifications for a given VSCode window. */
 export function agentHookNotificationGroup(windowId: number) {
   return `agent-hook-window-${windowId}`;
