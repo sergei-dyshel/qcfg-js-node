@@ -161,7 +161,7 @@ async function mainImpl(options: Options) {
     logger.warn("No target window ID");
   }
 
-  if (isSSH()) {
+  if (!options.remote && isSSH()) {
     assert(!options.remote, "cannot be remote when running in SSH");
     logger.info("Detected SSH connection");
     const sshHost = config.sshHost;
@@ -191,7 +191,7 @@ async function mainImpl(options: Options) {
       );
       if (result.exitCode !== 0) {
         logger.error(`Remote command failed with exit code ${result.exitCode}`);
-        await sendPushover(message, options);
+        await sendPushover(message + " (SSH failed)", options);
       } else {
         logger.info("Remote command finished");
       }
