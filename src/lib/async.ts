@@ -46,7 +46,7 @@ export class AsyncRequestCoalescer<T, R> {
 export async function asyncWait(
   waitingFor: string,
   intervalMs: number,
-  timeoutMs: number,
+  timeoutMs: number | undefined,
   predicate: () => boolean | Promise<boolean>,
 ) {
   const start = Date.now();
@@ -54,8 +54,8 @@ export async function asyncWait(
     const result = predicate();
     const value = result instanceof Promise ? await result : result;
     if (value) return;
-    const now = Date.now();
-    if (now - start > timeoutMs) throw new Error(`Timeout waiting for ${waitingFor}`);
+    if (timeoutMs !== undefined && Date.now() - start > timeoutMs)
+      throw new Error(`Timeout waiting for ${waitingFor}`);
     await setTimeoutPromise(intervalMs);
   }
 }
