@@ -1,4 +1,5 @@
 import type { DisposableLike } from "@sergei-dyshel/typescript";
+import { parseJsonc, type ParseJsoncOptions } from "@sergei-dyshel/typescript";
 import { normalizeArray } from "@sergei-dyshel/typescript/array";
 import type { Arrayable, Awaitable } from "@sergei-dyshel/typescript/types";
 import { type ChokidarOptions, type FSWatcher, watch } from "chokidar";
@@ -106,6 +107,11 @@ export async function isSymbolicLink(path: string) {
 
 export async function readJson<T>(path: string) {
   return JSON.parse(await readFile(path, "utf-8")) as T;
+}
+
+/** Read a file and parse it as JSON-with-comments (JSONC). */
+export async function readJsonc<T>(path: string, options?: ParseJsoncOptions) {
+  return parseJsonc(await readFile(path, "utf-8"), options) as T;
 }
 
 export async function writeJson(
