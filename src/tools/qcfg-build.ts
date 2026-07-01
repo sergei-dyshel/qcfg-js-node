@@ -433,7 +433,15 @@ class Target {
       return true;
     }
 
-    const metafile = JSON.parse(await readFile(metafileName, "utf8")) as esbuild.Metafile;
+    const metafileData = await readFile(metafileName, "utf8");
+    let metafile: esbuild.Metafile;
+    try {
+      metafile = JSON.parse(metafileData) as esbuild.Metafile;
+    } catch (e) {
+      logger.error(`Failed to parse metafile: ${String(e)}`);
+      return true;
+    }
+
     // searching by key in 'outputs' in unreliable, as esbuild adds .js extension even if not asked to
     const metaOut = Object.values(metafile.outputs).find(
       (output) => output.entryPoint && absPath(output.entryPoint) === absPath(this.entrypoint),
