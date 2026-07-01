@@ -17,7 +17,11 @@ export function getLogHandlers(): readonly LogHandlerType[] {
 }
 
 export interface ErrorFormatOptions {
-  /** Prefix error message with this string */
+  /**
+   * Prefix error message with this string
+   *
+   * NOTE: prepended to the message without any separators.
+   */
   prefix?: string;
 
   /** By default use ERROR */
