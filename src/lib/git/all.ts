@@ -128,6 +128,7 @@ export class Instance {
 
   clean = this.wrap(clean);
   mergetool = this.wrap(mergetool);
+  cherryPick = this.wrap(cherryPick);
 
   rebase = this.wrap(Rebase.rebase);
   rebaseDo = this.wrap(Rebase.rebaseDo);
@@ -807,6 +808,49 @@ export async function clean(pathspecs: string[], options?: CleanOptions & RunOpt
   return runCommand("clean", pathspecs, cleanSchema, deepMerge(logByDefault, options));
 }
 
+/**
+ * `git cherry-pick`
+ *
+ * See {@link https://git-scm.com/docs/git-cherry-pick}.
+ */
+export async function cherryPick(
+  commits: Arrayable<string>,
+  options?: {
+    /**
+     * If the current HEAD is the same as the parent of the cherry-picked commit, then a
+     * fast-forward to this commit will be performed.
+     *
+     * See {@link https://git-scm.com/docs/git-cherry-pick#Documentation/git-cherry-pick.txt---ff}.
+     */
+    ff?: boolean;
+
+    /**
+     * By default, cherry-picking an empty commit will fail, indicating that an explicit invocation
+     * is needed. This option overrides that behavior, allowing empty commits to be preserved
+     * automatically in a cherry-pick.
+     *
+     * See
+     * {@link https://git-scm.com/docs/git-cherry-pick#Documentation/git-cherry-pick.txt---allow-empty}.
+     */
+    allowEmpty?: boolean;
+
+    /**
+     * Apply the changes but do not create a commit. The staged and working tree will be updated
+     * with the changes.
+     *
+     * See {@link https://git-scm.com/docs/git-cherry-pick#Documentation/git-cherry-pick.txt--n}.
+     */
+    noCommit?: boolean;
+  } & RunOptions,
+) {
+  return runCommand(
+    "cherry-pick",
+    normalizeArray(commits),
+    cherryPickSchema,
+    deepMerge(logByDefault, options),
+  );
+}
+
 const checkoutSchema = Cmd.schema({
   branch: Cmd.string({ custom: "-b" }),
   branchForce: Cmd.string({ custom: "-B" }),
@@ -838,4 +882,10 @@ const mergetoolSchema = Cmd.schema({
   tool: Cmd.string(),
   gui: Cmd.boolean(),
   prompt: Cmd.boolean({ invert: true, default: true }),
+});
+
+const cherryPickSchema = Cmd.schema({
+  ff: Cmd.boolean(),
+  allowEmpty: Cmd.boolean(),
+  noCommit: Cmd.boolean(),
 });
