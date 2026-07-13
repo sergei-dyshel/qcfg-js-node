@@ -42,7 +42,22 @@ export const agentHookConfigSpec = section({
       schema: zod.array(zod.string()),
       description:
         "Command to run on the reverse SSH host when forwarding the hook. Overridable via --ssh-command. " +
-        "Defaults to invoking the hook binary's own path (base name) on the remote side.",
+        "Defaults to invoking the hook binary's own path (base name) on the remote side. " +
+        "Agent-specific overrides (agentHook.claude.sshCommand, agentHook.codex.sshCommand) take precedence over this.",
+    }),
+    claude: section({
+      sshCommand: property({
+        schema: zod.array(zod.string()),
+        description:
+          "Claude-specific override for agentHook.sshCommand. When set, used instead of the generic sshCommand for hooks fired by Claude Code.",
+      }),
+    }),
+    codex: section({
+      sshCommand: property({
+        schema: zod.array(zod.string()),
+        description:
+          "Codex-specific override for agentHook.sshCommand. When set, used instead of the generic sshCommand for hooks fired by Codex.",
+      }),
     }),
   }),
 });

@@ -70,7 +70,21 @@
       "items": {
         "type": "string"
       },
-      "description": "Command to run on the reverse SSH host when forwarding the hook. Overridable via --ssh-command. Defaults to invoking the hook binary's own path (base name) on the remote side."
+      "description": "Command to run on the reverse SSH host when forwarding the hook. Overridable via --ssh-command. Defaults to invoking the hook binary's own path (base name) on the remote side. Agent-specific overrides (agentHook.claude.sshCommand, agentHook.codex.sshCommand) take precedence over this."
+    },
+    "agentHook.claude.sshCommand": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Claude-specific override for agentHook.sshCommand. When set, used instead of the generic sshCommand for hooks fired by Claude Code."
+    },
+    "agentHook.codex.sshCommand": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Codex-specific override for agentHook.sshCommand. When set, used instead of the generic sshCommand for hooks fired by Codex."
     }
   }
 }

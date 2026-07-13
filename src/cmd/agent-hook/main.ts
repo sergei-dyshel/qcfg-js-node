@@ -1,12 +1,14 @@
 /**
  * @file AI agent hook notification command.
  *
- *   Auto-detects agent type and event from input, shows OS notification that user can click and focus
- *   the window.
+ *   Auto-detects agent type (Claude Code or Codex) and event from input, shows an OS notification
+ *   that the user can click to focus the window.
  */
 
-import { assert, assertNotNull, LoggableError } from "@sergei-dyshel/typescript/error";
+import { assertNotNull, LoggableError } from "@sergei-dyshel/typescript/error";
+import { sortObjectKeys } from "@sergei-dyshel/typescript/object";
 import { parseNumber } from "@sergei-dyshel/typescript/string";
+import { spawn } from "node:child_process";
 import { basename } from "node:path";
 import { text } from "node:stream/consumers";
 import { AsyncContext, Cmd, Pushover, shlex, Ssh } from "../../lib";
@@ -28,6 +30,9 @@ import { untildify } from "../../lib/path";
 import { prefixStd } from "../../lib/stream";
 import { agentHookConfigSpec, agentHookNotificationGroup, VSCODE_WINDOW_ID_ENV } from "./common";
 
+const AGENT_NAMES = ["claude", "codex"] as const;
+type AgentType = (typeof AGENT_NAMES)[number];
+
 const cli = opt.merge(
   opt.verbose,
   opt.object({
@@ -46,6 +51,18 @@ const cli = opt.merge(
       opt.option("--hook-name", opt.string(), {
         description: opt.message`Name of the agent hook event (e.g. Claude hook event name like "PreToolUse"). When omitted, parsed from hook JSON input on stdin.`,
       }),
+    ),
+    agent: opt.optional(
+      opt.option("--agent", opt.choice(AGENT_NAMES), {
+        description: opt.message`Which agent produced the hook. Overrides auto-detection based on env vars (CLAUDECODE, CODEX_HOME).`,
+      }),
+    ),
+    async: opt.optional(
+      opt.or(
+        opt.flag("--async", {
+          description: opt.message`Show notification asynchronously (needed for some agents not supporting async hooks)`,
+        }),
+      ),
     ),
     logFile: opt.optional(
       opt.option("--log-file", opt.path(), {
@@ -105,10 +122,9 @@ async function main() {
     logger.logError(err);
     process.exitCode = 1;
   }
-  process.exit();
 }
 
-type ClaudeHookEventName =
+type HookEventName =
   | "PreToolUse"
   | "PostToolUse"
   | "UserPromptSubmit"
@@ -116,24 +132,33 @@ type ClaudeHookEventName =
   | "SessionEnd"
   | "Stop"
   | "SubagentStop"
-  | "PreCompact";
+  | "PreCompact"
+  // Codex-only events
+  | "PermissionRequest"
+  | "PostCompact"
+  | "SubagentStart";
 
-interface ClaudeHookInput {
+interface HookInput {
   session_id: string;
-  transcript_path: string;
+  transcript_path: string | null;
   cwd: string;
   permission_mode?: string;
-  hook_event_name: ClaudeHookEventName;
+  hook_event_name: HookEventName;
+  model: string;
+  /** Codex-specific */
+  turn_id?: string;
 }
 
-interface ClaudeHookSpecificOutput {
+interface HookSpecificOutput {
   hookEventName: string;
   additionalContext?: string;
 }
 
+// Legacy notification-unused subset; kept for future decision-response support.
+// This is NOT a full Codex hook-output schema.
 // TODO: unused for now
-export interface ClaudeHookOutput {
-  hookSpecificOutput?: ClaudeHookSpecificOutput;
+export interface HookOutput {
+  hookSpecificOutput?: HookSpecificOutput;
   continue?: boolean;
   stopReason?: string;
   suppressOutput?: boolean;
@@ -145,13 +170,41 @@ async function mainImpl(options: Options) {
   const loggingToStderr = await configureLogging(options);
 
   logger.debug("Started with command line", process.argv.slice(2));
-  logger.debug("Parsed options", options);
-  logger.trace("Environment variables", process.env);
+  logger.debug("Parsed options", JSON.stringify(options, undefined, 2));
+  logger.trace("Environment variables", sortObjectKeys(process.env));
 
-  const hookName = await getHookName(options);
+  if (options.async) {
+    logger.debug("Spawning async child");
+    const child = spawn(
+      process.argv[0],
+      process.argv.slice(1).filter((a) => a !== "--async"),
+      {
+        detached: true,
+        stdio: ["inherit", "ignore", "ignore"],
+        // stdio: "inherit",
+      },
+    );
+    child.unref();
+    // process.exit(0);
+    return;
+  }
+
+  const rawStdin = options.remote || process.stdin.isTTY ? "" : await text(process.stdin);
+  const input = parseHookInput(rawStdin);
+
+  const hookName = getHookName(options, input);
   if (hookName) logger.info(`Hook name: ${hookName}`);
 
-  const message = getMessage(options, hookName);
+  const agent = detectAgent(options, input);
+  if (agent) {
+    logger.info(`Agent: ${agent}`);
+  } else if (!options.remote) {
+    logger.error("Could not detect agent type and no --agent flag was given");
+    process.exitCode = 1;
+    return;
+  }
+
+  const message = getMessage(options, hookName, agent);
   logger.info(`Message: ${message}`);
 
   const windowId = options.windowId ?? parseNumber(process.env[VSCODE_WINDOW_ID_ENV]);
@@ -162,27 +215,33 @@ async function mainImpl(options: Options) {
   }
 
   if (!options.remote && isSSH()) {
-    assert(!options.remote, "cannot be remote when running in SSH");
     logger.info("Detected SSH connection");
-    const sshHost = config.sshHost;
-    assertNotNull(sshHost, "SSH reverse tunnel host is not configured");
-    const command = options.sshCommand
-      ? shlex.split(options.sshCommand)
-      : (config.sshCommand ?? [basename(process.argv[1])]);
-    command.push(
-      ...Cmd.build(cmdSchema, {
-        windowId,
-        remote: true,
-        message,
-        hookName,
-        logFile: loggingToStderr ? "-" : undefined,
-        verbose: options.verbose,
-        cwd: process.cwd(),
-      }),
-    );
     if (options.forceFallback) {
       await sendPushover(message, options);
     } else {
+      const sshHost = config.sshHost;
+      assertNotNull(sshHost, "SSH reverse tunnel host is not configured");
+      const agentSshCommand =
+        agent === "claude"
+          ? config.claude.sshCommand
+          : agent === "codex"
+            ? config.codex.sshCommand
+            : undefined;
+      const command = options.sshCommand
+        ? shlex.split(options.sshCommand)
+        : (agentSshCommand ?? config.sshCommand ?? [basename(process.argv[1])]);
+      command.push(
+        ...Cmd.build(cmdSchema, {
+          windowId,
+          remote: true,
+          message,
+          hookName,
+          agent,
+          logFile: loggingToStderr ? "-" : undefined,
+          verbose: options.verbose,
+          cwd: process.cwd(),
+        }),
+      );
       const result = await AsyncContext.run(prefixStd("{remote} "), () =>
         Ssh.runCommand(sshHost, command, {
           log: { shouldLog: true, logLevel: LogLevel.DEBUG },
@@ -204,8 +263,10 @@ async function mainImpl(options: Options) {
   }
 
   if (hookName === "SessionStart") {
-    if (process.env["VSCODE_PID"] && !windowId) {
-      await Alerter.simpleMessage(`${message} - no window ID`);
+    // codex doesn't support window ID detection currently
+    if (agent === "claude" && process.env["VSCODE_PID"] && !windowId) {
+      process.kill(process.ppid, "SIGTERM");
+      await Alerter.simpleMessage(`${message} - no window ID, killing agent`);
     }
     return;
   }
@@ -241,6 +302,7 @@ async function mainImpl(options: Options) {
     title,
     group: windowId ? agentHookNotificationGroup(windowId) : undefined,
   });
+  logger.debug("User clicked on notification");
 
   if (clicked && windowId) {
     logger.info("Focusing target window");
@@ -296,7 +358,7 @@ function fallbackTitle(options: Options) {
   return basename(cwd);
 }
 
-function parseHookInput(rawInput: string) {
+function parseHookInput(rawInput: string): HookInput | undefined {
   const input = rawInput.trim();
   if (!input) {
     logger.debug("Hook input is empty");
@@ -307,35 +369,28 @@ function parseHookInput(rawInput: string) {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     const parsedInput = JSON.parse(input);
     logger.debug("Hook input", parsedInput);
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-return
-    return parsedInput;
+    return parsedInput as HookInput;
   } catch (err) {
     throw new LoggableError("Could not parse hook input as JSON", { cause: err, data: [input] });
   }
 }
 
-async function getHookName(options: Options): Promise<string | undefined> {
+function getHookName(options: Options, input: HookInput | undefined): string | undefined {
   if (options.hookName) return options.hookName;
   if (options.remote) return undefined;
-
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-  const input = parseHookInput(process.stdin.isTTY ? "" : await text(process.stdin));
-  if (input && isClaude()) {
-    const claudeInput = input as ClaudeHookInput;
-    return claudeInput.hook_event_name;
-  }
-  return undefined;
+  return input?.hook_event_name;
 }
 
-function getMessage(options: Options, hookName: string | undefined) {
+function getMessage(options: Options, hookName: string | undefined, agent: AgentType | undefined) {
   if (options.remote) {
     assertNotNull(options.message, "message is required when running remotely");
   }
 
   if (options.message) return options.message;
 
-  if (hookName && isClaude()) {
-    return `Claude code: ${hookName}`;
+  if (hookName) {
+    if (agent === "claude") return `Claude code: ${hookName}`;
+    if (agent === "codex") return `Codex: ${hookName}`;
   }
 
   return `Agent event`;
@@ -345,6 +400,7 @@ const cmdSchema = Cmd.schema({
   windowId: Cmd.number(),
   message: Cmd.string(),
   hookName: Cmd.string(),
+  agent: Cmd.string(),
   remote: Cmd.boolean(),
   logFile: Cmd.string(),
   verbose: Cmd.count(),
@@ -356,9 +412,15 @@ function isSSH() {
   return process.env["SSH_CONNECTION"] !== undefined;
 }
 
-/** Whether this process was spawned by Claude Code. */
-function isClaude() {
-  return process.env["CLAUDECODE"] !== undefined;
+/**
+ * Detect which agent (if any) is running this hook.
+ */
+function detectAgent(options: Options, input?: HookInput): AgentType | undefined {
+  if (options.agent) return options.agent;
+  if (process.env["CLAUDECODE"]) return "claude";
+  /** Codex doesn't set specific env vars, so we resort to unofficial heuristics */
+  if (input?.turn_id || input?.model.startsWith("openai.")) return "codex";
+  return undefined;
 }
 
 await main();
