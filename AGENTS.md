@@ -19,6 +19,10 @@ For monorepo-wide instructions (build system, architecture, conventions), see th
 
 This package bootstraps the monorepo's build system. The `build-prerequisites` task compiles `qcfg-build`, which all other packages depend on. When modifying `src/tools/qcfg-build.ts` or `src/tools/config.ts`, be aware that breaking changes affect every package's build.
 
+## `config.schema.json` is auto-generated
+
+The checked-in `config.schema.json` at the package root is regenerated from the zod-based config specs (`agentHookConfigSpec`, `sygConfigSpec`, `projConfigSpec`, etc. aggregated in [src/lib/config-tools.ts](src/lib/config-tools.ts)) by the `gen-config-schema` mise task, which runs as part of `build` (and therefore `release`). When adding or modifying properties in these specs, **do not edit `config.schema.json` by hand** — run `release` (or `release-all`) and commit the regenerated file alongside your source changes.
+
 ## Adding new code
 
 - New Node.js library modules go in `src/lib/`.
