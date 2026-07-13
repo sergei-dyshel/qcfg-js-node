@@ -3,6 +3,7 @@ import { Console } from "node:console";
 import type { FileHandle } from "node:fs/promises";
 import type { InspectOptions } from "node:util";
 import { AsyncContext } from "../async-context";
+import { LineBufferedWritable } from "../stream";
 
 export interface LogAppender {
   append: (logLine: string, args?: unknown[]) => void;
@@ -12,49 +13,49 @@ export class ConsoleAppender implements LogAppender {
   console: Console;
   out?: NodeJS.WritableStream;
 
-  constructor(options?: {
-    /**
-     * Use default global console object, otherwise create a new console
-     *
-     * NOTE: need to use that for proper object dumps to DevTools console
-     */
-    default?: boolean;
+  constructor(
+    readonly options?: {
+      /**
+       * Use default global console object, otherwise create a new console
+       *
+       * NOTE: need to use that for proper object dumps to DevTools console
+       */
+      default?: boolean;
 
-    /**
-     * Options for `util.inspect` to be passed to console constructor.
-     */
-    inspectOptions?: InspectOptions;
+      /**
+       * Options for `util.inspect` to be passed to console constructor.
+       */
+      inspectOptions?: InspectOptions;
 
-    /**
-     * Allow writing to stdout, otherwise will use stderr for all logging. Only used when `default`
-     * is false.
-     */
-    allowStdout?: boolean;
+      /**
+       * Allow writing to stdout, otherwise will use stderr for all logging. Only used when
+       * `default` is false.
+       */
+      allowStdout?: boolean;
 
-    /**
-     * If defined - pass to {@link Console} constructor. Otherwise determine automatically based on
-     * whether stdout/stderr are TTY.
-     */
-    colorMode?: boolean;
+      /**
+       * If defined - pass to {@link Console} constructor. Otherwise determine automatically based on
+       * whether stdout/stderr are TTY.
+       */
+      colorMode?: boolean;
 
-    /**
-     * Custom stream for output
-     */
-    out?: NodeJS.WritableStream;
+      /**
+       * Custom stream for output
+       */
+      out?: NodeJS.WritableStream;
 
-    /**
-     * Filename for output
-     */
-    filehandle?: FileHandle;
-  }) {
+      /**
+       * Filename for output
+       */
+      filehandle?: FileHandle;
+    },
+  ) {
     if (options?.default) {
       this.console = console;
       assertNull(options.inspectOptions, "inspectOptions can not be used with default console");
     } else {
       if (options?.filehandle) {
-        this.out = options.filehandle.createWriteStream({
-          flush: true,
-        });
+        this.out = new LineBufferedWritable(options.filehandle, { forceEndingEOL: true });
       } else {
         this.out = options?.out;
       }

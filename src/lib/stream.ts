@@ -4,8 +4,9 @@
  *   Helper utilities for dealing with NodeJS streams.
  */
 
+import type { FileHandle } from "node:fs/promises";
 import { EOL } from "node:os";
-import { Transform, type TransformCallback } from "node:stream";
+import { Transform, Writable, type TransformCallback } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { AsyncContext } from "./async-context";
 import { addMaxListeners } from "./misc";
@@ -170,4 +171,117 @@ export function prefixStd(prefix?: string): AsyncContext.Modifier {
     stdout: (line) => prefix + line,
     stderr: null,
   });
+}
+
+/**
+ * Writable stream that line-buffers its input before writing to a `FileHandle`.
+ *
+ * Substitute for `fs.createWriteStream` when the caller already has an open `FileHandle` and wants
+ * partial writes to be held until a full line is available. This avoids interleaved partial lines
+ * when several writers append to the same file.
+ *
+ * A partial trailing line still buffered at `end()` is flushed as-is; a trailing newline is only
+ * appended when constructing with `forceEndingEOL: true`.
+ */
+export class LineBufferedWritable extends Writable {
+  private buffer = "";
+
+  /**
+   * Chain of pending `FileHandle` operations. Every `handle.write` / `handle.close` is queued after
+   * the previous one so we never invoke a second `filehandle.write()` before the previous promise
+   * settles (per the Node.js docs' "unsafe to use ... multiple times without waiting" caveat). Also
+   * protects against the destruction-mid-write case where `_destroy()` could otherwise close the
+   * handle out from under an in-flight write.
+   */
+  private pending: Promise<void> = Promise.resolve();
+
+  constructor(
+    private readonly handle: FileHandle,
+    private readonly options?: {
+      /**
+       * Close the underlying `FileHandle` when the stream ends or is destroyed. Defaults to
+       * `false`.
+       */
+      closeHandle?: boolean;
+      /**
+       * Add trailing newline to the tail buffer at `end()` even if the input did not end with one.
+       *
+       * Useful when multiple writers append to the same file to make sure their last lines are not
+       * merged together. Off by default.
+       */
+      forceEndingEOL?: boolean;
+    },
+  ) {
+    super({ decodeStrings: false });
+  }
+
+  override _write(
+    chunk: string | Buffer,
+    encoding: BufferEncoding,
+    callback: (error?: Error | null) => void,
+  ): void {
+    const str = typeof chunk === "string" ? chunk : chunk.toString(encoding);
+    const lines = str.split("\n");
+    lines[0] = this.buffer + lines[0];
+    // `split` guarantees at least one element; the last one is the new partial line.
+    this.buffer = lines.pop()!;
+    if (lines.length === 0) {
+      callback();
+      return;
+    }
+    this.enqueue(() => this.handle.write(lines.join("\n") + "\n").then(() => {})).then(
+      () => callback(),
+      (err: unknown) => callback(err as Error),
+    );
+  }
+
+  override _final(callback: (error?: Error | null) => void): void {
+    const pending = this.buffer;
+    this.buffer = "";
+    const done = (err?: Error | null) => {
+      if (err) {
+        callback(err);
+        return;
+      }
+      this.finish(callback);
+    };
+    if (pending === "") {
+      done();
+      return;
+    }
+    const payload = this.options?.forceEndingEOL ? pending + "\n" : pending;
+    this.enqueue(() => this.handle.write(payload).then(() => {})).then(
+      () => done(),
+      (err: unknown) => done(err as Error),
+    );
+  }
+
+  override _destroy(error: Error | null, callback: (error?: Error | null) => void): void {
+    this.finish((closeErr) => callback(error ?? closeErr ?? null));
+  }
+
+  private finish(callback: (error?: Error | null) => void): void {
+    if (this.options?.closeHandle !== true) {
+      // Still wait for pending writes to settle so we don't leave an in-flight handle.write()
+      // dangling past stream end.
+      this.pending.then(
+        () => callback(),
+        (err: unknown) => callback(err as Error),
+      );
+      return;
+    }
+    this.enqueue(() => this.handle.close()).then(
+      () => callback(),
+      (err: unknown) => callback(err as Error),
+    );
+  }
+
+  /** Queue a `FileHandle` operation after all previously-queued ones. */
+  private enqueue(op: () => Promise<void>): Promise<void> {
+    const next = this.pending.then(op);
+    // Swallow rejection on the shared chain so a failing op doesn't poison later awaits;
+    // callers of `enqueue` still see the rejection via the returned promise.
+    this.pending = next.catch(() => {});
+    return next;
+  }
 }
