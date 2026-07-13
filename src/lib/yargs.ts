@@ -76,6 +76,8 @@ export function create(options?: {
 }
 
 export function defaultFail(msg: string, err: Error, options?: { verbose?: boolean }) {
+  // XXX: `process.exit()` here runs during yargs arg parsing (no user streams open yet),
+  // and yargs itself calls `process.exit(1)` right after this callback returns anyway.
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
   if (err) {
     if (OnTerminate.killIfCausedBy(err)) return;

@@ -256,8 +256,7 @@ export class RunCommand extends BaseRunCommand {
         await unlink(target.out);
       }
     }
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
-    process.exit(result.exitCode!);
+    process.exitCode = result.exitCode!;
   }
 }
 
@@ -368,8 +367,7 @@ export class TestCommand extends BaseRunCommand {
         await mapAsync(testsToRun, (test) => unlink(test.out));
       }
     }
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
-    process.exit(result.exitCode!);
+    process.exitCode = result.exitCode!;
   }
 }
 

@@ -61,7 +61,7 @@ abstract class RootCommand extends BaseCommandWithVerbosity {
         gitVerbose: (this.flags.verbose ?? 0) >= 2,
       });
     } catch (err) {
-      if (this.flags.silent && err instanceof Syg.NoSygDir) process.exit();
+      if (this.flags.silent && err instanceof Syg.NoSygDir) this.exit(0);
       throw err;
     }
   }
@@ -377,7 +377,7 @@ export class GitCommand extends RootCommand {
 
   override async run() {
     const result = await this.syg.sygGit.run(this.argv, { log: { shouldLog: true } });
-    process.exit(result.exitCode ?? 0);
+    process.exitCode = result.exitCode ?? 0;
   }
 }
 
@@ -394,7 +394,7 @@ export class ToolCommand extends RootCommand {
 
   override async run() {
     const result = await this.syg.sygGit.runTool(this.argv);
-    process.exit(result.exitCode ?? 0);
+    process.exitCode = result.exitCode ?? 0;
   }
 }
 
@@ -431,7 +431,7 @@ export class ExecCommand extends RootCommand {
       // TODO: fix native exec
       // runner: nativeExecRunner,
     });
-    process.exit(result.exitCode ?? 0);
+    process.exitCode = result.exitCode ?? 0;
   }
 }
 
