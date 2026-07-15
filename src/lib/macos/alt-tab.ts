@@ -35,10 +35,14 @@ export namespace AltTab {
     return sortByKey(windows, (win) => win.lastFocusOrder);
   }
 
-  export async function getActiveWindowId(): Promise<number> {
+  export async function getActiveWindow(): Promise<Window> {
     const activeWin = (await listWindows()).at(0)!;
     logger.debug("Active window", activeWin);
-    return activeWin.id;
+    return activeWin;
+  }
+
+  export async function getActiveWindowId(): Promise<number> {
+    return (await getActiveWindow()).id;
   }
 
   export async function focusWindow(windowId: number) {
