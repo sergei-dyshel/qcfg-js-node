@@ -29,3 +29,16 @@ The checked-in `config.schema.json` at the package root is regenerated from the 
 - Only Node-specific code belongs here — pure TypeScript utilities belong in `qcfg-js-typescript`.
 - Follow the same subpath export pattern: add an entry to `package.json` `exports` for new modules that callers should import directly.
 - Use the `-ns` file suffix for namespace re-export wrappers (e.g., `subprocess-ns.ts` re-exports as `export * as Subprocess from "./subprocess"`). Modules with a `-ns.ts` wrapper must be exposed via `index.ts` (`export { Subprocess } from "./subprocess-ns"`), **not** via a `package.json` subpath.
+
+## CLI commands
+
+Rules for executable commands in `src/cmd/` (see the repo-layout section in the root AGENTS.md for the single-file vs folder structure):
+
+- **Call `initCliConfig()` (from `src/lib/cli.ts`) early in `main()`**, before using any config-backed lib module (`TempDirectory`, `getConfig`-based specs, etc.). Without it those modules fail at runtime with `AssertionError: Config provider not set` — this is not caught at compile time.
+- **Prefer `Git.Instance` methods over free `Git.*` functions.** Create one instance per command (e.g. `const git = new Git.Instance(...)`) so common options (logging, cwd) are configured in one place and automatically apply to every git call.
+- Use the `optique` proxy (`import { optique as opt } from "../lib/optique-ns"`) for command-line parsing; see `src/cmd/agent-hook/main.ts` for the canonical program setup (`opt.verbose` + `opt.configureLogging`, `opt.run` with `colors: false`).
+
+## qcfg-build usage notes
+
+- **`npx qcfg-build` only resolves inside the workspace.** When running from an outside directory (e.g. a throwaway repo under `/tmp` during a smoke test), npm falls back to the public registry and fails with 404. To exercise a command out-of-tree, build it first from the package directory (`npx qcfg-build build src/cmd/<name>.ts`) and invoke the produced binary by absolute path.
+- Build output for `src/cmd/<name>.ts` lands in `dist/cmd/<name>` (mirroring the source tree), not `dist/<name>`.

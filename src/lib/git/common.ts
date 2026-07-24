@@ -1,6 +1,7 @@
 import { normalizeArray } from "@sergei-dyshel/typescript/array";
 import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
 import { LoggableError, assert } from "@sergei-dyshel/typescript/error";
+import { pick } from "@sergei-dyshel/typescript/object";
 import type { Arrayable } from "@sergei-dyshel/typescript/types";
 import * as Cmd from "../cmdline-builder";
 import {
@@ -102,6 +103,18 @@ export type RunOptions = CommonOptions & {
    */
   log?: RunLogOptions;
 };
+
+/**
+ * Extracts only {@link RunOptions} properties from an extended options object.
+ *
+ * Useful when a helper receives command-specific options but must forward only the run-level part
+ * to other git commands it runs internally.
+ */
+export function pickRunOptions(options: RunOptions | undefined): RunOptions | undefined {
+  return options
+    ? pick(options, "cwd", "noPager", "gitDir", "workTree", "gitBin", "runner", "run", "log")
+    : undefined;
+}
 
 export async function internalRun(args: string[], options?: RunOptions) {
   try {

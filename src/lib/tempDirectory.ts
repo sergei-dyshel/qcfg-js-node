@@ -7,7 +7,12 @@ import { getConfig, property, section } from "./config";
 import { pathJoin, untildify } from "./path";
 
 export interface TempDirectoryOptions {
-  /** Directory name prefix */
+  /**
+   * Directory name prefix.
+   *
+   * NOTE: {@link TempDirectory.create} appends a path separator, so the prefix effectively names a
+   * subdirectory of `base` that must already exist — otherwise creation fails with ENOENT.
+   */
   prefix?: string;
   /** Base directory, defaults to OS temp directory */
   base?: string;
@@ -44,8 +49,13 @@ export class TempDirectory implements AsyncDisposable {
     return pathJoin(this.name, filename);
   }
 
-  async [Symbol.asyncDispose]() {
+  /** Removes the directory, unless `keep` option was given. */
+  async dispose() {
     if (!this.options?.keep) await rm(this.name, { recursive: true, force: true });
+  }
+
+  async [Symbol.asyncDispose]() {
+    await this.dispose();
   }
 }
 

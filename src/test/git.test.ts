@@ -4,11 +4,12 @@ import { assert, assertDeepEqual, assertRejects } from "@sergei-dyshel/typescrip
 import { omit } from "@sergei-dyshel/typescript/object";
 import { suite, test } from "@sergei-dyshel/typescript/testing";
 import type { Awaitable } from "@sergei-dyshel/typescript/types";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { setTimeout } from "node:timers/promises";
 import { Git } from "../lib/git";
 import { ModuleLogger } from "../lib/logging";
 import { pathJoin } from "../lib/path";
+import { Subprocess } from "../lib/subprocess-ns";
 import { testConfigureLogging, testInDir } from "../lib/testing";
 
 const DEFAULT_BRANCH = "master";
@@ -173,6 +174,120 @@ void suite("git", () => {
 
       const gitDir = pathJoin(process.cwd(), Git.DEFAULT_GIT_DIR);
       assertDeepEqual(await git.resolveGitDir(gitDir), gitDir);
+    }),
+  );
+
+  void test(
+    "adhoc editor script",
+    testInDir(async () => {
+      await using editor = await Git.Editor.create();
+      // fail early if the editor script hangs (e.g. server not responding)
+      const runOptions = { timeout: 5000 } satisfies Subprocess.SubprocessRunOptions;
+
+      const file = "edited.txt";
+      await writeFile(file, "hello");
+      editor.enqueueEdit((text) => text.toUpperCase());
+      const okResult = await Subprocess.run([editor.script, file], { ...runOptions, check: true });
+      assertDeepEqual(okResult.exitCode, 0);
+      assertDeepEqual(await readFile(file, "utf8"), "HELLO");
+
+      // throwing operation => exit code 1, error recorded with passed text
+      editor.enqueueEdit(() => {
+        throw new Error("operation failed");
+      });
+      const failResult = await Subprocess.run([editor.script, file], runOptions);
+      assertDeepEqual(failResult.exitCode, 1);
+      assertDeepEqual(editor.errors.length, 1);
+      assert(editor.errors[0] instanceof Git.Editor.EditError);
+      assertDeepEqual(editor.errors[0].text, "HELLO");
+
+      // empty queue => exit code 1
+      const emptyResult = await Subprocess.run([editor.script, file], runOptions);
+      assertDeepEqual(emptyResult.exitCode, 1);
+      assertDeepEqual(editor.errors.length, 2);
+
+      // wrong number of arguments => script itself exits 1 without contacting server
+      const badArgsResult = await Subprocess.run([editor.script, file, "extra"], {
+        ...runOptions,
+        stderr: "pipe",
+      });
+      assertDeepEqual(badArgsResult.exitCode, 1);
+      assertDeepEqual(editor.errors.length, 2);
+    }),
+  );
+
+  void test(
+    "adhoc editor drives interactive rebase",
+    gitTest(async (git) => {
+      await git.setUser(USER_NAME, USER_EMAIL);
+      await commitFile(git, "file1.txt", "content1", "commit1");
+      await commitFile(git, "file2.txt", "content2", "commit2");
+      const commit2Hash = await git.revParseHead();
+      await commitFile(git, "file3.txt", "content3", "commit3");
+
+      // drop the middle commit (commit2)
+      await git.rebaseDrop(commit2Hash);
+
+      const subjects = (await git.logParse()).map((entry) => entry.subject);
+      assertDeepEqual(subjects, ["commit3", "commit1"]);
+    }),
+  );
+
+  void test(
+    "interactive rebase rewords commit message",
+    gitTest(async (git) => {
+      await git.setUser(USER_NAME, USER_EMAIL);
+      await commitFile(git, "file1.txt", "content1", "commit1");
+      await commitFile(git, "file2.txt", "content2", "commit2\n\nbody");
+      const commit2Hash = await git.revParseHead();
+      await commitFile(git, "file3.txt", "content3", "commit3");
+
+      // message editor receives text with git's `#` comment block stripped and trailing
+      // newline, so appending works with plain concatenation
+      const rewordedHash = await git.rebaseReword(commit2Hash, (message) => message + "appended");
+
+      const log = await git.logParse();
+      assertDeepEqual(
+        log.map((e) => e.subject),
+        ["commit3", "commit2", "commit1"],
+      );
+      assertDeepEqual(log[1].body, "body\nappended\n");
+      // returned hash is the reworded commit's, captured when rebase stopped on `break`
+      assertDeepEqual(rewordedHash, log[1].hash);
+    }),
+  );
+
+  void test(
+    "interactive rebase rewords range of commits",
+    gitTest(async (git) => {
+      await git.setUser(USER_NAME, USER_EMAIL);
+      await commitFile(git, "file1.txt", "content1", "commit1");
+      const baseHash = await git.revParseHead();
+      await commitFile(git, "file2.txt", "content2", "commit2");
+      await commitFile(git, "file3.txt", "content3", "commit3");
+      await commitFile(git, "file4.txt", "content4", "commit4");
+      const tipHash = await git.revParseHead();
+      await commitFile(git, "file5.txt", "content5", "commit5");
+
+      // reword commit2..commit4 (3 commits), commit1 (base) and commit5 stay unchanged
+      const newTipHash = await git.rebaseRewordRange(baseHash, tipHash, (message) =>
+        message.replace(/^commit/, "reworded commit"),
+      );
+
+      const log = await git.logParse();
+      assertDeepEqual(
+        log.map((e) => e.subject),
+        ["commit5", "reworded commit4", "reworded commit3", "reworded commit2", "commit1"],
+      );
+      // base commit is untouched, returned hash is the new tip (reworded commit4)
+      assertDeepEqual(log[4].hash, baseHash);
+      assertDeepEqual(newTipHash, log[1].hash);
+
+      // commits not reachable from HEAD are rejected before rebasing;
+      // tipHash is the pre-reword tip, replaced during the rebase above
+      await assertRejects(() => git.rebaseRewordRange(baseHash, tipHash, (message) => message));
+      await assertRejects(() => git.rebaseRewordRange(tipHash, Git.HEAD, (message) => message));
+      await assertRejects(() => git.rebaseDrop(tipHash));
     }),
   );
 

@@ -23,6 +23,7 @@ import {
 } from "./common";
 import * as Config from "./config";
 import * as Diff from "./diff";
+import { Editor } from "./editor";
 import * as Log from "./log";
 import * as MergeBase from "./merge-base";
 import * as Rebase from "./rebase";
@@ -33,6 +34,7 @@ export {
   Branch,
   Config,
   Diff,
+  Editor,
   Error,
   HEAD,
   Log,
@@ -58,6 +60,13 @@ export function origin(branch: string) {
 // TODO: implement parsing for git status
 export type StatusEntry = string;
 
+/**
+ * Object-oriented wrapper over the module's free functions.
+ *
+ * Deep-merges the options given to the constructor into every call, so common options (logging,
+ * cwd, git binary, etc.) are configured once. Prefer this over the free `Git.*` functions in CLI
+ * commands and tools — create a single instance per command and use its methods throughout.
+ */
 export class Instance {
   constructor(readonly options?: RunOptions) {}
 
@@ -131,6 +140,10 @@ export class Instance {
   cherryPick = this.wrap(cherryPick);
 
   rebase = this.wrap(Rebase.rebase);
+  rebaseInteractive = this.wrap(Rebase.rebaseInteractive);
+  rebaseDrop = this.wrap(Rebase.rebaseDrop);
+  rebaseReword = this.wrap(Rebase.rebaseReword);
+  rebaseRewordRange = this.wrap(Rebase.rebaseRewordRange);
   rebaseDo = this.wrap(Rebase.rebaseDo);
 
   // REFACTOR: add rest of git commands
