@@ -104,6 +104,9 @@ export interface Options {
 
   color?: boolean | "always" | "never" | "auto";
 
+  /** Turn off rename detection, so that renames are reported as separate delete and add entries. */
+  noRenames?: boolean;
+
   /**
    * When --raw, --numstat, --name-only or --name-status has been given, do not munge pathnames and
    * use NULs as output field terminators.
@@ -242,4 +245,5 @@ const diffSchema = Cmd.schema({
   numstat: Cmd.boolean(),
   cached: Cmd.boolean(),
   color: Cmd.booleanString({ equals: true }),
+  noRenames: Cmd.boolean(),
 });
