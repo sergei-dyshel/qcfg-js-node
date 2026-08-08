@@ -38,6 +38,10 @@ Rules for executable commands in `src/cmd/` (see the repo-layout section in the 
 - **Prefer `Git.Instance` methods over free `Git.*` functions.** Create one instance per command (e.g. `const git = new Git.Instance(...)`) so common options (logging, cwd) are configured in one place and automatically apply to every git call.
 - Use the `optique` proxy (`import { optique as opt } from "../lib/optique-ns"`) for command-line parsing; see `src/cmd/agent-hook/main.ts` for the canonical program setup (`opt.verbose` + `opt.configureLogging`, `opt.run` with `colors: false`).
 
+## oclif commands
+
+[src/lib/oclif.ts](src/lib/oclif.ts) wraps [oclif](https://oclif.io/) and is the basis for the multi-subcommand CLIs in this monorepo (`qcfg-build`, and the tools in `SergeiJsTools`). **Read [docs/oclif.md](docs/oclif.md) before adding or restructuring any oclif command class** — it covers sharing flags across subcommands via `baseFlags`, the class-layering convention, flag-combination validation, and how to verify commands by running the built binary. Several common mistakes there are invisible to both the type checker and the linter.
+
 ## qcfg-build usage notes
 
 - **`npx qcfg-build` only resolves inside the workspace.** When running from an outside directory (e.g. a throwaway repo under `/tmp` during a smoke test), npm falls back to the public registry and fails with 404. To exercise a command out-of-tree, build it first from the package directory (`npx qcfg-build build src/cmd/<name>.ts`) and invoke the produced binary by absolute path.

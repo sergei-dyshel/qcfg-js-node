@@ -197,14 +197,17 @@ export function exactlyOne<F extends FlagsInput>(flags: F): F {
 }
 
 /**
- * Provides basic machinery for writing Oclif commands. You should always subclass this class and
- * not {@link Command} directly.
+ * Provides basic machinery for writing Oclif commands. You should always subclass this class (or
+ * {@link BaseCommandWithVerbosity}) and not {@link Command} directly.
  *
- * Should be use as follows;
+ * Should be used as follows:
  *
  * ```ts
- * class MyCommand extends BaseCommand<typeof MyCommand> {
- *   override run() {}
+ * class MyCommand extends BaseCommand {
+ *   declare protected flags: CommandFlags<typeof MyCommand>;
+ *   declare protected args: CommandArgs<typeof MyCommand>;
+ *
+ *   override async run() {}
  * }
  * ```
  */
@@ -317,7 +320,8 @@ export abstract class BaseCommand extends Command {
 }
 
 /**
- * Helper function to be used for {@link Command.flags} property to ensure proper type.
+ * Helpers ensuring proper input type for {@link Command.flags} / {@link Command.args} (and
+ * `baseFlags`) definitions so that {@link CommandFlags} / {@link CommandArgs} inference works.
  */
 export const flagsInput = extendsType<FlagsInput>();
 export const argsInput = extendsType<ArgsInput>();
@@ -332,7 +336,7 @@ const REST_ARG_NAME = "__REST_ARG__";
  *
  *     static override args = argsInput({
  *        someArg: Args.string(),
- *        ...restArgs({ name: "REST}"})
+ *        ...restArgs({ name: "REST" })
  *     })
  */
 export function restArgs(options?: {
@@ -349,6 +353,13 @@ export function restArgs(options?: {
   });
 }
 
+/**
+ * Base command with `--verbose`/`-v` flag wired to logging configuration.
+ *
+ * Preferred base class for CLI commands in this monorepo. Adds a repeatable verbosity flag,
+ * configures log handlers accordingly during init, and formats uncaught errors verbosity-aware in
+ * its `catch` method.
+ */
 export abstract class BaseCommandWithVerbosity extends BaseCommand {
   static override baseFlags = {
     ...super.baseFlags,
@@ -409,14 +420,18 @@ export type InferredFlags<T> =
     : unknown;
 
 /**
- * Use this type of when you want to assign parsed flags to variable.
+ * Inferred type of command's parsed flags (both own and inherited base flags).
  *
- * T - current command class, B - inherited command class
+ * Use for `declare protected flags: CommandFlags<typeof MyCommand>` in command classes or when
+ * assigning parsed flags to a variable.
  */
 export type CommandFlags<T extends CommandClass> = InferredFlags<T["baseFlags"] & T["flags"]>;
 
 /**
- * Use this type of when you want to assign parsed flags to variable.
+ * Inferred type of command's parsed args.
+ *
+ * Use for `declare protected args: CommandArgs<typeof MyCommand>` in command classes or when
+ * assigning parsed args to a variable.
  */
 export type CommandArgs<T extends CommandClass> = InferredArgs<T["args"]>;
 
@@ -516,7 +531,12 @@ export function runCli(
   });
 }
 
-/** Must export this symbol in main file */
+/**
+ * Registry of all commands declared with the {@link command} decorator.
+ *
+ * Must be re-exported from the CLI entry file (`export { allOclifCommands, OclifHelp };`) — oclif's
+ * explicit command-discovery strategy resolves commands through this export at runtime.
+ */
 export const allOclifCommands: Record<string, CommandClass> = {
   ...PluginAutoComplete.commands,
 };
@@ -524,12 +544,15 @@ export const allOclifCommands: Record<string, CommandClass> = {
 export const OCLIF_COMMANDS_SYMBOL_NAME = Object.keys({ allOclifCommands })[0];
 
 /**
- * Class decorator for adding Oclif command.
+ * Class decorator registering an Oclif command under the given name.
+ *
+ * Pass an array for a multi-component (topic-nested) name, e.g. `@command(["remote", "add"])`
+ * renders as `mycli remote add`. Use `options.parent` to nest under another command class.
  */
 export function command(
   name: Arrayable<string>,
   options?: {
-    /** Parent command name */
+    /** Parent command class to nest this command under */
     parent?: CommandClass;
   },
 ) {
