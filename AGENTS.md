@@ -36,7 +36,18 @@ Rules for executable commands in `src/cmd/` (see the repo-layout section in the 
 
 - **Call `initCliConfig()` (from `src/lib/cli.ts`) early in `main()`**, before using any config-backed lib module (`TempDirectory`, `getConfig`-based specs, etc.). Without it those modules fail at runtime with `AssertionError: Config provider not set` — this is not caught at compile time.
 - **Prefer `Git.Instance` methods over free `Git.*` functions.** Create one instance per command (e.g. `const git = new Git.Instance(...)`) so common options (logging, cwd) are configured in one place and automatically apply to every git call.
-- Use the `optique` proxy (`import { optique as opt } from "../lib/optique-ns"`) for command-line parsing; see `src/cmd/agent-hook/main.ts` for the canonical program setup (`opt.verbose` + `opt.configureLogging`, `opt.run` with `colors: false`).
+
+### Choosing a CLI parsing framework: optique vs oclif
+
+This package owns two CLI parsing frameworks; the choice applies to CLIs in any package:
+
+- **When adding a new standalone command, ask the user which framework to use** — do not pick one by default.
+- **Existing CLIs keep their framework** (`qcfg-build`, `syg`, the `SergeiJsTools` commands are oclif; `agent-hook`, `gita` are optique) — do not mix parsers within one CLI.
+- Trade-off in brief: [optique](https://optique.dev/) is a combinator-style parser where everything is a value — it shines when the option structure benefits from type-driven composition (unions of option sets, reusable groups). [oclif](https://oclif.io/) is class/decorator-based with a runtime command registry.
+
+## optique commands
+
+[src/lib/optique.ts](src/lib/optique.ts) is the proxy module for [optique](https://optique.dev/) (exposed as the `optique` namespace, conventionally aliased `opt`). **Read [docs/optique.md](docs/optique.md) before writing or modifying any optique-based CLI** — it covers the proxy module, program boilerplate, option declaration, and the subcommand discriminated-union pattern.
 
 ## oclif commands
 
