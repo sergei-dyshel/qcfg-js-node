@@ -1,8 +1,8 @@
 import { merge, object, or } from "@optique/core/constructs";
 import { message } from "@optique/core/message";
-import { map, multiple, optional, withDefault } from "@optique/core/modifiers";
+import { multiple, optional, withDefault } from "@optique/core/modifiers";
 import type { InferValue } from "@optique/core/parser";
-import { argument, command, constant, flag, option } from "@optique/core/primitives";
+import { argument, command, constant, negatableFlag, option } from "@optique/core/primitives";
 import type { Program } from "@optique/core/program";
 import { choice, integer, string } from "@optique/core/valueparser";
 import { path, run } from "@optique/run";
@@ -11,13 +11,13 @@ import { basename } from "node:path";
 // Reusable option groups
 const globalOptions = object("Global Options", {
   config: optional(option("-c", "--config", path({ mustExist: true }))),
-  verbose: optional(option("-v", "--verbose")),
-  quiet: optional(option("-q", "--quiet")),
+  verbose: option("-v", "--verbose"),
+  quiet: option("-q", "--quiet"),
 });
 
 const buildOptions = object("Build Options", {
-  watch: optional(option("-w", "--watch")),
-  minify: optional(option("--minify")),
+  watch: option("-w", "--watch"),
+  minify: option("--minify"),
   sourcemap: withDefault(option("--sourcemap", choice(["inline", "external", "none"])), "external"),
   outDir: withDefault(option("--out-dir", path()), "./dist"),
 });
@@ -67,12 +67,12 @@ const cli = merge(
               option("--host", string(), { description: message`Hostname to connect to` }),
               "localhost",
             ),
-            open: optional(flag("--open", { description: message`Open server` })),
+            open: option("--open", { description: message`Open server` }),
             // boolean flag with `--no-` version
             log: optional(
-              or(
-                flag("-l", "--log", { description: message`Log to file` }),
-                map(flag("--no-log", { hidden: true }), (o) => !o),
+              negatableFlag(
+                { positive: ["-l", "--log"], negative: "--no-log" },
+                { description: message`Log to file` },
               ),
             ),
           }),
@@ -84,8 +84,8 @@ const cli = merge(
         "test",
         object({
           action: constant("test"),
-          watch: optional(option("-w", "--watch")),
-          coverage: optional(option("--coverage")),
+          watch: option("-w", "--watch"),
+          coverage: option("--coverage"),
           pattern: optional(option("--pattern", string())),
           timeout: withDefault(option("--timeout", integer({ min: 1 })), 5000),
         }),

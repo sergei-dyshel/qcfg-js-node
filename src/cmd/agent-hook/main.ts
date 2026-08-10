@@ -57,13 +57,9 @@ const cli = opt.merge(
         description: opt.message`Which agent produced the hook. Overrides auto-detection based on env vars (CLAUDECODE, CODEX_HOME).`,
       }),
     ),
-    async: opt.optional(
-      opt.or(
-        opt.flag("--async", {
-          description: opt.message`Show notification asynchronously (needed for some agents not supporting async hooks)`,
-        }),
-      ),
-    ),
+    async: opt.option("--async", {
+      description: opt.message`Show notification asynchronously (needed for some agents not supporting async hooks)`,
+    }),
     logFile: opt.optional(
       opt.option("--log-file", opt.path(), {
         description: opt.message`Path to log file. Use '-' to force logging to stderr. If omitted, logs to stderr when stderr is a TTY, otherwise to configured file..`,
@@ -74,16 +70,12 @@ const cli = opt.merge(
         description: opt.message`Command to run on the reverse SSH host. Overrides configuration. By default use current binary name.`,
       }),
     ),
-    remote: opt.optional(
-      opt.flag("--remote", {
-        description: opt.message`Mark this invocation as the forwarded run on the reverse SSH host.`,
-      }),
-    ),
-    forceFallback: opt.optional(
-      opt.flag("--force-fallback", {
-        description: opt.message`Skip the SSH reverse-tunnel notification and send a Pushover notification immediately.`,
-      }),
-    ),
+    remote: opt.option("--remote", {
+      description: opt.message`Mark this invocation as the forwarded run on the reverse SSH host.`,
+    }),
+    forceFallback: opt.option("--force-fallback", {
+      description: opt.message`Skip the SSH reverse-tunnel notification and send a Pushover notification immediately.`,
+    }),
     cwd: opt.optional(
       opt.option("--cwd", opt.string(), {
         description: opt.message`Working directory used to derive the notification title (basename) when no target window is available.`,
