@@ -215,6 +215,24 @@ const knownKeys = extendsType<KeyToValueTypeMap>()({
   "core.hooksPath": "string",
 
   /**
+   * Controls which merge tool is used by git-mergetool[1].
+   *
+   * When not set, `git mergetool` picks the first tool it finds installed, which may be a GUI one.
+   * Per-tool settings live under `mergetool.<tool>.*`.
+   *
+   * https://git-scm.com/docs/git-config#Documentation/git-config.txt-mergetool
+   */
+  "merge.tool": "string",
+
+  /**
+   * Whether to keep the original file with conflict markers, as `<file>.orig`, after `git
+   * mergetool` resolves a conflict.
+   *
+   * https://git-scm.com/docs/git-config#Documentation/git-config.txt-mergetoolkeepBackup
+   */
+  "mergetool.keepBackup": "bool",
+
+  /**
    * When set to true, automatically create a temporary stash entry before the operation begins, and
    * apply it after the operation ends.
    *

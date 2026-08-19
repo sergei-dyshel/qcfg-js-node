@@ -88,6 +88,7 @@ export class Instance {
   checkout = this.wrap(checkout);
   getBlob = this.wrap(getBlob);
   fetch = this.wrap(fetch);
+  pull = this.wrap(pull);
   reset = this.wrap(reset);
   catFile = this.wrap(catFile);
   version = this.wrap(version);
@@ -128,6 +129,7 @@ export class Instance {
   remoteRemove = this.wrap(Remote.remove);
   remoteList = this.wrap(Remote.list);
   remoteRename = this.wrap(Remote.rename);
+  remoteSetUrl = this.wrap(Remote.setUrl);
 
   diffRaw = this.wrap(Diff.raw);
   diffParse = this.wrap(Diff.parse);
@@ -141,6 +143,7 @@ export class Instance {
   cherryPick = this.wrap(cherryPick);
 
   rebase = this.wrap(Rebase.rebase);
+  rebaseInProgress = this.wrap(Rebase.inProgress);
   rebaseInteractive = this.wrap(Rebase.rebaseInteractive);
   rebaseDrop = this.wrap(Rebase.rebaseDrop);
   rebaseReword = this.wrap(Rebase.rebaseReword);
@@ -296,6 +299,9 @@ export async function add(
      * given when -u option is used, ALL TRACKED files in the entire working tree are updated
      */
     update?: boolean;
+
+    /** Allow adding otherwise ignored files. */
+    force?: boolean;
   } & RunOptions,
 ) {
   return runCommand(
@@ -548,6 +554,36 @@ export async function fetch(
   } & RunOptions,
 ) {
   return runCommand("fetch", args, {}, deepMerge(logByDefault, options));
+}
+
+/**
+ * `git pull`
+ *
+ * See: https://www.git-scm.com/docs/git-pull
+ */
+export async function pull(
+  args?: Arrayable<string>,
+  options?: {
+    /**
+     * Instead of merging fetched changes, rebase the current branch on top of the upstream branch.
+     *
+     * See
+     * {@link https://git-scm.com/docs/git-pull#Documentation/git-pull.txt---rebasefalsetruemergesinteractive}.
+     */
+    rebase?: boolean;
+
+    /**
+     * Automatically stash local changes before the operation and apply them back afterwards.
+     *
+     * See {@link https://git-scm.com/docs/git-pull#Documentation/git-pull.txt---autostash}.
+     */
+    autostash?: boolean;
+
+    quiet?: boolean;
+    verbose?: boolean;
+  } & RunOptions,
+) {
+  return runCommand("pull", args, pullSchema, deepMerge(logByDefault, options));
 }
 
 /**
@@ -890,6 +926,11 @@ const cleanSchema = Cmd.schema({
   force: Cmd.boolean(),
   ignored: Cmd.boolean({ custom: "-x" }),
   ignoredOnly: Cmd.boolean({ custom: "-X" }),
+});
+
+const pullSchema = Cmd.schema({
+  rebase: Cmd.boolean(),
+  autostash: Cmd.boolean(),
 });
 
 const mergetoolSchema = Cmd.schema({

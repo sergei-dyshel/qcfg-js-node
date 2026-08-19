@@ -30,6 +30,15 @@ export async function remove(name: string, options?: RunOptions) {
 }
 
 /**
+ * `git remote set-url <name> <url>`
+ *
+ * https://git-scm.com/docs/git-remote#Documentation/git-remote.txt-emset-urlem
+ */
+export async function setUrl(name: string, url: string, options?: RunOptions) {
+  return runCommand(["remote", "set-url"], [name, url], {}, deepMerge(logByDefault, options));
+}
+
+/**
  * List remotes.
  *
  * Parses output.

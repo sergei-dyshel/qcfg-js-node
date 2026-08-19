@@ -9,7 +9,9 @@ import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
 import { assert } from "@sergei-dyshel/typescript/error";
 import { omit } from "@sergei-dyshel/typescript/object";
 import type { Awaitable } from "@sergei-dyshel/typescript/types";
+import { join, resolve } from "node:path";
 import * as Cmd from "../cmdline-builder";
+import { exists } from "../filesystem";
 import { Error, HEAD, logByDefault, pickRunOptions, runCommand, type RunOptions } from "./common";
 import { Editor } from "./editor";
 import * as MergeBase from "./merge-base";
@@ -292,6 +294,20 @@ export type RebaseAction = "continue" | "skip" | "abort" | "quit";
  */
 export async function rebaseDo(action: RebaseAction, options?: RunOptions) {
   return runCommand("rebase", [`--${action}`], {}, deepMerge(logByDefault, options));
+}
+
+/**
+ * Whether a rebase is currently in progress (e.g. stopped on a conflict).
+ *
+ * Detects it by the presence of the rebase state directory, checking both backends (`merge` and
+ * `apply`). Note that the `REBASE_HEAD` ref can not be used for this — git leaves it behind after
+ * the rebase completes.
+ */
+export async function inProgress(options?: RunOptions) {
+  // git prints the git dir relative to the directory it ran in, unless it is absolute
+  const gitDir = await RevParse.gitDir(options);
+  const dir = resolve(options?.cwd ?? ".", gitDir);
+  return (await exists(join(dir, "rebase-merge"))) || (await exists(join(dir, "rebase-apply")));
 }
 
 // PRIVATE
