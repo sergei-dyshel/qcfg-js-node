@@ -105,6 +105,7 @@ async function main() {
     version: prog.metadata.version,
     colors: false,
     aboveError: "usage",
+    completion: "option",
   });
 
   try {
