@@ -444,7 +444,9 @@ export class Syg {
       return false;
     }
 
-    await this.sygGit.push(remote, {
+    // push explicit refspec, so that it does not depend on user's push.default /
+    // push.autoSetupRemote configuration (upstream tracking is never used by syg)
+    await this.sygGit.push([remote, BRANCH], {
       force: true,
       verify: false,
       quiet: !this.gitVerbose,
