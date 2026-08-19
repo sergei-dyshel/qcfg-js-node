@@ -299,7 +299,7 @@ class Generator {
       await run([this.command, "autocomplete", "script", "zsh"], { check: true, stdout: "pipe" })
     ).stdout!;
     // output will look like:
-    // SHCOMP_GEN_AC_ZSH_SETUP_PATH=/Users/sergei/Library/Caches/shcomp-gen/autocomplete/zsh_setup && test -f $SHCOMP_GEN_AC_ZSH_SETUP_PATH && source $SHCOMP_GEN_AC_ZSH_SETUP_PATH; # shcomp-gen autocomplete scriptetup
+    // SHCOMP_GEN_AC_ZSH_SETUP_PATH=/Users/sergei/Library/Caches/shcomp/autocomplete/zsh_setup && test -f $SHCOMP_GEN_AC_ZSH_SETUP_PATH && source $SHCOMP_GEN_AC_ZSH_SETUP_PATH; # shcomp autocomplete scriptetup
     const match = /[A-Z_]+ZSH_SETUP_PATH=(\/.*\/autocomplete\/zsh_setup) &&/.exec(setup);
     assertNotNull(match, "Could not find autocomplete script path in output: " + setup);
 

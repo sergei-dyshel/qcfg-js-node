@@ -37,7 +37,7 @@ Commands are declared with the `@command()` class decorator (not oclif's file-ba
 - `@command(["remote", "add"])` — multi-component name; renders as `mycli remote add` (topic separator is a space). Add the topic (`remote`) to `runCli`'s `topics` with a description. **Known bug (see decorator JSDoc): multi-component names don't work with `aliases`.**
 - `@command("oclif", { parent: GenCommand })` — nests under another command class as parent.
 - `static override aliases = ["remote:remove"]` — alias components separated by `:`. Aliases are hidden from root help.
-- Exporting the decorated class is **not** required — registration happens via the decorator when the module is evaluated (e.g. `GenCommand` in `shcomp-gen.ts` and `ReviewCommand` in `rio/review.ts` are module-private). Export a command class only when something else imports it (as a `parent`, `defaultCommand`, or for `alt`-style references).
+- Exporting the decorated class is **not** required — registration happens via the decorator when the module is evaluated (e.g. `GenCommand` in `shcomp.ts` and `ReviewCommand` in `rio/review.ts` are module-private). Export a command class only when something else imports it (as a `parent`, `defaultCommand`, or for `alt`-style references).
 
 ## Flags and args essentials
 
