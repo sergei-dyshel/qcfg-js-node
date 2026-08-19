@@ -115,6 +115,9 @@ export interface Options {
    */
   unified?: number;
 
+  /** Show only names of changed files. */
+  nameOnly?: boolean;
+
   /**
    * When --raw, --numstat, --name-only or --name-status has been given, do not munge pathnames and
    * use NULs as output field terminators.
@@ -129,6 +132,23 @@ export interface Options {
  */
 export async function raw(args: string | string[], options?: Options & RunOptions) {
   return runCommand("diff", typeof args === "string" ? [args] : args, diffSchema, options);
+}
+
+/**
+ * `git diff --name-only`
+ *
+ * Returns paths of changed files.
+ */
+export async function nameOnly(
+  args: string | string[],
+  options?: Omit<Options, "nameOnly" | "nullTerminated"> & RunOptions,
+) {
+  const result = await raw(args, {
+    ...deepMerge(options, withOut),
+    nameOnly: true,
+    nullTerminated: true,
+  });
+  return splitOutput(result.stdout!, true /* nullTerminated */);
 }
 
 /** Like {@link raw} but parses output. */
@@ -256,4 +276,5 @@ const diffSchema = Cmd.schema({
   noRenames: Cmd.boolean(),
   noPrefix: Cmd.boolean(),
   unified: Cmd.number({ equals: true }),
+  nameOnly: Cmd.boolean(),
 });

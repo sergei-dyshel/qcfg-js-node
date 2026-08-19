@@ -131,6 +131,7 @@ export class Instance {
 
   diffRaw = this.wrap(Diff.raw);
   diffParse = this.wrap(Diff.parse);
+  diffNameOnly = this.wrap(Diff.nameOnly);
 
   logRaw = this.wrap(Log.raw);
   logParse = this.wrap(Log.parse);
