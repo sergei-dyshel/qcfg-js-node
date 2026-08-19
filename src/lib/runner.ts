@@ -27,7 +27,7 @@ export interface RunLogOptions {
   /** Logging occurs only if this flag is set */
   shouldLog?: boolean;
 
-  /** Logger to use, if not defined logging won't happen */
+  /** Logger to use, if not defined use root logger */
   logger?: Logger;
 
   /** Log level, by default {@link DEFAULT_LOG_LEVEL} */

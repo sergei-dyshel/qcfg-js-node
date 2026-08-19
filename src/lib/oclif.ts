@@ -160,12 +160,13 @@ export namespace Flags {
     });
   }
 
-  export function chdir() {
+  export function chdir(options?: { summary?: string; description?: string }) {
     return flagsInput({
       chdir: string({
         char: "C",
         helpValue: "<directory>",
         summary: "Change directory before running",
+        ...options,
       }),
     });
   }
