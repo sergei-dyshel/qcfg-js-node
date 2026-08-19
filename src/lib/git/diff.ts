@@ -107,6 +107,14 @@ export interface Options {
   /** Turn off rename detection, so that renames are reported as separate delete and add entries. */
   noRenames?: boolean;
 
+  /** Do not show any source or destination prefix (`a/`, `b/`) in patch output. */
+  noPrefix?: boolean;
+
+  /**
+   * Number of context lines to show in patch output. Git's own default is 3.
+   */
+  unified?: number;
+
   /**
    * When --raw, --numstat, --name-only or --name-status has been given, do not munge pathnames and
    * use NULs as output field terminators.
@@ -246,4 +254,6 @@ const diffSchema = Cmd.schema({
   cached: Cmd.boolean(),
   color: Cmd.booleanString({ equals: true }),
   noRenames: Cmd.boolean(),
+  noPrefix: Cmd.boolean(),
+  unified: Cmd.number({ equals: true }),
 });
