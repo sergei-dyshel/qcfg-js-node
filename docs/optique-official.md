@@ -2266,41 +2266,41 @@ Every value parser implements the `ValueParser<M, T>` interface, which defines h
 
 ### Parser catalog
 
-| Parser | Module | Return type | Description |
-| --- | --- | --- | --- |
-| `string()` | _@optique/core_ | `string` | Any string, with optional pattern validation |
-| `keyValue()` | _@optique/core_ | readonly `[key, value]` | Key–value pair such as `KEY=VALUE` |
-| `integer()` | _@optique/core_ | `number` or `bigint` | Integer with range validation |
-| `float()` | _@optique/core_ | `number` | Floating-point number |
-| `fileSize()` | _@optique/core_ | `number` or `bigint` | Human-readable data size (bytes) |
-| `color()` | _@optique/core_ | `Color` | CSS color (hex, rgb, hsl, or named) |
-| `choice()` | _@optique/core_ | string or number literal union | Enumerated values |
-| `biject()` | _@optique/core_ | mapped value type | One-to-one string-to-value choices |
-| `transform()` | _@optique/core_ | mapped value type | Reversible value parser transformation |
-| `firstOf()` | _@optique/core_ | union of constituent types | First-match union of value parsers |
-| `json()` | _@optique/core_ | `Json` | Any JSON value, with optional root type restriction |
-| `cron()` | _@optique/core_ | `CronExpression` | Cron schedule expression |
-| `url()` | _@optique/core_ | `URL` | URL with protocol filtering |
-| `locale()` | _@optique/core_ | `Intl.Locale` | BCP 47 locale identifier |
-| `uuid()` | _@optique/core_ | `string` | UUID with RFC 9562 validation |
-| `semVer()` | _@optique/core_ | `SemVerString` or `SemVer` | Semantic Versioning 2.0.0 |
-| `port()` | _@optique/core_ | `number` or `bigint` | TCP/UDP port number |
-| `ipv4()` | _@optique/core_ | `string` | IPv4 address with restrictions |
-| `ipv6()` | _@optique/core_ | `string` | IPv6 address |
-| `ip()` | _@optique/core_ | `string` | IPv4 or IPv6 address |
-| `cidr()` | _@optique/core_ | `string` | CIDR notation |
-| `hostname()` | _@optique/core_ | `string` | DNS hostname |
-| `domain()` | _@optique/core_ | `string` | DNS domain with TLD validation |
-| `email()` | _@optique/core_ | `string` | Email address |
-| `socketAddress()` | _@optique/core_ | `{ host, port }` | Host:port pair |
-| `portRange()` | _@optique/core_ | `{ start, end }` | Port range |
-| `macAddress()` | _@optique/core_ | `string` | MAC-48 address |
-| `path()` | _@optique/run_ | `string` | File/directory path with existence checks |
-| `gitBranch()`, `gitTag()`, etc. | _@optique/git_ | `string` | Git references |
-| `instant()`, `plainDate()`, etc. | _@optique/temporal_ | Temporal types | Temporal dates/times |
-| `standardSchema()` | _@optique/standard-schema_ | schema output | Standard Schema |
-| `zod()` | _@optique/zod_ | schema output | Zod schema |
-| `valibot()` | _@optique/valibot_ | schema output | Valibot schema |
+| Parser                           | Module                     | Return type                    | Description                                         |
+| -------------------------------- | -------------------------- | ------------------------------ | --------------------------------------------------- |
+| `string()`                       | _@optique/core_            | `string`                       | Any string, with optional pattern validation        |
+| `keyValue()`                     | _@optique/core_            | readonly `[key, value]`        | Key–value pair such as `KEY=VALUE`                  |
+| `integer()`                      | _@optique/core_            | `number` or `bigint`           | Integer with range validation                       |
+| `float()`                        | _@optique/core_            | `number`                       | Floating-point number                               |
+| `fileSize()`                     | _@optique/core_            | `number` or `bigint`           | Human-readable data size (bytes)                    |
+| `color()`                        | _@optique/core_            | `Color`                        | CSS color (hex, rgb, hsl, or named)                 |
+| `choice()`                       | _@optique/core_            | string or number literal union | Enumerated values                                   |
+| `biject()`                       | _@optique/core_            | mapped value type              | One-to-one string-to-value choices                  |
+| `transform()`                    | _@optique/core_            | mapped value type              | Reversible value parser transformation              |
+| `firstOf()`                      | _@optique/core_            | union of constituent types     | First-match union of value parsers                  |
+| `json()`                         | _@optique/core_            | `Json`                         | Any JSON value, with optional root type restriction |
+| `cron()`                         | _@optique/core_            | `CronExpression`               | Cron schedule expression                            |
+| `url()`                          | _@optique/core_            | `URL`                          | URL with protocol filtering                         |
+| `locale()`                       | _@optique/core_            | `Intl.Locale`                  | BCP 47 locale identifier                            |
+| `uuid()`                         | _@optique/core_            | `string`                       | UUID with RFC 9562 validation                       |
+| `semVer()`                       | _@optique/core_            | `SemVerString` or `SemVer`     | Semantic Versioning 2.0.0                           |
+| `port()`                         | _@optique/core_            | `number` or `bigint`           | TCP/UDP port number                                 |
+| `ipv4()`                         | _@optique/core_            | `string`                       | IPv4 address with restrictions                      |
+| `ipv6()`                         | _@optique/core_            | `string`                       | IPv6 address                                        |
+| `ip()`                           | _@optique/core_            | `string`                       | IPv4 or IPv6 address                                |
+| `cidr()`                         | _@optique/core_            | `string`                       | CIDR notation                                       |
+| `hostname()`                     | _@optique/core_            | `string`                       | DNS hostname                                        |
+| `domain()`                       | _@optique/core_            | `string`                       | DNS domain with TLD validation                      |
+| `email()`                        | _@optique/core_            | `string`                       | Email address                                       |
+| `socketAddress()`                | _@optique/core_            | `{ host, port }`               | Host:port pair                                      |
+| `portRange()`                    | _@optique/core_            | `{ start, end }`               | Port range                                          |
+| `macAddress()`                   | _@optique/core_            | `string`                       | MAC-48 address                                      |
+| `path()`                         | _@optique/run_             | `string`                       | File/directory path with existence checks           |
+| `gitBranch()`, `gitTag()`, etc.  | _@optique/git_             | `string`                       | Git references                                      |
+| `instant()`, `plainDate()`, etc. | _@optique/temporal_        | Temporal types                 | Temporal dates/times                                |
+| `standardSchema()`               | _@optique/standard-schema_ | schema output                  | Standard Schema                                     |
+| `zod()`                          | _@optique/zod_             | schema output                  | Zod schema                                          |
+| `valibot()`                      | _@optique/valibot_         | schema output                  | Valibot schema                                      |
 
 ## `string()` parser
 
@@ -17044,13 +17044,13 @@ See [runners and execution](#runners-and-execution).
 
 Optique offers several ways for a value to come from somewhere other than the command line, and they are easy to conflate. They serve different purposes:
 
-| Mechanism | Package | What it does | Field type |
-| --- | --- | --- | --- |
-| [`dependency()`](#inter-option-dependencies) | _@optique/core/dependency_ | Makes one option's _set of valid values_ depend on another's value | plain value |
-| [Derived defaults](#derived-defaults) | _@optique/derived-defaults_ | Computes a _default value_ from values already parsed (second pass) | plain value |
-| Config files | _@optique/config_ | Supplies a fallback from a configuration file | plain value |
-| Environment variables | _@optique/env_ | Supplies a fallback from an environment variable | plain value |
-| `deferredValue()` | _@optique/core/modifiers_ | Defers resolution to the handler (prompt, network, conditional) | a function |
+| Mechanism                                    | Package                     | What it does                                                        | Field type  |
+| -------------------------------------------- | --------------------------- | ------------------------------------------------------------------- | ----------- |
+| [`dependency()`](#inter-option-dependencies) | _@optique/core/dependency_  | Makes one option's _set of valid values_ depend on another's value  | plain value |
+| [Derived defaults](#derived-defaults)        | _@optique/derived-defaults_ | Computes a _default value_ from values already parsed (second pass) | plain value |
+| Config files                                 | _@optique/config_           | Supplies a fallback from a configuration file                       | plain value |
+| Environment variables                        | _@optique/env_              | Supplies a fallback from an environment variable                    | plain value |
+| `deferredValue()`                            | _@optique/core/modifiers_   | Defers resolution to the handler (prompt, network, conditional)     | a function  |
 
 The single most common mistake here is forgetting to register the context:
 

@@ -35,38 +35,38 @@ Out of scope (deliberately omitted, do not add back without a decision):
 
 ### Source-to-section map
 
-| Source file(s) | Section |
-| --- | --- |
-| `introduction.md` | [Getting Started](#getting-started) |
-| `templates.md` | [Project Anatomy](#project-anatomy) |
-| `generator_commands.md` | [Generator Commands](#generator-commands) |
-| `commands.md` | [Commands](#commands) |
-| `args.md` | [Command Arguments](#command-arguments) |
-| `flags.md` | [Command Flags](#command-flags) |
-| `constraints.md` | [Command Flag Constraints](#command-flag-constraints) |
-| `topics.md`, `topic_separator.md` | [Topics](#topics) |
-| `aliases.md` | [Aliases](#aliases) |
-| `configuring_your_cli.md` | [Configuring Your CLI](#configuring-your-cli) |
-| `command_discovery_strategies.md`, `single_command_cli.md` | [Command Discovery Strategies](#command-discovery-strategies) |
-| `config.md` | [The Config Object](#the-config-object) |
-| `base_class.md` | [Custom Base Class](#custom-base-class) |
-| `flag_inheritance.md` | [Flag Inheritance](#flag-inheritance) |
-| `hooks.md` | [Hooks](#hooks) |
-| `json.md` | [JSON Output](#json-output) |
-| `error_handling.md` | [Error Handling](#error-handling) |
-| `help_classes.md` | [Custom Help Classes](#custom-help-classes) |
-| `themes.md` | [Themes](#themes) |
-| `user_experience.md` | [User Experience](#user-experience) |
-| `logging.md` | [Logging](#logging) |
-| `debugging.md` | [Debugging](#debugging) |
-| `performance.md` | [Performance](#performance) |
-| `plugins.md` | [Plugins](#plugins) |
-| `jit_plugins.md` | [Just-in-Time Plugin Installation](#just-in-time-plugin-installation) |
-| `plugin_loading.md` | [Plugin Loading](#plugin-loading) |
-| `flexible_taxonomy.md` | [Flexible Taxonomy](#flexible-taxonomy) |
-| `esm.md` | [ESM](#esm) |
-| `running_programmatically.md` | [Running Commands Programmatically](#running-commands-programmatically) |
-| `testing.md` | [Testing](#testing) |
+| Source file(s)                                             | Section                                                                 |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `introduction.md`                                          | [Getting Started](#getting-started)                                     |
+| `templates.md`                                             | [Project Anatomy](#project-anatomy)                                     |
+| `generator_commands.md`                                    | [Generator Commands](#generator-commands)                               |
+| `commands.md`                                              | [Commands](#commands)                                                   |
+| `args.md`                                                  | [Command Arguments](#command-arguments)                                 |
+| `flags.md`                                                 | [Command Flags](#command-flags)                                         |
+| `constraints.md`                                           | [Command Flag Constraints](#command-flag-constraints)                   |
+| `topics.md`, `topic_separator.md`                          | [Topics](#topics)                                                       |
+| `aliases.md`                                               | [Aliases](#aliases)                                                     |
+| `configuring_your_cli.md`                                  | [Configuring Your CLI](#configuring-your-cli)                           |
+| `command_discovery_strategies.md`, `single_command_cli.md` | [Command Discovery Strategies](#command-discovery-strategies)           |
+| `config.md`                                                | [The Config Object](#the-config-object)                                 |
+| `base_class.md`                                            | [Custom Base Class](#custom-base-class)                                 |
+| `flag_inheritance.md`                                      | [Flag Inheritance](#flag-inheritance)                                   |
+| `hooks.md`                                                 | [Hooks](#hooks)                                                         |
+| `json.md`                                                  | [JSON Output](#json-output)                                             |
+| `error_handling.md`                                        | [Error Handling](#error-handling)                                       |
+| `help_classes.md`                                          | [Custom Help Classes](#custom-help-classes)                             |
+| `themes.md`                                                | [Themes](#themes)                                                       |
+| `user_experience.md`                                       | [User Experience](#user-experience)                                     |
+| `logging.md`                                               | [Logging](#logging)                                                     |
+| `debugging.md`                                             | [Debugging](#debugging)                                                 |
+| `performance.md`                                           | [Performance](#performance)                                             |
+| `plugins.md`                                               | [Plugins](#plugins)                                                     |
+| `jit_plugins.md`                                           | [Just-in-Time Plugin Installation](#just-in-time-plugin-installation)   |
+| `plugin_loading.md`                                        | [Plugin Loading](#plugin-loading)                                       |
+| `flexible_taxonomy.md`                                     | [Flexible Taxonomy](#flexible-taxonomy)                                 |
+| `esm.md`                                                   | [ESM](#esm)                                                             |
+| `running_programmatically.md`                              | [Running Commands Programmatically](#running-commands-programmatically) |
+| `testing.md`                                               | [Testing](#testing)                                                     |
 
 Sources intentionally not represented here: `index.md` (redirect stub), `command_execution.md` (a single diagram image with no extractable text), `plugin_loading.md`'s diagram image (its textual takeaways are kept), `features.md` and `faqs.md` (framework comparison and rationale), `examples.md`, `related_repos.md`, `external_links.md` (link lists), `releasing.md` and `nsis-installer_customization.md` (packaging and installers), `how_we_work.md` and `feedback.md` (project process).
 
@@ -1175,28 +1175,28 @@ oclif.config.cjs
 
 Here's a list of all the options that you can configure.
 
-| Property | Description |
-| --- | --- |
-| `additionalHelpFlags` | Array of flags that should trigger help output in addition to `--help` |
-| `additionalVersionFlags` | Array of flags that should trigger version output in addition to `--version` |
-| `aliases` | Aliases for the plugin. This is used to support legacy plugins that have been renamed |
-| `bin` | CLI bin name (e.g. `sf`, `heroku`, `git`, etc...) |
-| `binAliases` | An array of strings that will all execute the CLI's bin. See [Aliases](#aliases) |
-| `dirname` | Directory name to use when determining CLI's config, cache, and data directories. |
-| `commands` | Where oclif can find command classes. See [Command Discovery Strategies](#command-discovery-strategies) |
-| `description` | Description of your plugin or CLI to show in help |
-| `devPlugins` | List of plugins that will only be loaded in development. See [Plugins](#plugins) |
-| `exitCodes` | Configured exit codes. See [Exit Codes](#exit-codes) section below |
-| `flexibleTaxonomy` | Set to true to enable [flexible taxonomy](#flexible-taxonomy) |
-| `helpClass` | Location of compiled [custom help class](#custom-help-classes) |
-| `helpOptions` | Settings for configuring behavior of help output. See [Help Options](#help-options) section below |
-| `hooks` | Register your plugin or CLI's hooks. See [hooks](#hooks) |
-| `jitPlugins` | Register plugins that can be installed just in time. See [Just-in-Time Plugin Installation](#just-in-time-plugin-installation) |
-| `plugins` | List of plugins that should be loaded. See [Plugins](#plugins) |
-| `state` | Set the state of your CLI or plugin to be shown in help (e.g. `beta` will show `This CLI is in beta`) |
-| `theme` | Path to theme file to include with your CLI. See [Themes](#themes) |
-| `topicSeparator` | The separator to use between topics - only colons (`":"`) and spaces (`" "`) are supported |
-| `topics` | Define your CLI's topics. See [Topics](#topics) |
+| Property                 | Description                                                                                                                    |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `additionalHelpFlags`    | Array of flags that should trigger help output in addition to `--help`                                                         |
+| `additionalVersionFlags` | Array of flags that should trigger version output in addition to `--version`                                                   |
+| `aliases`                | Aliases for the plugin. This is used to support legacy plugins that have been renamed                                          |
+| `bin`                    | CLI bin name (e.g. `sf`, `heroku`, `git`, etc...)                                                                              |
+| `binAliases`             | An array of strings that will all execute the CLI's bin. See [Aliases](#aliases)                                               |
+| `dirname`                | Directory name to use when determining CLI's config, cache, and data directories.                                              |
+| `commands`               | Where oclif can find command classes. See [Command Discovery Strategies](#command-discovery-strategies)                        |
+| `description`            | Description of your plugin or CLI to show in help                                                                              |
+| `devPlugins`             | List of plugins that will only be loaded in development. See [Plugins](#plugins)                                               |
+| `exitCodes`              | Configured exit codes. See [Exit Codes](#exit-codes) section below                                                             |
+| `flexibleTaxonomy`       | Set to true to enable [flexible taxonomy](#flexible-taxonomy)                                                                  |
+| `helpClass`              | Location of compiled [custom help class](#custom-help-classes)                                                                 |
+| `helpOptions`            | Settings for configuring behavior of help output. See [Help Options](#help-options) section below                              |
+| `hooks`                  | Register your plugin or CLI's hooks. See [hooks](#hooks)                                                                       |
+| `jitPlugins`             | Register plugins that can be installed just in time. See [Just-in-Time Plugin Installation](#just-in-time-plugin-installation) |
+| `plugins`                | List of plugins that should be loaded. See [Plugins](#plugins)                                                                 |
+| `state`                  | Set the state of your CLI or plugin to be shown in help (e.g. `beta` will show `This CLI is in beta`)                          |
+| `theme`                  | Path to theme file to include with your CLI. See [Themes](#themes)                                                             |
+| `topicSeparator`         | The separator to use between topics - only colons (`":"`) and spaces (`" "`) are supported                                     |
+| `topics`                 | Define your CLI's topics. See [Topics](#topics)                                                                                |
 
 ### Exit Codes
 
@@ -2991,33 +2991,33 @@ A collection of gotchas gathered from across this document:
 
 An index of the recipes contained in this document:
 
-| Recipe | Where |
-| --- | --- |
-| Scaffold a new CLI, command, or hook | [Getting Started](#getting-started), [Generator Commands](#generator-commands) |
-| Accept variable-length arguments | [Command Arguments](#command-arguments) |
-| Pipe arguments via stdin | [Command Arguments](#command-arguments) |
-| Define a reusable typed custom flag | [Command Flags](#command-flags) — Custom Flags |
-| Express complex flag relationships (`dependsOn`, `exclusive`, `relationships`) | [Command Flags](#command-flags) |
-| Declare command-level flag constraints with a fluent API | [Command Flag Constraints](#command-flag-constraints) |
-| Nest commands under topics via directories | [Topics](#topics) |
-| Use spaces instead of colons between topics | [Topics](#topics) — Topic Separators |
-| Alias commands, flags, and the bin itself | [Aliases](#aliases) |
-| Make a single-command CLI like `ls` or `cat` | [Command Discovery Strategies](#command-discovery-strategies) — `single` Strategy |
-| Register commands explicitly / create commands at runtime | [Command Discovery Strategies](#command-discovery-strategies) — `explicit` Strategy, Dynamic Commands |
-| Read a per-user `config.json` from the config directory | [The Config Object](#the-config-object) — Custom User Configuration |
-| Share flags, `--json`, and error handling across all commands | [Custom Base Class](#custom-base-class), [Flag Inheritance](#flag-inheritance) |
-| Run code on CLI startup, before/after commands | [Hooks](#hooks) — Lifecycle Events |
-| Fire and handle your own custom events (e.g. analytics) | [Hooks](#hooks) — Custom Events |
-| Add machine-readable `--json` output to a command | [JSON Output](#json-output) |
-| Customize error output and exit behavior | [Error Handling](#error-handling) |
-| Customize help output (custom help class) | [Custom Help Classes](#custom-help-classes) |
-| Ship a color theme and let users override it | [Themes](#themes) |
-| Colorize your own log lines using the theme | [Themes](#themes) — Extending Themes |
-| Route oclif's internal logs to your own logger | [Logging](#logging) |
-| Measure your command's performance with markers | [Performance](#performance) |
-| Split functionality into plugins / let users install plugins | [Plugins](#plugins) |
-| Install plugins on first use to shrink package size | [Just-in-Time Plugin Installation](#just-in-time-plugin-installation) |
-| Let users run commands in any word order and prompt on partial commands | [Flexible Taxonomy](#flexible-taxonomy) |
-| Migrate a CJS plugin to ESM | [ESM](#esm) |
-| Run one command from another (and why not to) | [Running Commands Programmatically](#running-commands-programmatically) |
-| Test commands with mocked HTTP and captured output | [Testing](#testing) |
+| Recipe                                                                         | Where                                                                                                 |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| Scaffold a new CLI, command, or hook                                           | [Getting Started](#getting-started), [Generator Commands](#generator-commands)                        |
+| Accept variable-length arguments                                               | [Command Arguments](#command-arguments)                                                               |
+| Pipe arguments via stdin                                                       | [Command Arguments](#command-arguments)                                                               |
+| Define a reusable typed custom flag                                            | [Command Flags](#command-flags) — Custom Flags                                                        |
+| Express complex flag relationships (`dependsOn`, `exclusive`, `relationships`) | [Command Flags](#command-flags)                                                                       |
+| Declare command-level flag constraints with a fluent API                       | [Command Flag Constraints](#command-flag-constraints)                                                 |
+| Nest commands under topics via directories                                     | [Topics](#topics)                                                                                     |
+| Use spaces instead of colons between topics                                    | [Topics](#topics) — Topic Separators                                                                  |
+| Alias commands, flags, and the bin itself                                      | [Aliases](#aliases)                                                                                   |
+| Make a single-command CLI like `ls` or `cat`                                   | [Command Discovery Strategies](#command-discovery-strategies) — `single` Strategy                     |
+| Register commands explicitly / create commands at runtime                      | [Command Discovery Strategies](#command-discovery-strategies) — `explicit` Strategy, Dynamic Commands |
+| Read a per-user `config.json` from the config directory                        | [The Config Object](#the-config-object) — Custom User Configuration                                   |
+| Share flags, `--json`, and error handling across all commands                  | [Custom Base Class](#custom-base-class), [Flag Inheritance](#flag-inheritance)                        |
+| Run code on CLI startup, before/after commands                                 | [Hooks](#hooks) — Lifecycle Events                                                                    |
+| Fire and handle your own custom events (e.g. analytics)                        | [Hooks](#hooks) — Custom Events                                                                       |
+| Add machine-readable `--json` output to a command                              | [JSON Output](#json-output)                                                                           |
+| Customize error output and exit behavior                                       | [Error Handling](#error-handling)                                                                     |
+| Customize help output (custom help class)                                      | [Custom Help Classes](#custom-help-classes)                                                           |
+| Ship a color theme and let users override it                                   | [Themes](#themes)                                                                                     |
+| Colorize your own log lines using the theme                                    | [Themes](#themes) — Extending Themes                                                                  |
+| Route oclif's internal logs to your own logger                                 | [Logging](#logging)                                                                                   |
+| Measure your command's performance with markers                                | [Performance](#performance)                                                                           |
+| Split functionality into plugins / let users install plugins                   | [Plugins](#plugins)                                                                                   |
+| Install plugins on first use to shrink package size                            | [Just-in-Time Plugin Installation](#just-in-time-plugin-installation)                                 |
+| Let users run commands in any word order and prompt on partial commands        | [Flexible Taxonomy](#flexible-taxonomy)                                                               |
+| Migrate a CJS plugin to ESM                                                    | [ESM](#esm)                                                                                           |
+| Run one command from another (and why not to)                                  | [Running Commands Programmatically](#running-commands-programmatically)                               |
+| Test commands with mocked HTTP and captured output                             | [Testing](#testing)                                                                                   |
