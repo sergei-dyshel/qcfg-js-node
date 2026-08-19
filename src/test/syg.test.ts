@@ -7,6 +7,7 @@ import { getLogHandlers, LogLevel, ModuleLogger } from "../lib/logging";
 import { absPath, pathJoin, which } from "../lib/path";
 import { Syg } from "../lib/syg";
 import {
+  testConfigureGit,
   testConfigureLogging,
   testInDir,
   verifyFile,
@@ -20,6 +21,7 @@ const REMOTE = "remote";
 const REMOTE_DIR = "remote";
 
 testConfigureLogging();
+testConfigureGit();
 
 void suite("syg", () => {
   void test(

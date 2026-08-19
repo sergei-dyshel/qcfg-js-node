@@ -10,14 +10,19 @@ import { Git } from "../lib/git";
 import { ModuleLogger } from "../lib/logging";
 import { pathJoin } from "../lib/path";
 import { Subprocess } from "../lib/subprocess-ns";
-import { testConfigureLogging, testInDir } from "../lib/testing";
+import {
+  TEST_GIT_USER_EMAIL,
+  TEST_GIT_USER_NAME,
+  testConfigureGit,
+  testConfigureLogging,
+  testInDir,
+} from "../lib/testing";
 
 const DEFAULT_BRANCH = "master";
-const USER_NAME = "Test Tester";
-const USER_EMAIL = "tester@test.com";
 const logger = new ModuleLogger();
 
 testConfigureLogging();
+testConfigureGit();
 
 function gitTest(fn: (git: Git.Instance) => Awaitable<void>) {
   return testInDir(async () => {
@@ -61,7 +66,6 @@ void suite("git", () => {
   void test(
     "add and commit files, verify log",
     gitTest(async (git) => {
-      await git.setUser(USER_NAME, USER_EMAIL);
       await commitFile(git, "test.txt", "test", "test\n\nbody");
       assertDeepEqual(await git.status(), []);
       const logEntries = await git.logParse();
@@ -73,10 +77,10 @@ void suite("git", () => {
             hash,
             subject: "test",
             body: "body\n",
-            authorName: USER_NAME,
-            authorEmail: USER_EMAIL,
-            committerName: USER_NAME,
-            committerEmail: USER_EMAIL,
+            authorName: TEST_GIT_USER_NAME,
+            authorEmail: TEST_GIT_USER_EMAIL,
+            committerName: TEST_GIT_USER_NAME,
+            committerEmail: TEST_GIT_USER_EMAIL,
           },
         ],
       );
@@ -108,9 +112,12 @@ void suite("git", () => {
   void test(
     "getting and setting config (known key)",
     gitTest(async (git) => {
-      await git.setUser(USER_NAME, USER_EMAIL);
+      // Identity used for commits comes from environment variables
+      // (see testConfigureGit), so it must be set explicitly to be readable as config.
+      await git.setUser(TEST_GIT_USER_NAME, TEST_GIT_USER_EMAIL);
+      assertDeepEqual<string | undefined>(await git.getConfig("user.name"), TEST_GIT_USER_NAME);
 
-      assertDeepEqual<string | undefined>(await git.getConfig("user.name"), USER_NAME);
+      await git.setConfig("core.abbrev", 8);
       assertDeepEqual<number | undefined>(await git.getConfig("core.abbrev"), 8);
 
       await git.setConfig("rebase.autoStash", true);
@@ -219,7 +226,6 @@ void suite("git", () => {
   void test(
     "adhoc editor drives interactive rebase",
     gitTest(async (git) => {
-      await git.setUser(USER_NAME, USER_EMAIL);
       await commitFile(git, "file1.txt", "content1", "commit1");
       await commitFile(git, "file2.txt", "content2", "commit2");
       const commit2Hash = await git.revParseHead();
@@ -236,7 +242,6 @@ void suite("git", () => {
   void test(
     "interactive rebase rewords commit message",
     gitTest(async (git) => {
-      await git.setUser(USER_NAME, USER_EMAIL);
       await commitFile(git, "file1.txt", "content1", "commit1");
       await commitFile(git, "file2.txt", "content2", "commit2\n\nbody");
       const commit2Hash = await git.revParseHead();
@@ -260,7 +265,6 @@ void suite("git", () => {
   void test(
     "interactive rebase rewords range of commits",
     gitTest(async (git) => {
-      await git.setUser(USER_NAME, USER_EMAIL);
       await commitFile(git, "file1.txt", "content1", "commit1");
       const baseHash = await git.revParseHead();
       await commitFile(git, "file2.txt", "content2", "commit2");

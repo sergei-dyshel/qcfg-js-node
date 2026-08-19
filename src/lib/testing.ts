@@ -70,6 +70,22 @@ export function testConfigureLogging(options?: LogHandlerOptions) {
   registerLogHandlers(new LogHandler(deepMerge({ level: logLevel }, options)));
 }
 
+/** Git identity used by tests, see {@link testConfigureGit}. */
+export const TEST_GIT_USER_NAME = "Test Tester";
+export const TEST_GIT_USER_EMAIL = "tester@test.com";
+
+/**
+ * Isolate git from the developer's environment. Must be called by every test running git.
+ */
+export function testConfigureGit() {
+  process.env["GIT_CONFIG_GLOBAL"] = "/dev/null";
+  process.env["GIT_CONFIG_NOSYSTEM"] = "1";
+  process.env["GIT_AUTHOR_NAME"] = TEST_GIT_USER_NAME;
+  process.env["GIT_AUTHOR_EMAIL"] = TEST_GIT_USER_EMAIL;
+  process.env["GIT_COMMITTER_NAME"] = TEST_GIT_USER_NAME;
+  process.env["GIT_COMMITTER_EMAIL"] = TEST_GIT_USER_EMAIL;
+}
+
 export function testInDir(fn: () => Awaitable<void>) {
   const useTestDir = process.env["QCFG_TEST_USE_TEST_DIR"] === "1";
   const testFunc = useTestDir ? testInTestDir : testInTempDir;
