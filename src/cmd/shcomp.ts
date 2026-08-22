@@ -387,7 +387,9 @@ class Generator {
 
     const updated = await this.writeGenerated(generatedScript);
     this.saveConfig({ parser: "optique" });
-    if (updated) this.showInstruction(this.scriptName);
+    // optique names the completion function after the program, with every
+    // non-alphanumeric character replaced by an underscore
+    if (updated) this.showInstruction(`_${this.command.replaceAll(/[^a-zA-Z0-9]/g, "_")}`);
   }
 }
 
