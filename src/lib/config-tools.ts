@@ -1,7 +1,7 @@
 import { createWriteStream } from "node:fs";
 import { agentHookConfigSpec } from "../cmd/agent-hook/common";
-import { projConfigSpec } from "../cmd/proj/common";
 import { generateConfigJsonSchema, generateCurrentConfig, type Section, section } from "./config";
+import { projConfigSpec } from "./proj";
 import { pushoverConfigSpec } from "./pushover";
 import { rsyncConfigSpec } from "./rsync";
 import { sygConfigSpec } from "./syg";

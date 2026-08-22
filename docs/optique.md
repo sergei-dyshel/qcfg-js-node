@@ -12,6 +12,7 @@ Reference CLIs to copy from:
 
 - [src/cmd/agent-hook/main.ts](../src/cmd/agent-hook/main.ts) — canonical flags-only command: `opt.verbose` + `opt.configureLogging`, optional options, choices, program setup, error handling.
 - [src/cmd/gita.ts](../src/cmd/gita.ts) — nested subcommands (`gita rebase reword ...`) with `action: opt.constant(...)` discriminators and a `switch` dispatch.
+- [src/cmd/proj.ts](../src/cmd/proj.ts) — many flat subcommands (14) sharing one option group, a `constant`-only branch acting as default command, wrapper subcommands using `opt.passThrough`, and verbosity-aware error formatting.
 - `vscode-qcfg/src/cmd/vscode-qcfg-cli.ts` — largest optique CLI: reusable option groups shared between subcommands, `opt.or` unions of alternative option sets, per-subcommand `InferValue` types, class-based dispatch.
 - [src/cmd/optique-demo.ts](../src/cmd/optique-demo.ts) — feature showcase (not a real tool): `withDefault`, `multiple`, negated boolean flags, deeply nested subcommands.
 
@@ -26,7 +27,7 @@ import { optique as opt } from "../lib/optique-ns";
 import { optique as opt } from "@sergei-dyshel/node";
 ```
 
-The proxy re-exports the used subset of optique (`argument`, `choice`, `command`, `constant`, `flag`, `integer`, `map`, `merge`, `message`, `multiple`, `negatableFlag`, `object`, `option`, `optional`, `or`, `path`, `run`, `string`, `withDefault`, `defineProgram`, types `InferValue` / `Program`) plus two monorepo helpers:
+The proxy re-exports only the subset of optique actually used in the monorepo, not the whole API — its `import` + `export` block is the authoritative list. A symbol missing from `opt.` therefore means "not needed so far", not "unsupported". On top of the re-exports it adds monorepo-specific helpers:
 
 - **`opt.verbose`** — standard repeatable `-v`/`--verbose` option group producing `{ verbose: number }` (0 when not given).
 - **`opt.configureLogging(options, loggingOptions?)`** — wires `options.verbose` into the logging framework; call it immediately after `opt.run(...)`.
@@ -86,6 +87,7 @@ Conventions baked into this snippet:
 - Every user-visible description is an `opt.message` template literal: ``description: opt.message`Port number` ``.
 - **Boolean option (most common)**: plain `opt.option("--remote", {...})` _without_ a value parser — `false` when absent, never fails; no `optional()` wrapper needed. Use `opt.flag` only when the flag is _required_ (parsing fails when absent) — e.g. as a member of an `opt.or` union of alternative option sets; `opt.optional(opt.flag(...))` yields `true | undefined` when "not given" must be distinguishable from `false`.
 - **Negatable boolean pair** (`--log` / `--no-log`): `opt.negatableFlag({ positive: ["-l", "--log"], negative: "--no-log" }, {...})` — renders as one help entry, errors on `--log --no-log` conflict. Wrap in `optional()` or `withDefault(..., () => lazyDefault())` since it is required by itself. Note: `withDefault(option("--watch"), true)` can never be turned off — this is exactly the case for `negatableFlag`.
+- **Three-way boolean** (`true` / `false` / "user didn't say"): `opt.optional(opt.negatableFlag({ positive: ["-y", "--yes"], negative: ["-n", "--no"] }, {...}))` — infers `boolean | undefined`, so the two explicit answers stay distinguishable from the absent flag. This is the shape to use when the unset case has its own behavior rather than being a synonym for `false` (e.g. `proj`'s `--yes`/`--no`: confirm, refuse, or prompt). Both spellings may be short options, and giving both still errors as a conflict.
 - **Optional option**: `opt.optional(opt.option("--message", opt.string(), {...}))` — type is `string | undefined`.
 - **Option with default**: `opt.withDefault(opt.option("--port", opt.integer({ min: 1, max: 0xffff })), 3000)`.
 - **Value parsers**: `opt.string({ metavar: "COMMIT" })`, `opt.integer({ min: 1 })`, `opt.choice(["a", "b"])` (infers the literal union automatically — no `as const` needed), `opt.path({ mustExist: true })`. `metavar` sets the placeholder in help.
@@ -118,6 +120,8 @@ switch (options.command.action) {
 ```
 
 - **Nesting**: a `command` body can itself be `opt.object("Commands", { command: opt.or(...) })` — see `gita rebase reword`. TypeScript narrows the union at each `switch` level.
+- **Default command** (run something when no subcommand is given): add a last `opt.or` branch that is a plain `opt.object` with only a discriminator — `opt.object({ action: opt.constant("defaultStatus") })`. It consumes nothing, so it matches when no command token is present, and global options still parse (`proj -y -vv` → default branch). Dispatch it in the same `switch`, usually falling through to the explicit command's case. There is no oclif-style `defaultCommand` option; unlike oclif this also documents itself in the usage line as a bare alternative.
+- **Wrapper subcommands** (forward the rest of the command line to another tool): `args: opt.passThrough({ format: "greedy" })` inside the command body, plus `usageLine: [{ type: "ellipsis" }]` in the metadata — this is optique's equivalent of the oclif wrapper's `restArgs()`. Greedy capture takes **all** remaining tokens, including ones that look like the CLI's own options (`proj git log -v` puts `-v` in `args`, not in `verbose`), so global options must be given **before** the subcommand. `passThrough` returns `readonly string[]`, so downstream signatures should accept `readonly string[]` (or spread into a mutable copy).
 - **Shared option groups**: define an `opt.object` once and `opt.merge` it into several commands (`buildOptions` in the demo; `specificOrAllInstance` in `vscode-qcfg-cli`).
 - **Alternative option sets**: `opt.or` of several small objects each with its own `type: opt.constant(...)` discriminator models "exactly one of these ways to select a target" (`allOption` / `portOption` / `pathOption` in `vscode-qcfg-cli`); include a `constant(undefined)` member to make the whole group optional.
 - **Per-subcommand types for handlers**: `opt.InferValue<typeof identifyCommand>` gives the narrowed options type of a single subcommand — use it to type handler method parameters instead of re-deriving from the top-level union.
@@ -130,7 +134,8 @@ Condensed from the official guide's pitfalls chapter; each verified relevant to 
 - **`withDefault(multiple(p), fallback)` never takes the fallback** — `multiple()` succeeds with `[]` on no match. Use `{ min: 1 }` on the inner `multiple()`, or post-process with `map`.
 - **Parsing order is priority-based, not positional**: commands (15) > options/flags (10) > arguments (5) > constants (0). Declaration order affects only help text; options may appear anywhere on the command line. For genuinely ordered grammars (a positional before a subcommand) use `seq()` (not in the proxy yet).
 - **Value-parser surprises**: `integer()` accepts decimal only (no hex/scientific); a _positional_ negative number looks like an option — users need `--` before it; bundled short flags (`-abc`) work only for value-less booleans; `--verbose=true` fails for a value-less option.
-- **Combinator arity is capped at 15 arguments** for `or()`/`merge()` type inference — split into nested groups beyond that.
+- **Combinator arity is capped at 15 arguments** for `or()`/`merge()` type inference — split into nested groups beyond that. `proj` sits exactly at the cap (14 subcommands + a default branch) and infers correctly; adding a 16th branch requires nesting.
+- **`opt.run` does not format thrown errors** — unlike the oclif wrapper's `catch`, nothing is verbosity-aware for free. Pass `hideName`/`hideStack`/`showData` to `logger.logError` based on `options.verbose` (see `proj`), otherwise every expected error (missing file, wrong directory) prints a full stack trace.
 
 ## Verifying commands
 

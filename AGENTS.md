@@ -42,7 +42,7 @@ Rules for executable commands in `src/cmd/` (see the repo-layout section in the 
 This package owns two CLI parsing frameworks; the choice applies to CLIs in any package:
 
 - **When adding a new standalone command, ask the user which framework to use** — do not pick one by default.
-- **Existing CLIs keep their framework** (`qcfg-build`, `syg`, the `SergeiJsTools` commands are oclif; `agent-hook`, `gita` are optique) — do not mix parsers within one CLI.
+- **Existing CLIs keep their framework** (`qcfg-build`, `syg`, the `SergeiJsTools` commands are oclif; `agent-hook`, `gita`, `proj` are optique) — do not mix parsers within one CLI.
 - Trade-off in brief: [optique](https://optique.dev/) is a combinator-style parser where everything is a value — it shines when the option structure benefits from type-driven composition (unions of option sets, reusable groups). [oclif](https://oclif.io/) is class/decorator-based with a runtime command registry.
 
 ## optique commands

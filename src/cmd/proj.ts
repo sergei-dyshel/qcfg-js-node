@@ -1,0 +1,353 @@
+/**
+ * @file `proj` CLI — thin wrapper over the {@link Proj} library.
+ *
+ *   Manages project-local dotfiles and config files that must live inside a project directory but
+ *   should not be committed to the project's own repository. See {@link Proj} for terminology.
+ */
+
+import { basename } from "node:path";
+import { initCliConfig } from "../lib/cli";
+import { RootLogger } from "../lib/logging";
+import { optique as opt } from "../lib/optique-ns";
+import { Proj } from "../lib/proj";
+
+const logger = RootLogger.get();
+
+/** Shared by all commands. */
+const commonOptions = opt.group(
+  "Common options",
+  opt.merge(
+    opt.verbose,
+    opt.object({
+      chdir: opt.optional(
+        opt.option("-C", "--chdir", opt.string({ metavar: "CHDIR" }), {
+          description: opt.message`Use directory as user repo root, instead of searching in current directory and its parents`,
+        }),
+      ),
+    }),
+  ),
+);
+
+/**
+ * Shared by commands that ask for confirmation.
+ *
+ * Three-way: `--yes` confirms, `--no` refuses (exiting non-zero), omitting both asks the user.
+ */
+const confirmOptions = opt.object({
+  yes: opt.optional(
+    opt.negatableFlag(
+      { positive: ["-y", "--yes"], negative: ["-n", "--no"] },
+      {
+        description: opt.message`Answer yes/no to all confirmations instead of asking`,
+      },
+    ),
+  ),
+});
+
+const initCmd = opt.command(
+  "init",
+  opt.object({
+    action: opt.constant("init"),
+    directory: opt.optional(
+      opt.argument(opt.string({ metavar: "DIRECTORY" }), {
+        description: opt.message`Directory to create and initialize. By default uses current directory.`,
+      }),
+    ),
+  }),
+  {
+    brief: opt.message`Initialize proj-origin repo`,
+    description: opt.message`Initialize proj-origin repository in current directory or configure existing repository.`,
+  },
+);
+
+/**
+ * Shared by commands that run the GUI tool, overriding the `proj.gui*` config properties.
+ */
+const guiOptions = opt.object({
+  guiCmd: opt.optional(
+    opt.option("--gui-cmd", opt.string({ metavar: "COMMAND" }), {
+      description: opt.message`GUI tool to run, overriding the proj.guiCmd config property`,
+    }),
+  ),
+  guiCommitMsgFile: opt.optional(
+    opt.option("--gui-commit-msg-file", opt.string({ metavar: "FILE" }), {
+      description: opt.message`File in proj-clone git dir seeded with a default commit message, overriding the proj.guiCommitMsgFile config property`,
+    }),
+  ),
+});
+
+/** Shared by commands that add or materialize proj files in the working tree. */
+const excludeOption = opt.object({
+  exclude: opt.option("--exclude", {
+    description: opt.message`Exclude proj files in the enclosing user repo, so they do not show up as untracked there`,
+  }),
+});
+
+const cloneCmd = opt.command(
+  "clone",
+  opt.merge(
+    opt.object({
+      action: opt.constant("clone"),
+      origin: opt.argument(opt.string({ metavar: "ORIGIN" }), {
+        description: opt.message`Path to proj-origin repository, either local path or git URL`,
+      }),
+    }),
+    excludeOption,
+    confirmOptions,
+  ),
+  {
+    brief: opt.message`Clone proj-origin repo`,
+    description: opt.message`Clone proj-origin repository into the user repo. If proj-clone already present, ask to delete it and create a new one.`,
+  },
+);
+
+const statusCmd = opt.command(
+  "status",
+  opt.merge(
+    opt.object({ action: opt.constant("status") }),
+    excludeOption,
+    confirmOptions,
+    guiOptions,
+  ),
+  {
+    brief: opt.message`Alias of "sync"`,
+    description: opt.message`Same as "sync", kept for convenience.`,
+  },
+);
+
+const pullCmd = opt.command(
+  "pull",
+  opt.merge(opt.object({ action: opt.constant("pull") }), excludeOption, confirmOptions),
+  { brief: opt.message`Pull proj-origin changes` },
+);
+
+const pushCmd = opt.command(
+  "push",
+  opt.merge(opt.object({ action: opt.constant("push") }), confirmOptions),
+  { brief: opt.message`Push local changes to proj-origin` },
+);
+
+const syncCmd = opt.command(
+  "sync",
+  opt.merge(
+    opt.object({ action: opt.constant("sync") }),
+    excludeOption,
+    confirmOptions,
+    guiOptions,
+  ),
+  {
+    brief: opt.message`Synchronize proj files with proj-origin repo`,
+    description: opt.message`Full cycle: resolve pending conflicts, review local changes in the GUI tool, pull proj-origin changes, review again and push.`,
+  },
+);
+
+const addCmd = opt.command(
+  "add",
+  opt.merge(
+    opt.object({
+      action: opt.constant("add"),
+      files: opt.multiple(
+        opt.argument(opt.path({ metavar: "FILE" }), { description: opt.message`Files to add` }),
+        { min: 1 },
+      ),
+    }),
+    excludeOption,
+    confirmOptions,
+    guiOptions,
+  ),
+  {
+    brief: opt.message`Add files to proj-clone repo`,
+    description: opt.message`Start tracking files in the proj-clone repo, then review and commit them in the GUI tool.`,
+  },
+);
+
+const guiCmd = opt.command(
+  "gui",
+  opt.merge(opt.object({ action: opt.constant("gui") }), confirmOptions, guiOptions),
+  { brief: opt.message`Run GUI tool on proj-clone repo` },
+);
+
+const mergetoolCmd = opt.command("mt", opt.object({ action: opt.constant("mt") }), {
+  brief: opt.message`Run mergetool on proj-clone repo`,
+});
+
+const lsCmd = opt.command("ls", opt.object({ action: opt.constant("ls") }), {
+  brief: opt.message`List files tracked in proj-clone repo`,
+});
+
+const diffCmd = opt.command("diff", opt.object({ action: opt.constant("diff") }), {
+  brief: opt.message`Show diff of changed files`,
+});
+
+const gitCmd = opt.command(
+  "git",
+  opt.object({
+    action: opt.constant("git"),
+    // captures all remaining tokens, so global options must precede the subcommand
+    args: opt.passThrough({ format: "greedy" }),
+  }),
+  {
+    brief: opt.message`Run arbitrary git command in proj-clone repo`,
+    description: opt.message`Properly adds --git-dir and --work-tree options to command.`,
+    usageLine: [{ type: "ellipsis" }],
+  },
+);
+
+const runCmd = opt.command(
+  "run",
+  opt.object({
+    action: opt.constant("run"),
+    // captures all remaining tokens, so global options must precede the subcommand
+    args: opt.passThrough({ format: "greedy" }),
+  }),
+  {
+    brief: opt.message`Run arbitrary git related tool in proj-clone repo`,
+    description: opt.message`Properly sets environment variables GIT_DIR and GIT_WORK_TREE.`,
+    usageLine: [{ type: "ellipsis" }],
+  },
+);
+
+const setOriginCmd = opt.command(
+  "set-origin",
+  opt.object({
+    action: opt.constant("setOrigin"),
+    directory: opt.argument(opt.string({ metavar: "DIRECTORY" }), {
+      description: opt.message`New proj-origin repository directory`,
+    }),
+  }),
+  { brief: opt.message`Set proj-origin repo path to new directory` },
+);
+
+/** Runs the full sync flow when no subcommand is given. */
+const defaultCmd = opt.merge(opt.object({ action: opt.constant("status") }));
+
+const cli = opt.merge(
+  commonOptions,
+  opt.object("Commands", {
+    command: opt.or(
+      initCmd,
+      cloneCmd,
+      statusCmd,
+      pullCmd,
+      pushCmd,
+      syncCmd,
+      addCmd,
+      guiCmd,
+      mergetoolCmd,
+      lsCmd,
+      diffCmd,
+      gitCmd,
+      runCmd,
+      setOriginCmd,
+      defaultCmd,
+    ),
+  }),
+);
+
+type Options = opt.InferValue<typeof cli>;
+
+const prog: opt.Program<"sync", Options> = {
+  parser: cli,
+  metadata: {
+    name: basename(process.argv[1]),
+    version: "1.0.0",
+    brief: opt.message`Project dotfiles and config files manager`,
+    description: opt.message`When no command is given, runs the "sync" command.`,
+  },
+};
+
+async function main() {
+  const options = opt.run(prog, {
+    help: "option",
+    version: prog.metadata.version,
+    colors: false,
+    aboveError: "usage",
+    /** Completion exposed only as a hidden `--completion` option, which `shcomp` invokes. */
+    completion: { option: { names: ["--completion"], hidden: true } },
+  });
+  opt.configureLogging(options);
+
+  try {
+    await initCliConfig();
+    await runCommand(options);
+  } catch (err) {
+    // show bare message for expected errors, full details only when very verbose
+    const hideVerbose = options.verbose < 2;
+    logger.logError(err, {
+      hideName: hideVerbose,
+      hideStack: hideVerbose,
+      showData: !hideVerbose,
+    });
+    process.exitCode = 1;
+  }
+}
+
+// PRIVATE
+
+async function runCommand(options: Options) {
+  const command = options.command;
+  // options common to all commands, per-command ones are passed to Proj methods as parsed
+  const projOptions: Proj.Options = {
+    root: options.chdir,
+    gitVerbose: options.verbose >= 2,
+  };
+
+  // commands not requiring an existing proj-clone repo
+  switch (command.action) {
+    case "init":
+      await Proj.initOrigin(command.directory ?? options.chdir, projOptions);
+      return;
+    case "clone":
+      await new Proj(projOptions).clone(command.origin, command);
+      return;
+  }
+
+  // rest of commands operate on existing proj-clone repo, found in current directory or its parents
+  const proj = await Proj.detect({ ...projOptions, rootOnly: options.chdir !== undefined });
+
+  switch (command.action) {
+    case "status":
+      await proj.sync();
+      return;
+    case "sync":
+      await proj.sync(command);
+      return;
+    case "pull":
+      await proj.pull(command);
+      return;
+    case "push":
+      await proj.push(command);
+      return;
+    case "add":
+      await proj.add(command.files, command);
+      await proj.runGui(command);
+      return;
+    case "gui":
+      await proj.runGui(command);
+      return;
+    case "mt":
+      await proj.mergetool();
+      return;
+    case "ls":
+      for (const file of await proj.lsFiles()) console.log(file);
+      return;
+    case "diff":
+      await proj.showDiff();
+      return;
+    case "git": {
+      const result = await proj.runGit(command.args);
+      process.exitCode = result.exitCode ?? 0;
+      return;
+    }
+    case "run": {
+      const result = await proj.runTool(command.args);
+      process.exitCode = result.exitCode ?? 0;
+      return;
+    }
+    case "setOrigin":
+      await proj.setOrigin(command.directory);
+      return;
+  }
+}
+
+await main();

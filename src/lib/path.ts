@@ -28,12 +28,20 @@ export class Path {
   }
 }
 
-/** Like {@link p.join} but allows first segment to be undefined */
+/** Like {@link p.join} but allows first segment(s) to be undefined */
 export function pathJoin(initialPath?: string, ...paths: string[]) {
   if (initialPath) {
     return p.join(initialPath, ...paths);
   }
   return p.join(...paths);
+}
+
+/** Like {@link p.resolve} but allows first segment(s) to be undefined */
+export function pathResolve(initialPath?: string, ...paths: string[]) {
+  if (initialPath) {
+    return p.resolve(initialPath, ...paths);
+  }
+  return p.resolve(...paths);
 }
 
 export function splitOnce(path: string): [start: string, rest: string] {

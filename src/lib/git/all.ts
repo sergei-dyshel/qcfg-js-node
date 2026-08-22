@@ -4,7 +4,7 @@ import { assertInstanceOf } from "@sergei-dyshel/typescript/error";
 import type { AnyFunction, Arrayable } from "@sergei-dyshel/typescript/types";
 import * as Cmd from "../cmdline-builder";
 import { exists, isDirectory, isFile } from "../filesystem";
-import { pathJoin } from "../path";
+import { pathResolve } from "../path";
 import { logRun } from "../runner";
 import { Subprocess } from "../subprocess-ns";
 import * as Branch from "./branch";
@@ -203,7 +203,7 @@ export async function isRepoRoot(
     allowLinkedWorktree?: boolean;
   },
 ) {
-  const path = pathJoin(options?.cwd, options?.gitDir ?? DEFAULT_GIT_DIR);
+  const path = pathResolve(options?.cwd, options?.gitDir ?? DEFAULT_GIT_DIR);
   if (await exists(path)) {
     if ((options?.allowLinkedWorktree ?? true) && (await isFile(path))) return true;
     if ((options?.allowMainWorktree ?? true) && (await isDirectory(path))) return true;

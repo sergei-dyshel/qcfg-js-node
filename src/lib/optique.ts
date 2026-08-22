@@ -1,7 +1,15 @@
-import { merge, object, or } from "@optique/core/constructs";
+import { group, merge, object, or } from "@optique/core/constructs";
 import { message } from "@optique/core/message";
 import { map, multiple, optional, withDefault } from "@optique/core/modifiers";
-import { argument, command, constant, flag, negatableFlag, option } from "@optique/core/primitives";
+import {
+  argument,
+  command,
+  constant,
+  flag,
+  negatableFlag,
+  option,
+  passThrough,
+} from "@optique/core/primitives";
 import { defineProgram } from "@optique/core/program";
 import { choice, integer, string } from "@optique/core/valueparser";
 import { path, run } from "@optique/run";
@@ -22,6 +30,7 @@ export {
   constant,
   defineProgram,
   flag,
+  group,
   integer,
   map,
   merge,
@@ -32,6 +41,7 @@ export {
   option,
   optional,
   or,
+  passThrough,
   path,
   run,
   string,
