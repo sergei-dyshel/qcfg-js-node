@@ -184,7 +184,16 @@ export class Proj {
     // (--mixed by default) This will reset commit history upstream's without changing any files
     await this.git.reset([Git.origin(Proj.BRANCH)], { quiet: !opts.gitVerbose });
 
-    // materialize the files
+    // Materialize the files, the reset above only populated the index. Files already present in the
+    // working tree are left untouched.
+    // Skipping them makes checkout-index exit with 1.
+    await this.git.checkoutIndex({
+      all: true,
+      index: true,
+      quiet: true,
+      run: { allowedExitCodes: [0, 1] },
+    });
+
     await this.pull({ ...opts, yes: true });
   }
 

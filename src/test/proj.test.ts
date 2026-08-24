@@ -15,6 +15,10 @@ import {
 const ORIGIN_DIR = "origin";
 const PROJ_FILE = "proj-file.txt";
 
+/** Second project file, for tests needing more than one file tracked in origin. */
+const SECOND_PROJ_FILE = "second-proj-file.txt";
+const SECOND_PROJ_FILE_CONTENT = fileContent(["only in origin"]);
+
 /** Name of the dummy merge tool, see {@link configureMergetool}. */
 const MERGETOOL = "test-mergetool";
 
@@ -40,7 +44,7 @@ void suite("proj", () => {
       const originGit = await createOrigin();
       await commitInOrigin(originGit, PROJ_FILE, PROJ_FILE_CONTENT);
 
-      const { proj, userGit } = await createUserRepo("user");
+      const { proj, userGit } = await createUserRepoAndClone("user");
 
       // project file was fetched and is tracked in the project repo
       await verifyFile(pathJoin("user", PROJ_FILE), PROJ_FILE_CONTENT);
@@ -60,11 +64,46 @@ void suite("proj", () => {
   );
 
   void test(
+    "clone materializes only the files missing from the user repo",
+    testInDir(async () => {
+      const originGit = await createOrigin();
+      await commitInOrigin(originGit, PROJ_FILE, PROJ_FILE_CONTENT);
+      await commitInOrigin(originGit, SECOND_PROJ_FILE, SECOND_PROJ_FILE_CONTENT);
+
+      const userGit = await initUserRepo("user");
+
+      // user has their own version of one of the project files before cloning
+      const ownLines = [...PROJ_FILE_LINES];
+      ownLines[0] = "written by user before cloning";
+      const ownContent = fileContent(ownLines);
+      await writeFile(pathJoin("user", PROJ_FILE), ownContent);
+
+      const proj = await cloneIntoUserRepo("user");
+
+      // both files are tracked, but only the missing one was checked out from origin
+      assertDeepEqual(await proj.lsFiles(), [PROJ_FILE, SECOND_PROJ_FILE]);
+      await verifyFile(pathJoin("user", SECOND_PROJ_FILE), SECOND_PROJ_FILE_CONTENT);
+      await verifyFile(pathJoin("user", PROJ_FILE), ownContent);
+
+      // the file kept intact is the only one left to review, i.e. the checked out one is not
+      // reported as modified
+      assertDeepEqual(await proj.changedFiles(), [PROJ_FILE]);
+
+      // both files are hidden from the user repo, including the one it had before cloning
+      assertDeepEqual(await userGit.status(), []);
+
+      // pulling changes nothing, the local version is kept until pushed or reverted
+      assertDeepEqual(await proj.pull(), false);
+      await verifyFile(pathJoin("user", PROJ_FILE), ownContent);
+    }),
+  );
+
+  void test(
     "file added in one user repo is pushed to origin and pulled into another",
     testInDir(async () => {
       const originGit = await createOrigin();
-      const first = await createUserRepo("user1");
-      const second = await createUserRepo("user2");
+      const first = await createUserRepoAndClone("user1");
+      const second = await createUserRepoAndClone("user2");
 
       // add a new proj file in the first user repo
       const filePath = pathJoin("user1", PROJ_FILE);
@@ -158,7 +197,7 @@ void suite("proj", () => {
     testInDir(async () => {
       const originGit = await createOrigin();
       await commitInOrigin(originGit, PROJ_FILE, PROJ_FILE_CONTENT);
-      const { proj } = await createUserRepo("user");
+      const { proj } = await createUserRepoAndClone("user");
 
       // nothing to do: not needed, so not refused even when refusing everything
       assertDeepEqual(await proj.pull({ yes: false }), false);
@@ -220,19 +259,30 @@ async function commitInOrigin(originGit: Git.Instance, file: string, content: st
  * Create a user repository (the project the files are synced into) with a project repo cloned into
  * it.
  */
-async function createUserRepo(dir: string) {
+async function createUserRepoAndClone(dir: string) {
+  const userGit = await initUserRepo(dir);
+  const proj = await cloneIntoUserRepo(dir);
+  return { proj, userGit };
+}
+
+/** Create a user repository without cloning the project repo into it yet. */
+async function initUserRepo(dir: string) {
   await mkdir(dir);
   const userGit = new Git.Instance({ cwd: dir, ...gitOptions });
   await userGit.init({ initialBranch: Proj.BRANCH });
   await writeFile(pathJoin(dir, "README.md"), "readme");
   await userGit.add("README.md");
   await userGit.commit({ message: "Initial commit" });
+  return userGit;
+}
 
+/** Clone the project repo into an existing user repository. */
+async function cloneIntoUserRepo(dir: string) {
   const proj = new Proj({ root: dir, yes: true });
   // remote path must be absolute, it is resolved relative to the project root
   await proj.clone(absPath(ORIGIN_DIR), { exclude: true });
   await configureMergetool(proj);
-  return { proj, userGit };
+  return proj;
 }
 
 /**
