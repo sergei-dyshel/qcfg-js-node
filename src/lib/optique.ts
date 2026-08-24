@@ -1,5 +1,5 @@
 import { group, merge, object, or } from "@optique/core/constructs";
-import { message } from "@optique/core/message";
+import { message, type Message, type MessageTerm } from "@optique/core/message";
 import { map, multiple, optional, withDefault } from "@optique/core/modifiers";
 import {
   argument,
@@ -13,6 +13,7 @@ import {
 import { defineProgram } from "@optique/core/program";
 import { choice, integer, string } from "@optique/core/valueparser";
 import { path, run } from "@optique/run";
+import { dedent } from "@sergei-dyshel/typescript/string";
 import {
   LogHandler,
   type LogHandlerOptions,
@@ -47,6 +48,23 @@ export {
   string,
   withDefault,
 };
+
+/**
+ * Like {@link message} but dedents the template first, see {@link dedent}.
+ *
+ * Lets long help texts be written as indented multi-line template literals, one sentence per line.
+ * The newlines are kept in the message, optique renders them as spaces when laying out help
+ * output.
+ */
+export function dedentMessage(
+  strings: TemplateStringsArray,
+  ...values: readonly (MessageTerm | Message | string)[]
+): Message {
+  // Dedent the fragments joined by a character that can not appear in source, so that indentation
+  // is computed over the whole template instead of each fragment separately.
+  const dedented = dedent(strings.join("\0")).split("\0");
+  return message(Object.assign(dedented, { raw: dedented }), ...values);
+}
 
 /** Standard `-v`/`--verbose` integer level option, defaulting to 0. */
 export const verbose = object({
