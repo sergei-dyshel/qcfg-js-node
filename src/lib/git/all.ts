@@ -86,6 +86,7 @@ export class Instance {
   statusUpstream = this.wrap(statusUpstream);
   commitExists = this.wrap(commitExists);
   checkout = this.wrap(checkout);
+  checkoutIndex = this.wrap(checkoutIndex);
   getBlob = this.wrap(getBlob);
   fetch = this.wrap(fetch);
   pull = this.wrap(pull);
@@ -523,6 +524,27 @@ export async function checkout(
 }
 
 /**
+ * `git checkout-index`
+ *
+ * Copies files from the index to the working tree. Unless `force` is given, files already existing
+ * in the working tree are left untouched and reported with exit code 1, same as files that could
+ * not be written (the latter also print on stderr, which `quiet` does not suppress).
+ *
+ * See: https://www.git-scm.com/docs/git-checkout-index
+ */
+export async function checkoutIndex(
+  options?: {
+    /** Throw away local changes */
+    force?: boolean;
+
+    quiet?: boolean;
+  } & Cmd.Data<typeof checkoutIndexSchema> &
+    RunOptions,
+) {
+  return runCommand("checkout-index", [], checkoutIndexSchema, deepMerge(logByDefault, options));
+}
+
+/**
  * `git show`
  *
  * See: https://www.git-scm.com/docs/git-checkout
@@ -906,6 +928,13 @@ const checkoutSchema = Cmd.schema({
   branchForce: Cmd.string({ custom: "-B" }),
   force: Cmd.boolean(),
   detach: Cmd.boolean(),
+});
+
+const checkoutIndexSchema = Cmd.schema({
+  /** Check out all files in the index */
+  all: Cmd.boolean(),
+  /** Update stat information in the index for the files checked out */
+  index: Cmd.boolean(),
 });
 
 const catFileSchema = Cmd.schema({
