@@ -5,13 +5,10 @@
  *   commit rewording under the `rebase` subcommand, driven by the adhoc-editor git rebase helpers.
  */
 
-import { basename } from "node:path";
 import { initCliConfig } from "../lib/cli";
 import { Git } from "../lib/git";
-import { RootLogger } from "../lib/logging";
 import { optique as opt } from "../lib/optique-ns";
 
-const logger = RootLogger.get();
 const git = new Git.Instance({ log: { shouldLog: true } });
 
 const rewordCmd = opt.command(
@@ -24,7 +21,9 @@ const rewordCmd = opt.command(
   }),
   {
     brief: opt.message`Reword commit message in terminal editor`,
-    description: opt.message`Run interactive rebase that opens the normal git editor for editing the given commit's message.`,
+    description: opt.dedentMessage`
+      Run interactive rebase that opens the normal git editor
+      for editing the given commit's message.`,
   },
 );
 
@@ -41,7 +40,9 @@ const rewordAppendCmd = opt.command(
   }),
   {
     brief: opt.message`Append text to commit message`,
-    description: opt.message`Non-interactively append given text to the commit's message and print the new commit hash.`,
+    description: opt.dedentMessage`
+      Non-interactively append given text to the commit's message
+      and print the new commit hash.`,
   },
 );
 
@@ -58,23 +59,9 @@ const cli = opt.merge(
   }),
 );
 
-type Options = opt.InferValue<typeof cli>;
-
-const prog: opt.Program<"sync", Options> = {
-  parser: cli,
-  metadata: {
-    name: basename(process.argv[1]),
-    version: "1.0.0",
-    brief: opt.message`Swiss-army tool for Git helpers`,
-  },
-};
-
 async function main() {
-  const options = opt.run(prog, {
-    help: "both",
-    version: prog.metadata.version,
-    colors: false,
-    aboveError: "usage",
+  const options = opt.runProgram(cli, {
+    brief: opt.message`Swiss-army tool for Git helpers`,
   });
   opt.configureLogging(options);
 
@@ -90,8 +77,7 @@ async function main() {
         break;
     }
   } catch (err) {
-    logger.logError(err);
-    process.exitCode = 1;
+    opt.handleError(err, options);
   }
 }
 

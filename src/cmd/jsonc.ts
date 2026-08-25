@@ -1,14 +1,13 @@
 /**
  * @file Command-line tool for working with JSON-with-comments (JSONC) documents.
  *
- *   Wraps the jsonc-parser functionality exposed through the {@link JsoncEditor} wrapper: parsing to
- *   plain JSON, formatting, comment stripping, and getting/setting/deleting values at a JSON path.
+ *   Exposes one subcommand per operation of the {@link JsoncEditor} wrapper, for example addressing a
+ *   value by JSON path.
  */
 
 import { JsoncEditor, type jsoncParser } from "@sergei-dyshel/typescript";
 import { check, LoggableError } from "@sergei-dyshel/typescript/error";
 import { readFile, writeFile } from "node:fs/promises";
-import { basename } from "node:path";
 import { text } from "node:stream/consumers";
 import { exists } from "../lib/filesystem";
 import { RootLogger } from "../lib/logging";
@@ -77,7 +76,8 @@ const pathArgument = opt.argument(opt.string({ metavar: "PATH" }), {
 
 const pathSepOption = opt.withDefault(
   opt.option("-p", "--path-sep", opt.string({ metavar: "SEP" }), {
-    description: opt.message`Separator by which the path is split into JSON path segments (default: /)`,
+    description: opt.dedentMessage`
+      Separator by which the path is split into JSON path segments (default: /)`,
   }),
   "/",
 );
@@ -254,23 +254,9 @@ type Options = opt.InferValue<typeof cli>;
 type RewriteOptions = opt.InferValue<typeof rewriteOptions>;
 type FormatOptions = opt.InferValue<typeof formatOptions>;
 
-const prog: opt.Program<"sync", Options> = {
-  parser: cli,
-  metadata: {
-    name: basename(process.argv[1]),
-    version: "1.0.0",
-    brief: opt.message`Command-line tool for JSON with comments (JSONC)`,
-  },
-};
-
 async function main() {
-  const options = opt.run(prog, {
-    help: "option",
-    version: prog.metadata.version,
-    colors: false,
-    aboveError: "usage",
-    /** Completion exposed only as a hidden `--completion` option, which `shcomp` invokes. */
-    completion: { option: { names: ["--completion"], hidden: true } },
+  const options = opt.runProgram(cli, {
+    brief: opt.message`Command-line tool for JSON with comments (JSONC)`,
   });
   opt.configureLogging(options);
   logger.debug("Input", options);
@@ -278,14 +264,7 @@ async function main() {
   try {
     await runCommand(options);
   } catch (err) {
-    // show bare message for expected errors, full details only when very verbose
-    const hideVerbose = options.verbose < 2;
-    logger.logError(err, {
-      hideName: hideVerbose,
-      hideStack: hideVerbose,
-      showData: !hideVerbose,
-    });
-    process.exitCode = 1;
+    opt.handleError(err, options);
   }
 }
 

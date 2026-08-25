@@ -38,47 +38,68 @@ const cli = opt.merge(
   opt.object({
     windowId: opt.optional(
       opt.option("--window-id", opt.integer({ min: 1 }), {
-        description: opt.message`ID of the window to notify about and focus on click. If omitted, try ${VSCODE_WINDOW_ID_ENV} env variable.`,
+        description: opt.dedentMessage`
+          ID of the window to notify about and focus on click.
+          If omitted, try ${VSCODE_WINDOW_ID_ENV} env variable.`,
       }),
     ),
 
     message: opt.optional(
       opt.option("--message", opt.string(), {
-        description: opt.message`Notification message body. If omitted, an auto-generated label based on the agent type and hook event is used. Required when --remote is set.`,
+        description: opt.dedentMessage`
+          Notification message body.
+          If omitted, an auto-generated label based on the agent type and hook event is used.
+          Required when --remote is set.`,
       }),
     ),
     hookName: opt.optional(
       opt.option("--hook-name", opt.string(), {
-        description: opt.message`Name of the agent hook event (e.g. Claude hook event name like "PreToolUse"). When omitted, parsed from hook JSON input on stdin.`,
+        description: opt.dedentMessage`
+          Name of the agent hook event (e.g. Claude hook event name like "PreToolUse").
+          When omitted, parsed from hook JSON input on stdin.`,
       }),
     ),
     agent: opt.optional(
       opt.option("--agent", opt.choice(AGENT_NAMES), {
-        description: opt.message`Which agent produced the hook. Overrides auto-detection based on env vars (CLAUDECODE, CODEX_HOME).`,
+        description: opt.dedentMessage`
+          Which agent produced the hook.
+          Overrides auto-detection based on env vars (CLAUDECODE, CODEX_HOME).`,
       }),
     ),
     async: opt.option("--async", {
-      description: opt.message`Show notification asynchronously (needed for some agents not supporting async hooks)`,
+      description: opt.dedentMessage`
+        Show notification asynchronously
+        (needed for some agents not supporting async hooks)`,
     }),
     logFile: opt.optional(
       opt.option("--log-file", opt.path(), {
-        description: opt.message`Path to log file. Use '-' to force logging to stderr. If omitted, logs to stderr when stderr is a TTY, otherwise to configured file..`,
+        description: opt.dedentMessage`
+          Path to log file.
+          Use '-' to force logging to stderr.
+          If omitted, logs to stderr when stderr is a TTY, otherwise to configured file.`,
       }),
     ),
     sshCommand: opt.optional(
       opt.option("--ssh-command", opt.string(), {
-        description: opt.message`Command to run on the reverse SSH host. Overrides configuration. By default use current binary name.`,
+        description: opt.dedentMessage`
+          Command to run on the reverse SSH host.
+          Overrides configuration.
+          By default use current binary name.`,
       }),
     ),
     remote: opt.option("--remote", {
       description: opt.message`Mark this invocation as the forwarded run on the reverse SSH host.`,
     }),
     forceFallback: opt.option("--force-fallback", {
-      description: opt.message`Skip the SSH reverse-tunnel notification and send a Pushover notification immediately.`,
+      description: opt.dedentMessage`
+        Skip the SSH reverse-tunnel notification
+        and send a Pushover notification immediately.`,
     }),
     cwd: opt.optional(
       opt.option("--cwd", opt.string(), {
-        description: opt.message`Working directory used to derive the notification title (basename) when no target window is available.`,
+        description: opt.dedentMessage`
+          Working directory used to derive the notification title (basename)
+          when no target window is available.`,
       }),
     ),
   }),
@@ -90,30 +111,16 @@ const logger = RootLogger.get();
 
 const config = getConfig(agentHookConfigSpec).agentHook;
 
-const prog: opt.Program<"sync", Options> = {
-  parser: cli,
-  metadata: {
-    name: basename(process.argv[1]),
-    version: "1.0.0",
-    brief: opt.message`Notify when an agent hook fires in an inactive window`,
-  },
-};
-
 async function main() {
-  const options = opt.run(prog, {
-    help: "both",
-    version: prog.metadata.version,
-    colors: false,
-    aboveError: "usage",
-    completion: "option",
+  const options = opt.runProgram(cli, {
+    brief: opt.message`Notify when an agent hook fires in an inactive window`,
   });
 
   try {
     await mainImpl(options);
   } catch (err) {
     // logging falls back to a default handler on first message if none was configured
-    logger.logError(err);
-    process.exitCode = 1;
+    opt.handleError(err, options);
   }
 }
 

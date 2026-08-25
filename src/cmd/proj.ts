@@ -5,13 +5,9 @@
  *   should not be committed to the project's own repository. See {@link Proj} for terminology.
  */
 
-import { basename } from "node:path";
 import { initCliConfig } from "../lib/cli";
-import { RootLogger } from "../lib/logging";
 import { optique as opt } from "../lib/optique-ns";
 import { Proj } from "../lib/proj";
-
-const logger = RootLogger.get();
 
 /** Shared by all commands. */
 const commonOptions = opt.group(
@@ -21,7 +17,9 @@ const commonOptions = opt.group(
     opt.object({
       chdir: opt.optional(
         opt.option("-C", "--chdir", opt.string({ metavar: "CHDIR" }), {
-          description: opt.message`Use directory as user repo root, instead of searching in current directory and its parents`,
+          description: opt.dedentMessage`
+            Use directory as user repo root,
+            instead of searching in current directory and its parents`,
         }),
       ),
     }),
@@ -50,13 +48,17 @@ const initCmd = opt.command(
     action: opt.constant("init"),
     directory: opt.optional(
       opt.argument(opt.string({ metavar: "DIRECTORY" }), {
-        description: opt.message`Directory to create and initialize. By default uses current directory.`,
+        description: opt.dedentMessage`
+          Directory to create and initialize.
+          By default uses current directory.`,
       }),
     ),
   }),
   {
     brief: opt.message`Initialize proj-origin repo`,
-    description: opt.message`Initialize proj-origin repository in current directory or configure existing repository.`,
+    description: opt.dedentMessage`
+      Initialize proj-origin repository in current directory
+      or configure existing repository.`,
   },
 );
 
@@ -71,7 +73,9 @@ const guiOptions = opt.object({
   ),
   guiCommitMsgFile: opt.optional(
     opt.option("--gui-commit-msg-file", opt.string({ metavar: "FILE" }), {
-      description: opt.message`File in proj-clone git dir seeded with a default commit message, overriding the proj.guiCommitMsgFile config property`,
+      description: opt.dedentMessage`
+        File in proj-clone git dir seeded with a default commit message,
+        overriding the proj.guiCommitMsgFile config property`,
     }),
   ),
 });
@@ -79,7 +83,9 @@ const guiOptions = opt.object({
 /** Shared by commands that add or materialize proj files in the working tree. */
 const excludeOption = opt.object({
   exclude: opt.option("--exclude", {
-    description: opt.message`Exclude proj files in the enclosing user repo, so they do not show up as untracked there`,
+    description: opt.dedentMessage`
+      Exclude proj files in the enclosing user repo,
+      so they do not show up as untracked there`,
   }),
 });
 
@@ -97,7 +103,9 @@ const cloneCmd = opt.command(
   ),
   {
     brief: opt.message`Clone proj-origin repo`,
-    description: opt.message`Clone proj-origin repository into the user repo. If proj-clone already present, ask to delete it and create a new one.`,
+    description: opt.dedentMessage`
+      Clone proj-origin repository into the user repo.
+      If proj-clone already present, ask to delete it and create a new one.`,
   },
 );
 
@@ -137,7 +145,9 @@ const syncCmd = opt.command(
   ),
   {
     brief: opt.message`Synchronize proj files with proj-origin repo`,
-    description: opt.message`Full cycle: resolve pending conflicts, review local changes in the GUI tool, pull proj-origin changes, review again and push.`,
+    description: opt.dedentMessage`
+      Full cycle: resolve pending conflicts, review local changes in the GUI tool,
+      pull proj-origin changes, review again and push.`,
   },
 );
 
@@ -157,7 +167,9 @@ const addCmd = opt.command(
   ),
   {
     brief: opt.message`Add files to proj-clone repo`,
-    description: opt.message`Start tracking files in the proj-clone repo, then review and commit them in the GUI tool.`,
+    description: opt.dedentMessage`
+      Start tracking files in the proj-clone repo,
+      then review and commit them in the GUI tool.`,
   },
 );
 
@@ -246,24 +258,10 @@ const cli = opt.merge(
 
 type Options = opt.InferValue<typeof cli>;
 
-const prog: opt.Program<"sync", Options> = {
-  parser: cli,
-  metadata: {
-    name: basename(process.argv[1]),
-    version: "1.0.0",
+async function main() {
+  const options = opt.runProgram(cli, {
     brief: opt.message`Project dotfiles and config files manager`,
     description: opt.message`When no command is given, runs the "sync" command.`,
-  },
-};
-
-async function main() {
-  const options = opt.run(prog, {
-    help: "option",
-    version: prog.metadata.version,
-    colors: false,
-    aboveError: "usage",
-    /** Completion exposed only as a hidden `--completion` option, which `shcomp` invokes. */
-    completion: { option: { names: ["--completion"], hidden: true } },
   });
   opt.configureLogging(options);
 
@@ -271,14 +269,7 @@ async function main() {
     await initCliConfig();
     await runCommand(options);
   } catch (err) {
-    // show bare message for expected errors, full details only when very verbose
-    const hideVerbose = options.verbose < 2;
-    logger.logError(err, {
-      hideName: hideVerbose,
-      hideStack: hideVerbose,
-      showData: !hideVerbose,
-    });
-    process.exitCode = 1;
+    opt.handleError(err, options);
   }
 }
 

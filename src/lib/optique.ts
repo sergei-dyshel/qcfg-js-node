@@ -1,6 +1,7 @@
 import { group, merge, object, or } from "@optique/core/constructs";
 import { message, type Message, type MessageTerm } from "@optique/core/message";
 import { map, multiple, optional, withDefault } from "@optique/core/modifiers";
+import type { Parser } from "@optique/core/parser";
 import {
   argument,
   command,
@@ -10,26 +11,26 @@ import {
   option,
   passThrough,
 } from "@optique/core/primitives";
-import { defineProgram } from "@optique/core/program";
+import type { Program, ProgramMetadata } from "@optique/core/program";
 import { choice, integer, string } from "@optique/core/valueparser";
 import { path, run } from "@optique/run";
 import { dedent } from "@sergei-dyshel/typescript/string";
+import { basename } from "node:path";
 import {
   LogHandler,
-  type LogHandlerOptions,
   LogLevel,
   LogLevels,
+  logError,
   registerLogHandlers,
+  type LogHandlerOptions,
 } from "./logging";
 
 export type { InferValue } from "@optique/core/parser";
-export type { Program } from "@optique/core/program";
 export {
   argument,
   choice,
   command,
   constant,
-  defineProgram,
   flag,
   group,
   integer,
@@ -44,10 +45,12 @@ export {
   or,
   passThrough,
   path,
-  run,
   string,
   withDefault,
 };
+
+/** Version reported by every CLI in the monorepo, none of them is versioned individually. */
+const PROGRAM_VERSION = "1.0.0";
 
 /**
  * Like {@link message} but dedents the template first, see {@link dedent}.
@@ -64,6 +67,30 @@ export function dedentMessage(
   // is computed over the whole template instead of each fragment separately.
   const dedented = dedent(strings.join("\0")).split("\0");
   return message(Object.assign(dedented, { raw: dedented }), ...values);
+}
+
+/**
+ * Create and run parser, with shared defaults applied.
+ *
+ * Always try use this helper instead of calling optique functions directly.
+ */
+export function runProgram<T>(
+  parser: Parser<"sync", T>,
+  metadata: Omit<ProgramMetadata, "name" | "version">,
+): T {
+  const prog: Program<"sync", T> = {
+    parser,
+    // the binary is bundled, so the program name is derived from how it was invoked
+    metadata: { ...metadata, name: basename(process.argv[1]), version: PROGRAM_VERSION },
+  };
+  return run(prog, {
+    help: "option",
+    version: PROGRAM_VERSION,
+    colors: false,
+    aboveError: "usage",
+    /** `shcomp` relies on option to create the completion script */
+    completion: { option: { names: ["--completion"], hidden: true } },
+  });
 }
 
 /** Standard `-v`/`--verbose` integer level option, defaulting to 0. */
@@ -96,4 +123,17 @@ export function configureLogging(
       level: LogLevels.addVerbosity(baseLogLevel, options.verbose),
     }),
   );
+}
+
+/**
+ * Report an error that escaped a CLI's main function and mark the process as failed.
+ *
+ * Expected errors (missing file, wrong directory) are shown as a bare message; the error name, its
+ * stack and any attached data are added only from the second `-v` on. Call it from the `catch` in
+ * `main()` — never exit the process directly.
+ */
+export function handleError(err: unknown, options: { verbose: number }) {
+  const hideVerbose = options.verbose < 2;
+  logError(err, { hideName: hideVerbose, hideStack: hideVerbose, showData: !hideVerbose });
+  process.exitCode = 1;
 }
