@@ -141,6 +141,7 @@ export async function simpleMessage(
     case "closed":
     case "timeout":
       return false;
+    case "replied":
   }
   fail(`Unexpected alerter response`, result);
 }

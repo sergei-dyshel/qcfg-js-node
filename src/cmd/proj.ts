@@ -291,6 +291,9 @@ async function runCommand(options: Options) {
     case "clone":
       await new Proj(projOptions).clone(command.origin, command);
       return;
+    default:
+      // handled below, once the proj-clone repo is located
+      break;
   }
 
   // rest of commands operate on existing proj-clone repo, found in current directory or its parents
