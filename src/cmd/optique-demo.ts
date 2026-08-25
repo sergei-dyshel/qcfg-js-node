@@ -1,3 +1,13 @@
+/**
+ * @file Showcase of optique parser features, not a real tool.
+ *
+ *   Serves purely as a demo, so it deliberately stays outside the monorepo conventions: it imports
+ *   optique directly instead of going through the proxy module, spells out the program metadata and
+ *   run options by hand instead of using the shared helper, and must not import anything else from
+ *   this repository. Keeping it self-contained is the point — every optique feature it demonstrates
+ *   stays visible in this one file instead of being hidden behind a wrapper.
+ */
+
 import { merge, object, or } from "@optique/core/constructs";
 import { message } from "@optique/core/message";
 import { multiple, optional, withDefault } from "@optique/core/modifiers";

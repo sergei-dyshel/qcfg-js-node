@@ -4,8 +4,6 @@ See [docs/commit-message.md](../../../docs/commit-message.md) for shared rules (
 
 ## Scopes for this package
 
-Use the **source filename without extension** as scope:
+Use the **source filename without extension** as scope (e.g. `logging` for `src/lib/logging.ts`).
 
-`git`, `logging`, `filesystem`, `oclif`, `cache`, `subprocess`, `path`, `os`, `async`, `callsites`, `stream`, `ssh`, `terminal`, `config`, `cli`
-
-Also: `qcfg-build` for build tool changes, `proj` for the proj command.
+Also: the command or tool name for changes under `src/cmd/` and `src/tools/`.

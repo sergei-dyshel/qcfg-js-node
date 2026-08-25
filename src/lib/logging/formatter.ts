@@ -170,7 +170,7 @@ export interface LogFormatterOptions extends BaseLogFormatterOptions, SerializeO
 /**
  * Formats only components specific to this logging framework.
  *
- * Standard components like data, level, structured args should be handled by the handler.
+ * Standard components, such as the log level, should be handled by the handler.
  */
 export class BaseLogFormatter implements LogFormatterType {
   /** Can be changed in runtime */

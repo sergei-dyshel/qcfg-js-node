@@ -10,7 +10,7 @@ For monorepo-wide instructions (build system, architecture, conventions), see th
 
 `qcfg-js-node` (`@sergei-dyshel/node`) is the Node.js library layer. It depends on `qcfg-js-typescript` and provides:
 
-- `src/lib/` — Node-specific utilities (filesystem, subprocess, git, logging, path, CLI helpers, config, networking, SSH, etc.). Exported via subpath imports (`@sergei-dyshel/node/git`, `@sergei-dyshel/node/subprocess`, etc.); `src/lib/index.ts` is the `.` entry point.
+- `src/lib/` — Node-specific utilities, one module per topic (subprocess, git, logging and so on). Exported via subpath imports (e.g. `@sergei-dyshel/node/git`); `src/lib/index.ts` is the `.` entry point.
 - `src/tools/` — `qcfg-build` (esbuild-based build tool used by all packages) and `qcfg-resolve-package`. Compile to `dist/tools/` and are declared as `bin` in `package.json`.
 - `src/cmd/` — standalone command scripts and demos.
 - `src/test/` — test files.
@@ -21,7 +21,7 @@ This package bootstraps the monorepo's build system. The `build-prerequisites` t
 
 ## `config.schema.json` is auto-generated
 
-The checked-in `config.schema.json` at the package root is regenerated from the zod-based config specs (`agentHookConfigSpec`, `sygConfigSpec`, `projConfigSpec`, etc. aggregated in [src/lib/config-tools.ts](src/lib/config-tools.ts)) by the `gen-config-schema` mise task, which runs as part of `build` (and therefore `release`). When adding or modifying properties in these specs, **do not edit `config.schema.json` by hand** — run `release` (or `release-all`) and commit the regenerated file alongside your source changes.
+The checked-in `config.schema.json` at the package root is regenerated from the zod-based config specs (e.g. `projConfigSpec`, all aggregated in [src/lib/config-tools.ts](src/lib/config-tools.ts)) by the `gen-config-schema` mise task, which runs as part of `build` (and therefore `release`). When adding or modifying properties in these specs, **do not edit `config.schema.json` by hand** — run `release` (or `release-all`) and commit the regenerated file alongside your source changes.
 
 ## Adding new code
 
@@ -34,7 +34,7 @@ The checked-in `config.schema.json` at the package root is regenerated from the 
 
 Rules for executable commands in `src/cmd/` (see the repo-layout section in the root AGENTS.md for the single-file vs folder structure):
 
-- **Call `initCliConfig()` (from `src/lib/cli.ts`) early in `main()`**, before using any config-backed lib module (`TempDirectory`, `getConfig`-based specs, etc.). Without it those modules fail at runtime with `AssertionError: Config provider not set` — this is not caught at compile time.
+- **Call `initCliConfig()` (from `src/lib/cli.ts`) early in `main()`**, before using any config-backed lib module (e.g. `TempDirectory`). Without it those modules fail at runtime with `AssertionError: Config provider not set` — this is not caught at compile time.
 - **Prefer `Git.Instance` methods over free `Git.*` functions.** Create one instance per command (e.g. `const git = new Git.Instance(...)`) so common options (logging, cwd) are configured in one place and automatically apply to every git call.
 
 ### Choosing a CLI parsing framework: optique vs oclif
@@ -42,8 +42,8 @@ Rules for executable commands in `src/cmd/` (see the repo-layout section in the 
 This package owns two CLI parsing frameworks; the choice applies to CLIs in any package:
 
 - **When adding a new standalone command, ask the user which framework to use** — do not pick one by default.
-- **Existing CLIs keep their framework** (`qcfg-build`, `syg`, the `SergeiJsTools` commands are oclif; `agent-hook`, `gita`, `proj` are optique) — do not mix parsers within one CLI.
-- Trade-off in brief: [optique](https://optique.dev/) is a combinator-style parser where everything is a value — it shines when the option structure benefits from type-driven composition (unions of option sets, reusable groups). [oclif](https://oclif.io/) is class/decorator-based with a runtime command registry.
+- **Existing CLIs keep their framework** (`qcfg-build` is oclif and `proj` is optique, for example) — do not mix parsers within one CLI. Check the imports of the CLI you are editing rather than guessing.
+- Trade-off in brief: [optique](https://optique.dev/) is a combinator-style parser where everything is a value — it shines when the option structure benefits from type-driven composition (e.g. unions of alternative option sets). [oclif](https://oclif.io/) is class/decorator-based with a runtime command registry.
 
 ## optique commands
 
@@ -51,7 +51,7 @@ This package owns two CLI parsing frameworks; the choice applies to CLIs in any 
 
 ## oclif commands
 
-[src/lib/oclif.ts](src/lib/oclif.ts) wraps [oclif](https://oclif.io/) and is the basis for the multi-subcommand CLIs in this monorepo (`qcfg-build`, and the tools in `SergeiJsTools`). **Read [docs/oclif.md](docs/oclif.md) before adding or restructuring any oclif command class** — it covers sharing flags across subcommands via `baseFlags`, the class-layering convention, flag-combination validation, and how to verify commands by running the built binary. Several common mistakes there are invisible to both the type checker and the linter.
+[src/lib/oclif.ts](src/lib/oclif.ts) wraps [oclif](https://oclif.io/) and is the basis for the multi-subcommand CLIs in this monorepo (e.g. `qcfg-build` and the tools in `SergeiJsTools`). **Read [docs/oclif.md](docs/oclif.md) before adding or restructuring any oclif command class** — it covers sharing flags across subcommands via `baseFlags`, the class-layering convention, flag-combination validation, and how to verify commands by running the built binary. Several common mistakes there are invisible to both the type checker and the linter.
 
 ## qcfg-build usage notes
 

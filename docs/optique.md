@@ -2,19 +2,19 @@
 
 Knowledge file for the [optique](https://optique.dev/) proxy module in [src/lib/optique.ts](../src/lib/optique.ts). Read this before writing or modifying any CLI that uses optique for command-line parsing.
 
-optique is a combinator-style parser: the CLI is built by composing small parsers (`object`, `option`, `flag`, `argument`, `or`, `merge`, ...) and the options type is **inferred** from the composition (`opt.InferValue<typeof cli>`). There are no classes and no decorators — contrast with the [oclif wrapper](oclif.md). For choosing between the two frameworks, see `Choosing a CLI parsing framework` in this package's [AGENTS.md](../AGENTS.md).
+optique is a combinator-style parser: the CLI is built by composing small parsers and the options type is **inferred** from the composition (`opt.InferValue<typeof cli>`). There are no classes and no decorators — contrast with the [oclif wrapper](oclif.md). For choosing between the two frameworks, see `Choosing a CLI parsing framework` in this package's [AGENTS.md](../AGENTS.md).
 
-**Last resort — official optique guide:** if some knowledge is missing here and cannot be deduced from the repository code, consult [optique-official.md](optique-official.md) (a snapshot of the official optique documentation). Unlike oclif, optique is used almost as-is — the proxy module only re-exports symbols and adds the `verbose`/`configureLogging` helpers — so the official guide applies directly, subject to the monorepo conventions documented in this file (proxy imports, `colors: false`, error handling).
+**Last resort — official optique guide:** if some knowledge is missing here and cannot be deduced from the repository code, consult [optique-official.md](optique-official.md) (a snapshot of the official optique documentation). Unlike oclif, optique is used almost as-is — the proxy module only re-exports symbols and adds a handful of monorepo-specific helpers — so the official guide applies directly, subject to the monorepo conventions documented in this file (proxy imports, `runProgram`, error handling).
 
 **Never modify [optique-official.md](optique-official.md)** (unless explicitly asked to) — it is a verbatim snapshot of upstream documentation, not a place for monorepo knowledge. Any optique insight gained during a session (new gotchas, verified behaviors) belongs in **this file** instead.
 
 Reference CLIs to copy from:
 
-- [src/cmd/agent-hook/main.ts](../src/cmd/agent-hook/main.ts) — canonical flags-only command: `opt.verbose` + `opt.configureLogging`, optional options, choices, program setup, error handling.
+- [src/cmd/agent-hook/main.ts](../src/cmd/agent-hook/main.ts) — canonical flags-only command: no subcommands, just program setup, options and error handling. The only CLI not calling `opt.configureLogging` — it configures file logging itself.
 - [src/cmd/gita.ts](../src/cmd/gita.ts) — nested subcommands (`gita rebase reword ...`) with `action: opt.constant(...)` discriminators and a `switch` dispatch.
-- [src/cmd/proj.ts](../src/cmd/proj.ts) — many flat subcommands (14) sharing one option group, a `constant`-only branch acting as default command, wrapper subcommands using `opt.passThrough`, and verbosity-aware error formatting.
+- [src/cmd/proj.ts](../src/cmd/proj.ts) — many flat subcommands (14) sharing one option group, a `constant`-only branch acting as default command, and wrapper subcommands using `opt.passThrough`.
 - `vscode-qcfg/src/cmd/vscode-qcfg-cli.ts` — largest optique CLI: reusable option groups shared between subcommands, `opt.or` unions of alternative option sets, per-subcommand `InferValue` types, class-based dispatch.
-- [src/cmd/optique-demo.ts](../src/cmd/optique-demo.ts) — feature showcase (not a real tool): `withDefault`, `multiple`, negated boolean flags, deeply nested subcommands.
+- [src/cmd/optique-demo.ts](../src/cmd/optique-demo.ts) — feature showcase (not a real tool) for combinators the real CLIs do not exercise, e.g. deeply nested subcommands. Deliberately exempt from the conventions below — it imports optique directly, spells out the program by hand and must not import anything else from this repository, so every feature it demonstrates stays visible in that one file. Do not "fix" it to use the proxy or `opt.runProgram`.
 
 ## The proxy module
 
@@ -29,8 +29,10 @@ import { optique as opt } from "@sergei-dyshel/node";
 
 The proxy re-exports only the subset of optique actually used in the monorepo, not the whole API — its `import` + `export` block is the authoritative list. A symbol missing from `opt.` therefore means "not needed so far", not "unsupported". On top of the re-exports it adds monorepo-specific helpers:
 
+- **`opt.runProgram(parser, metadata)`** — assembles the program and runs it on the process command line with all the shared conventions applied; see `Program boilerplate` below.
 - **`opt.verbose`** — standard repeatable `-v`/`--verbose` option group producing `{ verbose: number }` (0 when not given).
-- **`opt.configureLogging(options, loggingOptions?)`** — wires `options.verbose` into the logging framework; call it immediately after `opt.run(...)`.
+- **`opt.configureLogging(options, loggingOptions?)`** — wires `options.verbose` into the logging framework; call it immediately after `opt.runProgram(...)`.
+- **`opt.handleError(err, options)`** — the terminal error handler: logs the error verbosity-aware and sets `process.exitCode = 1`. Call it from the `catch` in `main()`.
 
 When a new optique symbol is needed, add it to the proxy's `import` + `export` block in `optique.ts` — do not import it directly in the consumer.
 
@@ -46,46 +48,44 @@ const cli = opt.merge(
 
 type Options = opt.InferValue<typeof cli>;
 
-const prog: opt.Program<"sync", Options> = {
-  parser: cli,
-  metadata: {
-    name: basename(process.argv[1]),
-    version: "1.0.0",
-    brief: opt.message`One-line tool description`,
-  },
-};
-
 async function main() {
-  const options = opt.run(prog, {
-    help: "both", // both --help flag and `help` command
-    version: prog.metadata.version,
-    colors: false, // convention: colored output clashes with user themes
-    aboveError: "usage", // show usage on parse errors
+  const options = opt.runProgram(cli, {
+    brief: opt.message`One-line tool description`,
+    description: opt.message`Longer text shown under the usage line.`,
   });
   opt.configureLogging(options);
 
   try {
     // ...actual work
   } catch (err) {
-    logger.logError(err);
-    process.exitCode = 1; // graceful exit — never process.exit()
+    opt.handleError(err, options);
   }
 }
 
-void main();
+await main();
 ```
 
-Conventions baked into this snippet:
+**Never build the program or call `run` by hand** — `opt.runProgram` does both, baking in the conventions shared by every CLI here so that none of them is repeated (or accidentally diverges) at the call site:
 
-- `name: basename(process.argv[1])` — the binary is bundled, so the program name is derived from how it was invoked.
-- **Always pass `colors: false`** to `opt.run`.
-- **Errors**: catch in `main()`, log via `logger.logError(err)`, set `process.exitCode = 1` and return — never `process.exit()` (see root `AGENTS.md`).
+- program name from `basename(process.argv[1])` — the binary is bundled, so the name follows how it was invoked
+- one version, `"1.0.0"`, for every CLI (none of them is versioned individually), exposed as `--version`
+- help only as `--help`, never as a `help` subcommand — a subcommand token would compete with default-command branches and greedy `passThrough` wrappers
+- `colors: false` — colored output clashes with user themes
+- `aboveError: "usage"` — parse errors are preceded by the usage line
+- completion only as a **hidden** `--completion` option, which is the form `shcomp` invokes (`<cmd> --completion zsh`); a `completion` subcommand instead of the option makes the CLI ungeneratable by `shcomp`
+
+Only the metadata differs per CLI — optique's `ProgramMetadata` minus `name`/`version`. Because the run options are fixed, optique's own `run` and the symbols for building a program by hand are intentionally **not** re-exported by the proxy; a CLI that genuinely needs raw run options (async parser, source contexts, custom exit code) has to re-add them deliberately. `runProgram` handles sync parsers only, which is all of them today.
+
+What stays per-CLI boilerplate:
+
+- **Logging**: call `opt.configureLogging(options)` right after `runProgram`.
+- **Errors**: wrap the body of `main()` in a `try` and hand anything that escapes to `opt.handleError(err, options)` — never `process.exit()` (see root `AGENTS.md`), and never format the error yourself, so every CLI reports failures identically.
 - Call `initCliConfig()` (or `initCliConfigAmzn()`) inside the `try` before using config-backed lib modules.
 
 ## Declaring options
 
 - Every user-visible description is an `opt.message` template literal: ``description: opt.message`Port number` ``.
-  m- **Long descriptions use `opt.dedentMessage`**, which dedents the template before building the message. Prettier can not break template literals, so a multi-sentence `opt.message` leaves a line far over the 100-column limit (one `jsonc` description reached 259). `dedentMessage` lets the text be written as an indented block with one sentence per line (break at a clause when a single sentence still does not fit), keeping the source within the limit. Substituted terms (`optionName(...)`, nested messages) survive, escapes are processed exactly as by `message`, and optique renders the newlines as spaces — the rendered help is identical to the one-line form.
+- **Long descriptions use `opt.dedentMessage`**, which dedents the template before building the message. Prettier can not break template literals, so a multi-sentence `opt.message` leaves a line far over the 100-column limit (one `jsonc` description reached 259). `dedentMessage` lets the text be written as an indented block with one sentence per line (break at a clause when a single sentence still does not fit), keeping the source within the limit. Substituted terms (`optionName(...)`, nested messages) survive, escapes are processed exactly as by `message`, and optique renders the newlines as spaces — the rendered help is identical to the one-line form.
 - **Boolean option (most common)**: plain `opt.option("--remote", {...})` _without_ a value parser — `false` when absent, never fails; no `optional()` wrapper needed. Use `opt.flag` only when the flag is _required_ (parsing fails when absent) — e.g. as a member of an `opt.or` union of alternative option sets; `opt.optional(opt.flag(...))` yields `true | undefined` when "not given" must be distinguishable from `false`.
 - **Negatable boolean pair** (`--log` / `--no-log`): `opt.negatableFlag({ positive: ["-l", "--log"], negative: "--no-log" }, {...})` — renders as one help entry, errors on `--log --no-log` conflict. Wrap in `optional()` or `withDefault(..., () => lazyDefault())` since it is required by itself. Note: `withDefault(option("--watch"), true)` can never be turned off — this is exactly the case for `negatableFlag`.
 - **Three-way boolean** (`true` / `false` / "user didn't say"): `opt.optional(opt.negatableFlag({ positive: ["-y", "--yes"], negative: ["-n", "--no"] }, {...}))` — infers `boolean | undefined`, so the two explicit answers stay distinguishable from the absent flag. This is the shape to use when the unset case has its own behavior rather than being a synonym for `false` (e.g. `proj`'s `--yes`/`--no`: confirm, refuse, or prompt). Both spellings may be short options, and giving both still errors as a conflict.
@@ -123,7 +123,7 @@ switch (options.command.action) {
 - **Nesting**: a `command` body can itself be `opt.object("Commands", { command: opt.or(...) })` — see `gita rebase reword`. TypeScript narrows the union at each `switch` level.
 - **Default command** (run something when no subcommand is given): add a last `opt.or` branch that is a plain `opt.object` with only a discriminator — `opt.object({ action: opt.constant("defaultStatus") })`. It consumes nothing, so it matches when no command token is present, and global options still parse (`proj -y -vv` → default branch). Dispatch it in the same `switch`, usually falling through to the explicit command's case. There is no oclif-style `defaultCommand` option; unlike oclif this also documents itself in the usage line as a bare alternative.
 - **Wrapper subcommands** (forward the rest of the command line to another tool): `args: opt.passThrough({ format: "greedy" })` inside the command body, plus `usageLine: [{ type: "ellipsis" }]` in the metadata — this is optique's equivalent of the oclif wrapper's `restArgs()`. Greedy capture takes **all** remaining tokens, including ones that look like the CLI's own options (`proj git log -v` puts `-v` in `args`, not in `verbose`), so global options must be given **before** the subcommand. `passThrough` returns `readonly string[]`, so downstream signatures should accept `readonly string[]` (or spread into a mutable copy).
-- **Shared option groups**: define an `opt.object` once and `opt.merge` it into several commands (`buildOptions` in the demo; `specificOrAllInstance` in `vscode-qcfg-cli`).
+- **Shared option groups**: define an `opt.object` once and `opt.merge` it into several commands (see for example `specificOrAllInstance` in `vscode-qcfg-cli`).
 - **Alternative option sets**: `opt.or` of several small objects each with its own `type: opt.constant(...)` discriminator models "exactly one of these ways to select a target" (`allOption` / `portOption` / `pathOption` in `vscode-qcfg-cli`); include a `constant(undefined)` member to make the whole group optional.
 - **Per-subcommand types for handlers**: `opt.InferValue<typeof identifyCommand>` gives the narrowed options type of a single subcommand — use it to type handler method parameters instead of re-deriving from the top-level union.
 - **One option required only when another is given** (`jsonc --inplace` requires `--input`, while `--input` alone is optional): `opt.or` of two branches, **permissive first**, with the whole `or` wrapped in `opt.withDefault` — the permissive branch keeps the option `opt.optional(...)` and pins the gating flag with `opt.constant(false)`, the strict branch declares both as required (`opt.flag` + the bare option), and the `withDefault` value is the all-absent case. See `rewriteOptions` in [src/cmd/jsonc.ts](../src/cmd/jsonc.ts). Both parts are load-bearing:
@@ -148,7 +148,7 @@ Condensed from the official guide's pitfalls chapter; each verified relevant to 
 - **Value-parser surprises**: `integer()` accepts decimal only (no hex/scientific); a _positional_ negative number looks like an option — users need `--` before it; bundled short flags (`-abc`) work only for value-less booleans; `--verbose=true` fails for a value-less option.
 - **Value-parser validation is unconditional**, so it can not depend on another option: `opt.path({ mustExist: true })` rejects a missing file before any of your code runs, which makes a `--create`-style flag that tolerates a missing file impossible to honor. Options that another flag may relax must be validated when used — drop `mustExist` and `check()` existence at the point of reading (see `readInput` in [src/cmd/jsonc.ts](../src/cmd/jsonc.ts)). The trade-off is losing the usage line that accompanies parse errors, for every command sharing the option.
 - **Combinator arity is capped at 15 arguments** for `or()`/`merge()` type inference — split into nested groups beyond that. `proj` sits exactly at the cap (14 subcommands + a default branch) and infers correctly; adding a 16th branch requires nesting.
-- **`opt.run` does not format thrown errors** — unlike the oclif wrapper's `catch`, nothing is verbosity-aware for free. Pass `hideName`/`hideStack`/`showData` to `logger.logError` based on `options.verbose` (see `proj`), otherwise every expected error (missing file, wrong directory) prints a full stack trace.
+- **`opt.runProgram` does not format thrown errors** — it only parses the command line, so unlike the oclif wrapper there is no base-class `catch` doing it for you. Without an explicit `try`/`catch` calling `opt.handleError`, every expected error (missing file, wrong directory) surfaces as an unhandled rejection with a full stack trace.
 
 ## Verifying commands
 

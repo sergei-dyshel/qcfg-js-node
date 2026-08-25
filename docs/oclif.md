@@ -8,7 +8,7 @@ This file documents conventions and non-obvious mechanics only — it is not a s
 
 **Never modify [oclif-official.md](oclif-official.md)** (unless explicitly asked to) — it is a verbatim snapshot of upstream documentation, not a place for monorepo knowledge. Any oclif insight gained during a session (new gotchas, verified behaviors, divergences from the official guide) belongs in **this file** instead.
 
-Reference CLIs to copy from: [src/cmd/syg.ts](../src/cmd/syg.ts) (largest single-file CLI: topics, aliases, `restArgs`, default command), [src/tools/qcfg-build.ts](../src/tools/qcfg-build.ts) (root `baseFlags`, `strict = false`), `SergeiJsTools/src/cmd/` (`rio`, `ebs-cw`, `igraph` — folder-based CLIs with commands split across files; `critic` — intermediate abstract class sharing flags and `run()`).
+Reference CLIs to copy from: [src/cmd/syg.ts](../src/cmd/syg.ts) (largest single-file CLI: topics, aliases, `restArgs`, default command), [src/tools/qcfg-build.ts](../src/tools/qcfg-build.ts) (root `baseFlags`, `strict = false`), `SergeiJsTools/src/cmd/` (for example `rio` — folder-based CLI with commands split across files; `critic` — intermediate abstract class sharing flags and `run()`).
 
 ## Entry-point boilerplate
 
@@ -37,16 +37,16 @@ Commands are declared with the `@command()` class decorator (not oclif's file-ba
 - `@command(["remote", "add"])` — multi-component name; renders as `mycli remote add` (topic separator is a space). Add the topic (`remote`) to `runCli`'s `topics` with a description. **Known bug (see decorator JSDoc): multi-component names don't work with `aliases`.**
 - `@command("oclif", { parent: GenCommand })` — nests under another command class as parent.
 - `static override aliases = ["remote:remove"]` — alias components separated by `:`. Aliases are hidden from root help.
-- Exporting the decorated class is **not** required — registration happens via the decorator when the module is evaluated (e.g. `GenCommand` in `shcomp.ts` and `ReviewCommand` in `rio/review.ts` are module-private). Export a command class only when something else imports it (as a `parent`, `defaultCommand`, or for `alt`-style references).
+- Exporting the decorated class is **not** required — registration happens via the decorator when the module is evaluated (e.g. `GenCommand` in `shcomp.ts` is module-private). Export a command class only when something else imports it (as a `parent`, `defaultCommand`, or for `alt`-style references).
 
 ## Flags and args essentials
 
 - **Use `flagsInput({...})` / `argsInput({...})` wrappers** for every `static flags` / `static args` / `static baseFlags` definition — they pin the correct input type so `CommandFlags`/`CommandArgs` inference works.
-- **Use the local `Flags` namespace, not raw oclif flags.** It re-exports oclif's flags plus fixes and helpers: `Flags.boolean` (correctly infers `boolean` vs `boolean | undefined`, auto-`allowNo` for default-true flags), `Flags.count` (repeatable `-vvv`; **`undefined` when not given at all**, not 0), and prepackaged common flags `Flags.verbose()`, `Flags.force()`, `Flags.yes()`, `Flags.chdir()` — spread them into flag definitions (`...Flags.yes()`).
+- **Use the local `Flags` namespace, not raw oclif flags.** It re-exports oclif's flags plus fixes and helpers: `Flags.boolean` (correctly infers `boolean` vs `boolean | undefined`, auto-`allowNo` for default-true flags), `Flags.count` (repeatable `-vvv`; **`undefined` when not given at all**, not 0), and prepackaged common flags, spread into flag definitions (e.g. `...Flags.yes()`).
 - **camelCase in code, kebab-case on the CLI — automatic.** Declare `dryRun` in `flags`; the parser exposes `--dry-run` to users and `this.flags.dryRun` in code. Never write kebab-case keys in flag/arg definitions.
 - **Variadic positional input has two mechanisms:**
   - `static override strict = false` — everything lands in `this.argv` (typical for "list of names" commands). The declared args still document usage/help; iterate `this.argv` in `run()`.
-  - `...restArgs({ name: "CMD", required: true })` — for "wrapper" commands (`syg exec`, `qcfg-build run`) where parsing must stop at the first unknown token or `--` and pass the remainder through verbatim in `this.argv`. Must be last in `args`; incompatible with `strict = false`.
+  - `...restArgs({ name: "CMD", required: true })` — for "wrapper" commands (e.g. `qcfg-build run`) where parsing must stop at the first unknown token or `--` and pass the remainder through verbatim in `this.argv`. Must be last in `args`; incompatible with `strict = false`.
 - `enableJsonFlag` and oclif hooks (`addHook`) exist but are currently unused in the monorepo — prefer an explicit `json: Flags.boolean(...)` flag (see `critic.ts`) over `enableJsonFlag`.
 
 ## Sharing flags across subcommands
@@ -99,7 +99,7 @@ Rules:
 
 A typical multi-subcommand CLI has two or three class layers:
 
-1. **`RootCommand`** (abstract, extends `BaseCommandWithVerbosity`) — per-invocation setup shared by _every_ subcommand: creating service clients in `init()`, calling `initCliConfig*()`, installing terminate handlers. Also the place for globally applicable flags (`Flags.yes()`, `Flags.chdir()`).
+1. **`RootCommand`** (abstract, extends `BaseCommandWithVerbosity`) — per-invocation setup shared by _every_ subcommand: creating service clients in `init()`, calling `initCliConfig*()`, installing terminate handlers. Also the place for globally applicable flags (e.g. `Flags.chdir()`).
 2. **Optional intermediate abstract class(es)** — shared flags plus shared `run()` for a _family_ of subcommands (see above).
 3. **Concrete `@command("...")` classes** — one per subcommand.
 

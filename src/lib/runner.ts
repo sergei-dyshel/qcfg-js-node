@@ -1,9 +1,9 @@
 /**
  * @file Runner - generic abstractions for executing a command.
  *
- *   Defines the universal "command + options + result" shape shared by every concrete runner (local
- *   subprocess, VSCode task, SSH, etc.). Concrete implementations live in their own files (e.g.
- *   `subprocess.ts` for local processes) and depend on this module — never the other way around.
+ *   Defines the universal "command + options + result" shape shared by every concrete runner.
+ *   Concrete implementations live in their own files (e.g. `subprocess.ts` for local processes) and
+ *   depend on this module — never the other way around.
  */
 
 import { assert, causedByReason } from "@sergei-dyshel/typescript/error";
@@ -52,8 +52,8 @@ export interface RunCheckOptions {
 /**
  * Universal options for running a command, regardless of where it runs.
  *
- * Covers local subprocess, VSCode task, SSH, and similar runners. Each concrete runner is expected
- * to honor these fields and add its own options.
+ * Covers every concrete runner, such as a local subprocess. Each of them is expected to honor these
+ * fields and add its own options.
  */
 export interface RunOptions extends RunCheckOptions {
   /** Working directory in which to run the command. */

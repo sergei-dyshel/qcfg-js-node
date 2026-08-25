@@ -2,10 +2,10 @@
  * @file Maintains synchronized copies of project-local dotfiles and config files.
  *
  *   Files that must live inside a project directory but should not be committed to the project's own
- *   repository (editor settings, local scripts, agent instructions) are tracked in a separate git
- *   repository sharing the project's working tree. That repository is a clone of a central one, so
- *   the same set of files can be pulled into every checkout of the project and changes made in one
- *   checkout can be pushed back and picked up by the others.
+ *   repository (e.g. editor settings) are tracked in a separate git repository sharing the
+ *   project's working tree. That repository is a clone of a central one, so the same set of files
+ *   can be pulled into every checkout of the project and changes made in one checkout can be pushed
+ *   back and picked up by the others.
  *
  *   Terminology used throughout this module and the `proj` CLI:
  *
