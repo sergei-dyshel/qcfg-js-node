@@ -10,7 +10,7 @@ export class GlobalLock {
   private locking?: ReturnType<typeof lockfile.lock>;
   private releasing?: Promise<void>;
 
-  constructor(private logger?: Logger) {}
+  constructor(private readonly logger?: Logger) {}
 
   /**
    * Run function while locked.

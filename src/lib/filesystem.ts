@@ -190,9 +190,9 @@ export class PathWatcher implements DisposableLike {
   private watcher!: fs.FSWatcher;
 
   constructor(
-    private path: string,
-    private callback: fs.WatchListener<string>,
-    private options?: fs.WatchOptionsWithStringEncoding,
+    private readonly path: string,
+    private readonly callback: fs.WatchListener<string>,
+    private readonly options?: fs.WatchOptionsWithStringEncoding,
   ) {
     this.watcher = fs.watch(this.path, this.options, this.cb.bind(this));
   }

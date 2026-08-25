@@ -185,7 +185,7 @@ export namespace AsyncContext {
  * Adding/removing element in parent automatically propagates to children.
  */
 class HierarchicalSet<T> implements ReadonlySetLike<T> {
-  private selfKeys = new Set<T>();
+  private readonly selfKeys = new Set<T>();
 
   constructor(private readonly parent?: HierarchicalSet<T>) {}
 

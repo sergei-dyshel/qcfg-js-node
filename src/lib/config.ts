@@ -120,7 +120,7 @@ export interface ConfigProvider {
  * Configuration provider that reads from a data object
  */
 export class ConfigData implements ConfigProvider {
-  constructor(private data: any) {}
+  constructor(private readonly data: any) {}
 
   getValues(key: string) {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-member-access
@@ -133,7 +133,7 @@ export class ConfigData implements ConfigProvider {
  * Configuration provider that combines multiple providers
  */
 class MultiConfig implements ConfigProvider {
-  constructor(private providers: ConfigProvider[]) {}
+  constructor(private readonly providers: ConfigProvider[]) {}
 
   getValues(key: string, cwd?: string) {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-return

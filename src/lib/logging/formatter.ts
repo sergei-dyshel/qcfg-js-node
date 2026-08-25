@@ -199,7 +199,7 @@ export class LogFormatter extends BaseLogFormatter {
   declare options?: LogFormatterOptions;
   declare template?: LogFormatTemplate<LogFormatOptions>;
 
-  private serialize?: LogSerialize;
+  private readonly serialize?: LogSerialize;
 
   constructor(options?: LogFormatterOptions) {
     super(options);

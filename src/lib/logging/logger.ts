@@ -49,7 +49,7 @@ export class Logger {
   readonly parent?: Logger;
   level?: LogLevel;
 
-  constructor(private options?: LoggerOptions) {
+  constructor(private readonly options?: LoggerOptions) {
     this.level = options?.level;
     this.parent = options?.parent;
   }

@@ -6,7 +6,7 @@ export class RootLogger extends Logger {
     super();
   }
 
-  private static theLogger = new RootLogger();
+  private static readonly theLogger = new RootLogger();
   static get() {
     return RootLogger.theLogger;
   }

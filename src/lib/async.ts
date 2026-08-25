@@ -13,12 +13,12 @@ export async function waitForever() {
 }
 
 export class AsyncRequestCoalescer<T, R> {
-  private queue: Entry<T, R>[] = [];
+  private readonly queue: Entry<T, R>[] = [];
   private timeout?: NodeJS.Timeout;
 
   constructor(
-    private periodMs: number,
-    private coalese: (_: T[]) => Promise<R[]>,
+    private readonly periodMs: number,
+    private readonly coalese: (_: T[]) => Promise<R[]>,
   ) {}
 
   async request(value: T): Promise<R> {
