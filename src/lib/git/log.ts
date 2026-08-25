@@ -2,7 +2,7 @@ import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
 import { assert } from "@sergei-dyshel/typescript/error";
 import { pick } from "@sergei-dyshel/typescript/object";
 import { removeSuffix } from "@sergei-dyshel/typescript/string";
-import * as Cmd from "../cmdline-builder";
+import { Cmd } from "../cmdline-builder-ns";
 import { type RunOptions, noCheck, runCommand, withOutErr } from "./common";
 
 type ParseFieldNames = keyof typeof LOG_FORMAT_FOR_PARSE;

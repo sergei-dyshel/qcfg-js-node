@@ -121,7 +121,7 @@ export interface ErrorResponse {
   errors?: string[];
 }
 
-export const pushoverConfigSpec = section({
+export const configSpec = section({
   pushover: section({
     token: property({
       schema: zod.string().min(1),
@@ -199,7 +199,7 @@ type Payload = Record<string, number | string | undefined>;
 
 const MESSAGE_ENDPOINT = "https://api.pushover.net/1/messages.json";
 
-const config = getConfig(pushoverConfigSpec).pushover;
+const config = getConfig(configSpec).pushover;
 
 /**
  * Check if Pushover is configured by user

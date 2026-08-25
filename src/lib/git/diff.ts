@@ -1,7 +1,7 @@
 import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
 import { assert, assertNotNull } from "@sergei-dyshel/typescript/error";
 import type { ValueOf } from "@sergei-dyshel/typescript/types";
-import * as Cmd from "../cmdline-builder";
+import { Cmd } from "../cmdline-builder-ns";
 import { Error, type RunOptions, runCommand, splitOutput, withOut } from "./common";
 
 export interface NumStat {

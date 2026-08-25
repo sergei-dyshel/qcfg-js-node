@@ -81,7 +81,7 @@ export interface RunOptions extends RunCheckOptions {
  * Base class for results of running a command.
  *
  * Holds the exit-code-checking logic shared between concrete result types (e.g.
- * `subprocess.SubprocessRunResult` and remote/SSH/task variants). Subclasses provide the
+ * `Subprocess.RunResult` and remote/SSH/task variants). Subclasses provide the
  * implementation-specific data (such as stdout/stderr capture and signal handling).
  */
 export abstract class RunResult {
@@ -145,7 +145,7 @@ export abstract class RunResult {
 /**
  * Error thrown when {@link RunResult.check} detects a failed exit.
  *
- * Wraps the {@link RunResult} that produced it; subclasses (e.g. `SubprocessRunError`) may enrich
+ * Wraps the {@link RunResult} that produced it; subclasses (e.g. `Subprocess.RunError`) may enrich
  * the message with implementation- specific details.
  */
 export class RunError extends Error {

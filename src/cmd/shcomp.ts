@@ -29,7 +29,7 @@ import {
   runCli,
 } from "../lib/oclif";
 import { pathJoin, which } from "../lib/path";
-import { run } from "../lib/subprocess";
+import { Subprocess } from "../lib/subprocess-ns";
 export { allOclifCommands, OclifHelp };
 
 const ENV_PREFIX = "QCFG_SHCOMP_";
@@ -309,7 +309,10 @@ class Generator {
   async generateOclif() {
     await this.searchInPath();
     const setup = (
-      await run([this.command, "autocomplete", "script", "zsh"], { check: true, stdout: "pipe" })
+      await Subprocess.run([this.command, "autocomplete", "script", "zsh"], {
+        check: true,
+        stdout: "pipe",
+      })
     ).stdout!;
     // output will look like:
     // SHCOMP_GEN_AC_ZSH_SETUP_PATH=/Users/sergei/Library/Caches/shcomp/autocomplete/zsh_setup && test -f $SHCOMP_GEN_AC_ZSH_SETUP_PATH && source $SHCOMP_GEN_AC_ZSH_SETUP_PATH; # shcomp autocomplete scriptetup
@@ -317,7 +320,7 @@ class Generator {
     assertNotNull(match, "Could not find autocomplete script path in output: " + setup);
 
     // this actually creates the script
-    await run([this.command, "autocomplete", "create"], { check: true });
+    await Subprocess.run([this.command, "autocomplete", "create"], { check: true });
 
     const srcPath = pathJoin(dirname(match[1]), "functions", "zsh", this.scriptName);
     this.logger.debug(`Completion script should have been written to ${srcPath}`);
@@ -382,7 +385,7 @@ class Generator {
     await this.searchInPath();
 
     const generatedScript = (
-      await run([this.command, "--completion", "zsh"], { check: true, stdout: "pipe" })
+      await Subprocess.run([this.command, "--completion", "zsh"], { check: true, stdout: "pipe" })
     ).stdout!;
 
     const updated = await this.writeGenerated(generatedScript);

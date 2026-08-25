@@ -10,7 +10,7 @@ import { assert } from "@sergei-dyshel/typescript/error";
 import { omit } from "@sergei-dyshel/typescript/object";
 import type { Awaitable } from "@sergei-dyshel/typescript/types";
 import { join, resolve } from "node:path";
-import * as Cmd from "../cmdline-builder";
+import { Cmd } from "../cmdline-builder-ns";
 import { exists } from "../filesystem";
 import { Error, HEAD, logByDefault, pickRunOptions, runCommand, type RunOptions } from "./common";
 import { Editor } from "./editor";

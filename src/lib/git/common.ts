@@ -3,7 +3,7 @@ import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
 import { LoggableError, assert } from "@sergei-dyshel/typescript/error";
 import { pick } from "@sergei-dyshel/typescript/object";
 import type { Arrayable } from "@sergei-dyshel/typescript/types";
-import * as Cmd from "../cmdline-builder";
+import { Cmd } from "../cmdline-builder-ns";
 import {
   logRun,
   type Command,
@@ -93,7 +93,7 @@ export type RunOptions = CommonOptions & {
   runner?: Runner;
 
   /** Options forwarded to the underlying subprocess runner (cwd, env, stdio, etc.). */
-  run?: Subprocess.SubprocessRunOptions;
+  run?: Subprocess.RunOptions;
 
   /**
    * Options for logging git command

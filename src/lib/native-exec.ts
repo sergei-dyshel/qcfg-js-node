@@ -28,11 +28,11 @@ export async function nativeExec(
  */
 export function nativeExecRunner(
   command: Command,
-  _?: Subprocess.SubprocessRunOptions,
-): Promise<Subprocess.SubprocessRunResult> {
+  _?: Subprocess.RunOptions,
+): Promise<Subprocess.RunResult> {
   void nativeExec(command);
   // we will not get here anyway
-  return Promise.resolve(undefined as unknown as Subprocess.SubprocessRunResult);
+  return Promise.resolve(undefined as unknown as Subprocess.RunResult);
 }
 
 export class GlobalModuleRequireError extends LoggableError {}

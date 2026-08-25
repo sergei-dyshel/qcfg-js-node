@@ -1,6 +1,6 @@
 import { assertDeepEqual } from "@sergei-dyshel/typescript/error";
 import { suite, test } from "@sergei-dyshel/typescript/testing";
-import * as Cmd from "../lib/cmdline-builder";
+import { Cmd } from "../lib/cmdline-builder-ns";
 
 const schema = Cmd.schema({
   boolFlag: Cmd.boolean(),

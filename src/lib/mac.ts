@@ -1,5 +1,5 @@
-import * as Cmd from "./cmdline-builder";
-import { type SubprocessRunOptions, run } from "./subprocess";
+import { Cmd } from "./cmdline-builder-ns";
+import { Subprocess } from "./subprocess-ns";
 
 const openSchema = Cmd.schema({
   // Opens with the specified application.
@@ -20,8 +20,8 @@ const openSchema = Cmd.schema({
 
 export async function open(
   options: Cmd.Data<typeof openSchema>,
-  runOptions?: SubprocessRunOptions,
+  runOptions?: Subprocess.RunOptions,
 ) {
   const cmd = ["open", ...Cmd.build(openSchema, options)];
-  return run(cmd, runOptions);
+  return Subprocess.run(cmd, runOptions);
 }

@@ -26,7 +26,7 @@ import {
 } from "../lib/oclif";
 import { absPath, pathJoin, relPath, stripExt } from "../lib/path";
 import { shlex } from "../lib/shlex";
-import { run } from "../lib/subprocess";
+import { Subprocess } from "../lib/subprocess-ns";
 export { allOclifCommands, OclifHelp };
 
 const SRC_DIR = "src";
@@ -249,7 +249,7 @@ export class RunCommand extends BaseRunCommand {
     const cmd = this.getNodeCmd();
     const fullCmd = [...cmd, target.out, ...this.argv];
     logger.info("Running: ", shlex.join(fullCmd));
-    const result = await run(fullCmd);
+    const result = await Subprocess.run(fullCmd);
     if (result.exitCode !== 0) {
       if (this.flags.deleteIfFails ?? false) {
         logger.info(`Deleting ${target.out} because command failed`);
@@ -358,7 +358,7 @@ export class TestCommand extends BaseRunCommand {
 
     cmd.push(...testsToRun.map((test) => test.out));
     logger.info("Running: ", shlex.join(cmd));
-    const result = await run(cmd, { env });
+    const result = await Subprocess.run(cmd, { env });
     if (result.exitCode !== 0) {
       if (this.flags.deleteIfFails) {
         // currently deletes all tests
@@ -678,7 +678,7 @@ async function createEsbuildContext(
                   `${target.out} ${target.sourceMapPath}`,
                 );
                 logger.info(`Running: ${cmd}`);
-                await run(cmd, { shell: true, cwd: options.cwd });
+                await Subprocess.run(cmd, { shell: true, cwd: options.cwd });
               }
             }
           });
@@ -743,7 +743,7 @@ async function getRawTsconfig(cwd: string, tsconfig?: string) {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
   return tsconfigJson.extends
     ? (
-        await run(["npx", "tsc", "--project", tsconfig, "--showConfig"], {
+        await Subprocess.run(["npx", "tsc", "--project", tsconfig, "--showConfig"], {
           cwd,
           stdout: "pipe",
         })

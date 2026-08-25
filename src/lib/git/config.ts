@@ -6,7 +6,7 @@
  */
 import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
 import { extendsType } from "@sergei-dyshel/typescript/types";
-import * as Cmd from "../cmdline-builder";
+import { Cmd } from "../cmdline-builder-ns";
 import {
   Error as CommonError,
   logByDefault,

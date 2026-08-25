@@ -1,7 +1,7 @@
 /** @file `git merge-base` and derivatives */
 
 import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
-import * as Cmd from "../cmdline-builder";
+import { Cmd } from "../cmdline-builder-ns";
 import { runCommand, withOut, type RunOptions } from "./common";
 
 /**

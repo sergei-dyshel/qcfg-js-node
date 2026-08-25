@@ -2,7 +2,7 @@ import { createWriteStream } from "node:fs";
 import { agentHookConfigSpec } from "../cmd/agent-hook/common";
 import { generateConfigJsonSchema, generateCurrentConfig, type Section, section } from "./config";
 import { projConfigSpec } from "./proj";
-import { pushoverConfigSpec } from "./pushover";
+import { Pushover } from "./pushover-ns";
 import { rsyncConfigSpec } from "./rsync";
 import { sygConfigSpec } from "./syg";
 import { tempDirectoryConfigSpec } from "./tempDirectory";
@@ -12,7 +12,7 @@ import { Yargs } from "./yargs-ns";
 export const allConfigSpec = section({
   ...tempDirectoryConfigSpec,
   ...viewerConfigSpec,
-  ...pushoverConfigSpec,
+  ...Pushover.configSpec,
   ...rsyncConfigSpec,
   ...sygConfigSpec,
   ...projConfigSpec,

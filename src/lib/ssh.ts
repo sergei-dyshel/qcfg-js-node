@@ -4,7 +4,7 @@ import { omit } from "@sergei-dyshel/typescript/object";
 import type { FunctionWithArgs, Tail } from "@sergei-dyshel/typescript/types";
 import * as Fs from "node:fs/promises";
 import { normalize } from "node:path";
-import * as Cmd from "./cmdline-builder";
+import { Cmd } from "./cmdline-builder-ns";
 import { joinCommand, logRun, type Command, type RunLogOptions } from "./runner";
 import { Subprocess } from "./subprocess-ns";
 
@@ -89,9 +89,9 @@ export type RunOptions = Cmd.Data<typeof sshSchema> & {
   log?: RunLogOptions;
 
   /** Runner used to execute the SSH subprocess. Defaults to {@link Subprocess.run}. */
-  runner?: Subprocess.SubprocessRunner;
+  runner?: Subprocess.Runner;
   /** Options forwarded to the underlying subprocess runner (cwd, env, stdio, etc.). */
-  run?: Subprocess.SubprocessRunOptions;
+  run?: Subprocess.RunOptions;
 };
 
 /**
@@ -134,10 +134,10 @@ export function runCommand(host: string, command: Command, options?: RunCommandO
 }
 
 /**
- * Create {@link Subprocess.SubprocessRunner} to run commands over SSH that can be passed to any
- * function accepting generic runner (e.g. Git).
+ * Create {@link Subprocess.Runner} to run commands over SSH that can be passed to any function
+ * accepting generic runner (e.g. Git).
  */
-export function runner(host: string, sshOptions?: RunCommandOptions): Subprocess.SubprocessRunner {
+export function runner(host: string, sshOptions?: RunCommandOptions): Subprocess.Runner {
   return (command, options) => {
     // SSH always executes the remote command through a login shell, so a `shell: true` request
     // from the caller is honored by collapsing the command to a single string up front.

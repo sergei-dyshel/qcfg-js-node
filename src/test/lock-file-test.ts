@@ -17,7 +17,7 @@ import { AsyncContext } from "../lib/async-context";
 import { LockFile } from "../lib/lock/lock-file";
 import { LogHandler, LogLevel, LogLevels, registerLogHandlers, RootLogger } from "../lib/logging";
 import { prefixStd } from "../lib/stream";
-import { run } from "../lib/subprocess";
+import { Subprocess } from "../lib/subprocess-ns";
 
 const logger = RootLogger.get();
 
@@ -42,7 +42,7 @@ type Options = Yargs.InferredOptionTypes<typeof yargsOptions>;
 
 async function runWorker(args: Options) {
   for (;;) {
-    await run([process.argv[1], "--config", CONFIG], {
+    await Subprocess.run([process.argv[1], "--config", CONFIG], {
       stdin: "ignore", // prevent child process catching Ctrl-C
       check: true,
       timeout: args.kill ? randomInt(args.kill) : undefined,

@@ -4,9 +4,9 @@ import { normalizeArray } from "@sergei-dyshel/typescript/array";
 import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
 import { assert } from "@sergei-dyshel/typescript/error";
 import { zod } from "@sergei-dyshel/typescript/zod";
-import * as Cmd from "./cmdline-builder";
+import { Cmd } from "./cmdline-builder-ns";
 import { getConfig, property, section } from "./config";
-import { run, type SubprocessRunner, type SubprocessRunOptions } from "./subprocess";
+import { Subprocess } from "./subprocess-ns";
 import { TempDirectory } from "./tempDirectory";
 
 /**
@@ -56,8 +56,8 @@ export type RsyncInfoOptions = Partial<
 export interface RsyncOptions {
   /** Path to local rsync binary or wrapper script */
   localRsyncPath?: string;
-  runner?: SubprocessRunner;
-  run?: SubprocessRunOptions;
+  runner?: Subprocess.Runner;
+  run?: Subprocess.RunOptions;
 
   /** List of files to sync. Will be copied to temp file and passed as `--files-from` */
   files?: string[] | string;
@@ -143,7 +143,7 @@ const cmdSchema = Cmd.schema({
   filesFrom: Cmd.string({ equals: true }),
 });
 
-const defaultRunOptions: SubprocessRunOptions = {
+const defaultRunOptions: Subprocess.RunOptions = {
   check: true,
 };
 
@@ -188,7 +188,7 @@ export async function rsync(args: string[], options?: RsyncOptions) {
   }
 
   const bin = options?.localRsyncPath ?? "rsync";
-  return await (options?.runner ?? run)(
+  return await (options?.runner ?? Subprocess.run)(
     [bin, ...cmdArgs, ...args],
     deepMerge(defaultRunOptions, options?.run),
   );

@@ -2,7 +2,7 @@
 
 import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
 import type { Arrayable } from "@sergei-dyshel/typescript/types";
-import * as Cmd from "../cmdline-builder";
+import { Cmd } from "../cmdline-builder-ns";
 import { logByDefault, runCommand, splitOutput, withOutErr, type RunOptions } from "./common";
 
 /**

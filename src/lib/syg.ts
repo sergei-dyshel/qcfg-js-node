@@ -535,10 +535,7 @@ export class Syg {
     }
   }
 
-  async exec(
-    command: Command,
-    options?: { remote?: string; run?: Subprocess.SubprocessRunOptions },
-  ) {
+  async exec(command: Command, options?: { remote?: string; run?: Subprocess.RunOptions }) {
     const info = await this.getRemoteInfo(options?.remote);
     return Ssh.runCommand(info.host, command, {
       cwd: info.directory,
@@ -648,6 +645,7 @@ export namespace Syg {
     protected static override namePrefix = "Syg.";
   }
 
+  /** Syg git dir not found, or the directory is not a git repository at all. */
   export class NoSygDir extends Error {}
 
   export class InternalError extends Error {

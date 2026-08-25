@@ -9,7 +9,7 @@ import { LogLevel, ModuleLogger } from "./logging";
 import { pathJoin } from "./path";
 import { shlex } from "./shlex";
 import { writeStream } from "./stream";
-import { run } from "./subprocess";
+import { Subprocess } from "./subprocess-ns";
 import { TempDirectory } from "./tempDirectory";
 
 const logger = new ModuleLogger();
@@ -26,7 +26,7 @@ export function openViewer(path: string, viewer: string) {
   const cmd = shlex.split(cmdStr);
   logger.debug(`Opening viewer: ${cmdStr} ${path}`);
   cmd.push(path);
-  return run(cmd);
+  return Subprocess.run(cmd);
 }
 
 /**
@@ -154,7 +154,7 @@ export class Output implements AsyncDisposable {
     if (options.filter) {
       const filter = options.filter;
       logger.debug(`Piping through filter: ${filter}`);
-      filterProc = run(shlex.split(filter), {
+      filterProc = Subprocess.run(shlex.split(filter), {
         stdin: "pipe",
         stdout: toStdout ? undefined : "pipe",
         // otherwise uncaught abort signal will crash entire process

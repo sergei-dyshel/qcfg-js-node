@@ -1,6 +1,6 @@
 import { assert, fail } from "@sergei-dyshel/typescript/error";
 import { Cmd } from "../cmdline-builder-ns";
-import { run } from "../subprocess";
+import { Subprocess } from "../subprocess-ns";
 
 export interface MessageOptions {
   /** Display the notification as a reply type alert, using this value as the placeholder. */
@@ -161,7 +161,7 @@ export async function list(id?: string) {
 const ALERTER = "alerter";
 
 async function runAlerter(...args: string[]) {
-  return run([ALERTER, ...args], { check: true, stdout: "pipe", stderr: "pipe" });
+  return Subprocess.run([ALERTER, ...args], { check: true, stdout: "pipe", stderr: "pipe" });
 }
 
 const messageSchema = Cmd.schema({

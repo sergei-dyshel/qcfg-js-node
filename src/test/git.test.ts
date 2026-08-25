@@ -189,7 +189,7 @@ void suite("git", () => {
     testInDir(async () => {
       await using editor = await Git.Editor.create();
       // fail early if the editor script hangs (e.g. server not responding)
-      const runOptions = { timeout: 5000 } satisfies Subprocess.SubprocessRunOptions;
+      const runOptions = { timeout: 5000 } satisfies Subprocess.RunOptions;
 
       const file = "edited.txt";
       await writeFile(file, "hello");

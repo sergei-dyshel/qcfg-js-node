@@ -2,7 +2,7 @@ import { assertDeepEqual, assertThrows } from "@sergei-dyshel/typescript/error";
 import { suite, test } from "@sergei-dyshel/typescript/testing";
 import { AsyncContext } from "../lib/async-context";
 import { transformStd } from "../lib/stream";
-import { run } from "../lib/subprocess";
+import { Subprocess } from "../lib/subprocess-ns";
 
 const prefixOutErr: AsyncContext.Modifier = transformStd({
   stdout: (s) => `[stdout] ${s}`,
@@ -12,7 +12,7 @@ const prefixOutErr: AsyncContext.Modifier = transformStd({
 void suite("subprocess", () => {
   void test("run inherit stdout/stderr", async () =>
     AsyncContext.run(prefixOutErr, async () => {
-      const result = await run(
+      const result = await Subprocess.run(
         "echo 'this should be printed to stdout' && echo 'this should be printed to stderr' >&2",
         {
           check: true,
@@ -25,7 +25,7 @@ void suite("subprocess", () => {
 
   void test("run pipe stdout", async () => {
     const stdoutMsg = "captured stdout";
-    const result = await run(["echo", "-n", stdoutMsg], {
+    const result = await Subprocess.run(["echo", "-n", stdoutMsg], {
       stdout: "pipe",
       check: true,
     });
@@ -36,7 +36,7 @@ void suite("subprocess", () => {
   void test("run inherit stdout and redirect stderr to stdout", async () => {
     const stdoutMsg = "captured stdout";
     const stderrMsg = "captured stderr";
-    await run(`echo ${stdoutMsg} && sleep 1 && echo ${stderrMsg} >&2`, {
+    await Subprocess.run(`echo ${stdoutMsg} && sleep 1 && echo ${stderrMsg} >&2`, {
       stderr: "stdout",
       shell: true,
       check: true,
@@ -46,7 +46,7 @@ void suite("subprocess", () => {
   void test("run pipe stdout and redirect stderr to stdout", async () => {
     const stdoutMsg = "captured stdout";
     const stderrMsg = "captured stderr";
-    const result = await run(`echo ${stdoutMsg} && sleep 1 && echo ${stderrMsg} >&2`, {
+    const result = await Subprocess.run(`echo ${stdoutMsg} && sleep 1 && echo ${stderrMsg} >&2`, {
       stdout: "pipe",
       stderr: "stdout",
       shell: true,
@@ -57,6 +57,6 @@ void suite("subprocess", () => {
   });
 
   void test("run multi-element argv with shell=true rejects (DEP0190)", () => {
-    assertThrows(() => run(["echo", "hello"], { shell: true }), /DEP0190/);
+    assertThrows(() => Subprocess.run(["echo", "hello"], { shell: true }), /DEP0190/);
   });
 });
