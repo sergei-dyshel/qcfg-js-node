@@ -32,7 +32,7 @@ The proxy re-exports only the subset of optique actually used in the monorepo, n
 - **`opt.runProgram(parser, metadata)`** — assembles the program and runs it on the process command line with all the shared conventions applied; see `Program boilerplate` below.
 - **`opt.verbose`** — standard repeatable `-v`/`--verbose` option group producing `{ verbose: number }` (0 when not given).
 - **`opt.configureLogging(options, loggingOptions?)`** — wires `options.verbose` into the logging framework; call it immediately after `opt.runProgram(...)`.
-- **`opt.handleError(err, options)`** — the terminal error handler: logs the error verbosity-aware and sets `process.exitCode = 1`. Call it from the `catch` in `main()`.
+- **`opt.handleError(err, options)`** — the terminal error handler: logs the error verbosity-aware and sets `process.exitCode = 1`. Call it from the `catch` in `main()`. Unrelated to the identically named `handleError` in `@sergei-dyshel/vscode/error-handling`, which reports errors to the user from inside an extension.
 
 When a new optique symbol is needed, add it to the proxy's `import` + `export` block in `optique.ts` — do not import it directly in the consumer.
 
@@ -158,4 +158,10 @@ Parse-level mistakes — wrong option wiring, missing discriminators, broken hel
 # from the package directory, after the `release` (or `build`) task
 dist/cmd/<name> --help
 dist/cmd/<name> <subcommand> --help
+```
+
+Set `COLUMNS` explicitly when checking descriptions — optique wraps them to the terminal width, so a narrow terminal re-wraps and truncates them beyond recognition:
+
+```sh
+COLUMNS=200 dist/cmd/<name> --help
 ```

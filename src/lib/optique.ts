@@ -83,6 +83,9 @@ export function runProgram<T>(
     // the binary is bundled, so the program name is derived from how it was invoked
     metadata: { ...metadata, name: basename(process.argv[1]), version: PROGRAM_VERSION },
   };
+  // Options must stay an inline literal. The overload returning plain `T` is guarded on the options
+  // type provably lacking `contexts`, which a variable typed `RunOptions` can not prove, so hoisting
+  // them widens the return type to `T | Promise<T>`.
   return run(prog, {
     help: "option",
     version: PROGRAM_VERSION,
