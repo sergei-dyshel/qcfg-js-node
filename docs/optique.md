@@ -6,7 +6,7 @@ optique is a combinator-style parser: the CLI is built by composing small parser
 
 **Last resort — official optique guide:** if some knowledge is missing here and cannot be deduced from the repository code, consult [optique-official.md](optique-official.md) (a snapshot of the official optique documentation). Unlike oclif, optique is used almost as-is — the proxy module only re-exports symbols and adds a handful of monorepo-specific helpers — so the official guide applies directly, subject to the monorepo conventions documented in this file (proxy imports, `runProgram`, error handling).
 
-**Never modify [optique-official.md](optique-official.md)** (unless explicitly asked to) — it is a verbatim snapshot of upstream documentation, not a place for monorepo knowledge. Any optique insight gained during a session (new gotchas, verified behaviors) belongs in **this file** instead.
+**Never modify [optique-official.md](optique-official.md)** (unless explicitly asked to) — it is a verbatim snapshot of upstream documentation, not a place for monorepo knowledge. Any optique insight gained during a session (new gotchas, verified behaviors) belongs in **this file** instead — proposed for it, not written into it unasked, like any other instruction file (see the [`update-instructions`](../../../agents/skills/update-instructions/SKILL.md) skill).
 
 Reference CLIs to copy from:
 
