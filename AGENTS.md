@@ -36,6 +36,7 @@ Rules for executable commands in `src/cmd/` (see the repo-layout section in the 
 
 - **Call `initCliConfig()` (from `src/lib/cli.ts`) early in `main()`**, before using any config-backed lib module (e.g. `TempDirectory`). Without it those modules fail at runtime with `AssertionError: Config provider not set` — this is not caught at compile time.
 - **Prefer `Git.Instance` methods over free `Git.*` functions.** Create one instance per command (e.g. `const git = new Git.Instance(...)`) so common options (logging, cwd) are configured in one place and automatically apply to every git call.
+- **Do not export from a `src/cmd/` command for other packages to import.** `src/cmd/` files are CLI entry points, not a public surface. When logic beside a command needs to be shared with another package (or another command), move it into a `src/lib/` module and expose it the normal way (subpath or `index.ts` re-export); the command then imports it from there too. `src/lib/index.ts` must never re-export from `src/cmd/`.
 
 ### Choosing a CLI parsing framework: optique vs oclif
 

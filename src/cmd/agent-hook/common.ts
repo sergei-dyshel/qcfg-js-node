@@ -6,6 +6,8 @@ import * as Alerter from "../../lib/macos/alerter";
 /** Name of the environment variable carrying the current VSCode window ID. */
 export const VSCODE_WINDOW_ID_ENV = "VSCODE_WINDOW_ID";
 
+// REFACTOR: move these shared helpers (and VSCODE_WINDOW_ID_ENV if cross-package) into a src/lib/
+// module; a src/cmd/ command must not be a public surface re-exported via lib/index.ts.
 /** Notification group ID used to dedupe agent-hook notifications for a given VSCode window. */
 export function agentHookNotificationGroup(windowId: number) {
   return `agent-hook-window-${windowId}`;
