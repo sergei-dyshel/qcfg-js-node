@@ -23,12 +23,18 @@ This package bootstraps the monorepo's build system. The `build-prerequisites` t
 
 The checked-in `config.schema.json` at the package root is regenerated from the zod-based config specs (e.g. `projConfigSpec`, all aggregated in [src/lib/config-tools.ts](src/lib/config-tools.ts)) by the `gen-config-schema` mise task, which runs as part of `build` (and therefore `release`). When adding or modifying properties in these specs, **do not edit `config.schema.json` by hand** — run `release` (or `release-all`) and commit the regenerated file alongside your source changes.
 
+A config spec defined in a new `src/lib/` module reaches the schema only once it is spread into `allConfigSpec` in [src/lib/config-tools.ts](src/lib/config-tools.ts); a spec left out compiles, lints, and works at runtime but never appears in `config.schema.json`.
+
 ## Adding new code
 
 - New Node.js library modules go in `src/lib/`.
 - Only Node-specific code belongs here — pure TypeScript utilities belong in `qcfg-js-typescript`.
 - Follow the same subpath export pattern: add an entry to `package.json` `exports` for new modules that callers should import directly.
 - Use the `-ns` file suffix for namespace re-export wrappers (e.g., `subprocess-ns.ts` re-exports as `export * as Subprocess from "./subprocess"`). Modules with a `-ns.ts` wrapper must be exposed via `index.ts` (`export { Subprocess } from "./subprocess-ns"`), **not** via a `package.json` subpath.
+
+## File logging
+
+**File logging** goes through `FileLogHandler.create(path, options)` from `@sergei-dyshel/node/logging` — it opens the file and wires the appender. Do not hand-assemble `new ConsoleAppender({ filehandle: await open(...) })`.
 
 ## CLI commands
 
