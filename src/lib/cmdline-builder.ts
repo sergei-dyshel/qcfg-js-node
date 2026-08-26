@@ -139,7 +139,13 @@ export interface CommonOptions {
   /** Custom option name, must be already in kebab-case */
   custom?: string;
 
-  /** Use camelCase for argument names, instead of the default kebal-case */
+  /**
+   * Use camelCase for argument names, instead of the default kebal-case.
+   *
+   * Names are derived from the schema key via `case-anything`, which treats a trailing lone capital
+   * as its own word — `ignoreDnD` becomes `--ignore-dn-d`, not `--ignore-dnd`. Name keys so the
+   * casing round-trips, or pin the flag with {@link CommonOptions.custom}.
+   */
   camelCase?: boolean;
 }
 
