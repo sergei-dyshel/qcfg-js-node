@@ -191,6 +191,13 @@ const diffCmd = opt.command("diff", opt.object({ action: opt.constant("diff") })
   brief: opt.message`Show diff of changed files`,
 });
 
+const excludeCmd = opt.command("exclude", opt.object({ action: opt.constant("exclude") }), {
+  brief: opt.message`Exclude proj files in user repo`,
+  description: opt.dedentMessage`
+    Exclude the proj-clone git dir and all tracked files in the user git repo,
+    so they do not show up as untracked there.`,
+});
+
 const gitCmd = opt.command(
   "git",
   opt.object({
@@ -248,10 +255,10 @@ const cli = opt.merge(
       mergetoolCmd,
       lsCmd,
       diffCmd,
+      excludeCmd,
       gitCmd,
       runCmd,
-      setOriginCmd,
-      defaultCmd,
+      opt.or(setOriginCmd, defaultCmd),
     ),
   }),
 );
@@ -327,6 +334,9 @@ async function runCommand(options: Options) {
       return;
     case "diff":
       await proj.showDiff();
+      return;
+    case "exclude":
+      await proj.excludeAll();
       return;
     case "git": {
       const result = await proj.runGit(command.args);

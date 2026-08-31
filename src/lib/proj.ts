@@ -24,7 +24,7 @@
 import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
 import { LoggableError } from "@sergei-dyshel/typescript/error";
 import { zod } from "@sergei-dyshel/typescript/zod";
-import { appendFile, mkdir, realpath, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { getConfig, property, section } from "./config";
 import { exists, isFile, rimraf } from "./filesystem";
@@ -334,7 +334,8 @@ export class Proj {
    */
   async excludeAll() {
     const excluded: string[] = [];
-    for (const path of [this.gitDir, ...(await this.lsFiles()).map((f) => join(this.root, f))]) {
+    const lsFiles = (await this.lsFiles()).map((f) => join(this.root, f));
+    for (const path of [this.gitDir, ...lsFiles]) {
       if (await this.excludeInUserRepo(path)) excluded.push(path);
     }
     return excluded;
@@ -460,17 +461,15 @@ export class Proj {
     const userGit = new Git.Instance({ cwd: userRepo });
     if (await userGit.isIgnored(path)) return false;
 
-    logger.warn(`File ${path} is not ignored in user repo, trying to fix`);
+    const relPath = relative(userRepo, path);
+
+    logger.warn(`File ${relPath} is not ignored in user repo, trying to fix`);
     const gitDir = join(userRepo, Git.DEFAULT_GIT_DIR);
     if (await isFile(gitDir)) {
       logger.warn("You are in worktree, please ignore it manually");
       return false;
     }
-    // exclude patterns are relative to the repo root. Git reports the root as a real path, so the
-    // file path must be resolved too, otherwise symlinked parents (e.g. /tmp on macOS) make the
-    // relative path escape the repo.
-    const relPath = relative(userRepo, await realpath(path));
-    await appendFile(join(gitDir, "info", "exclude"), `${relPath}\n`);
+    await appendFile(join(gitDir, "info", "exclude"), `/${relPath}\n`);
     return true;
   }
 }
