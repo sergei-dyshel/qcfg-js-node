@@ -40,6 +40,7 @@ export interface RemoteHandler {
   executeCommand(name: string): Promise<unknown>;
   openFolder(path: string): Promise<void>;
   reloadWindow(): void;
+  focus(): Promise<void>;
 }
 
 /** Ports scanned to discover running remote servers. */
@@ -89,6 +90,8 @@ export function createRemoteRouter(handler: RemoteHandler) {
       .mutation(({ input: path }) => handler.openFolder(path)),
 
     reloadWindow: procedure.mutation(() => handler.reloadWindow()),
+
+    focus: procedure.mutation(() => handler.focus()),
   });
 }
 

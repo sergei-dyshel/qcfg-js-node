@@ -75,6 +75,18 @@ const reloadCommand = opt.command(
   },
 );
 
+const focusCommand = opt.command(
+  "focus",
+  opt.object({
+    action: opt.constant("focus"),
+    instance: specificOrAllInstance,
+  }),
+  {
+    brief: opt.message`Focus window`,
+    description: opt.message`Bring the window to the foreground`,
+  },
+);
+
 const commandCommand = opt.command(
   "command",
   opt.object({
@@ -150,6 +162,7 @@ const openSshCommand = opt.command(
 const allCommands = [
   identifyCommand,
   reloadCommand,
+  focusCommand,
   commandCommand,
   openFileCommand,
   openFolderCommand,
@@ -202,6 +215,8 @@ class CliApp {
         return this.identify(this.args.command);
       case "reload":
         return this.reload(this.args.command);
+      case "focus":
+        return this.focus(this.args.command);
       case "command":
         return this.command(this.args.command);
       case "openFile":
@@ -231,6 +246,11 @@ class CliApp {
   async reload(args: opt.InferValue<typeof reloadCommand>) {
     const client = await this.getClient(args.instance);
     await this.clientRun(client, (client) => client.trpc.reloadWindow.mutate());
+  }
+
+  async focus(args: opt.InferValue<typeof focusCommand>) {
+    const client = await this.getClient(args.instance);
+    await this.clientRun(client, (client) => client.trpc.focus.mutate());
   }
 
   async command(args: opt.InferValue<typeof commandCommand>) {
