@@ -91,12 +91,15 @@ export function runProgram<T>(
     version: PROGRAM_VERSION,
     colors: false,
     aboveError: "usage",
+    // REFACTOR: enable showDefault and showChoices and remove custom default/choices from help strings
     /** `shcomp` relies on option to create the completion script */
     completion: { option: { names: ["--completion"], hidden: true } },
   });
 }
 
 /** Standard `-v`/`--verbose` integer level option, defaulting to 0. */
+// REFACTOR: turn this into a function, that accepts a default log level and/or custom description.
+// Update all users with default log level or text.
 export const verbose = object({
   verbose: map(
     multiple(

@@ -306,6 +306,8 @@ async function runCommand(options: Options) {
   // rest of commands operate on existing proj-clone repo, found in current directory or its parents
   const proj = await Proj.detect({ ...projOptions, rootOnly: options.chdir !== undefined });
 
+  // BUG: on "status" (default command) in repository without proj-clone, we show confusing error
+
   switch (command.action) {
     case "status":
       await proj.sync();

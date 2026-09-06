@@ -530,6 +530,8 @@ export namespace Proj {
      * Exclude proj files in the enclosing user repo, so they do not show up as untracked there.
      *
      * Off by default. See {@link ProjNs.Proj.excludeAll}.
+     *
+     * IMPROVE: make this a 3-way boolean. When undefined - ask user.
      */
     exclude?: boolean;
   }
