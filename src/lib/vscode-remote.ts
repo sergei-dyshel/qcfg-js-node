@@ -21,6 +21,8 @@ const START_PORT = 9999;
 
 export interface IdentifyResult {
   workspaceFile?: string;
+  // IMPROVE: rename to `title` — this is the vscode window title (getWindowTitle()), not just the
+  // workspace name.
   workspaceName?: string;
   workspaceFolders?: string[];
   setDefaultTimestamp: number;
@@ -119,12 +121,12 @@ export class RemoteClient {
         loggerLink({
           logger: (opts) => {
             if (opts.direction === "up") {
-              logger.debug(str`Sending request "${opts.path}" with input: ${opts.input}`);
+              logger.trace(str`Sending request "${opts.path}" with input: ${opts.input}`);
             } else {
               if (opts.result instanceof Error) {
                 logger.log(
                   ignoreErrors && opts.result.message === "fetch failed"
-                    ? LogLevel.DEBUG
+                    ? LogLevel.TRACE
                     : LogLevel.ERROR,
                   `request failed "${opts.path}" with error: ${opts.result.message}`,
                 );
@@ -174,10 +176,19 @@ export class MultiClient {
 
   /** Safe version of {@link MultiClient.findByPath} */
   findByPathSafe(path: string): IdentifiedClient | undefined {
+    return this.findClientAndFolderByPath(path)?.client;
+  }
+
+  /**
+   * Find the client and the specific workspace folder that is a parent of the given path.
+   */
+  findClientAndFolderByPath(
+    path: string,
+  ): { client: IdentifiedClient; folder: string } | undefined {
     const absPath = resolvePath(process.cwd(), path);
     for (const client of this.clients)
-      for (const wsFolder of client.info.workspaceFolders ?? [])
-        if (isSubPath(wsFolder, absPath)) return client;
+      for (const folder of client.info.workspaceFolders ?? [])
+        if (isSubPath(folder, absPath)) return { client, folder };
     return undefined;
   }
 

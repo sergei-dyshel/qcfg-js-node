@@ -7,11 +7,11 @@
 
 import { assertNotNull, LoggableError } from "@sergei-dyshel/typescript/error";
 import { sortObjectKeys } from "@sergei-dyshel/typescript/object";
-import { parseNumber } from "@sergei-dyshel/typescript/string";
 import { spawn } from "node:child_process";
 import { basename } from "node:path";
 import { text } from "node:stream/consumers";
 import { AsyncContext, Cmd, Pushover, shlex, Ssh } from "../../lib";
+import { agentHookNotificationGroup } from "../../lib/agent-hook";
 import { initCliConfig } from "../../lib/cli";
 import { getConfig } from "../../lib/config";
 import {
@@ -24,11 +24,17 @@ import {
   RootLogger,
 } from "../../lib/logging";
 import * as Alerter from "../../lib/macos/alerter";
-import { AltTab } from "../../lib/macos/alt-tab";
 import { optique as opt } from "../../lib/optique-ns";
 import { untildify } from "../../lib/path";
 import { prefixStd } from "../../lib/stream";
-import { agentHookConfigSpec, agentHookNotificationGroup, VSCODE_WINDOW_ID_ENV } from "./common";
+import { MultiClient } from "../../lib/vscode-remote";
+import { agentHookConfigSpec } from "./common";
+
+/** Exit code used by a forwarded (`--remote`) run to signal that the user clicked the notification. */
+const CLICKED_EXIT_CODE = 3;
+
+/** Icon shown in the notification when the hook is fired from a vscode instance. */
+const VSCODE_ICON = "/Applications/Visual Studio Code.app/Contents/Resources/Code.icns";
 
 const AGENT_NAMES = ["claude", "codex"] as const;
 type AgentType = (typeof AGENT_NAMES)[number];
@@ -36,40 +42,41 @@ type AgentType = (typeof AGENT_NAMES)[number];
 const cli = opt.merge(
   opt.verbose,
   opt.object({
-    windowId: opt.optional(
-      opt.option("--window-id", opt.integer({ min: 1 }), {
+    title: opt.optional(
+      opt.option("--title", opt.string(), {
         description: opt.dedentMessage`
-          ID of the window to notify about and focus on click.
-          If omitted, try ${VSCODE_WINDOW_ID_ENV} env variable.`,
+          Notification title (e.g. the target window name).
+          Required for forwared (--remote) run.
+          When omitted, taken from vscode window that has "cwd" as workspace folder, falling back to its basename.`,
       }),
     ),
-
     message: opt.optional(
       opt.option("--message", opt.string(), {
         description: opt.dedentMessage`
           Notification message body.
           If omitted, an auto-generated label based on the agent type and hook event is used.
-          Required when --remote is set.`,
+          Required for forwared (--remote) run.`,
       }),
     ),
     hookName: opt.optional(
       opt.option("--hook-name", opt.string(), {
         description: opt.dedentMessage`
-          Name of the agent hook event (e.g. Claude hook event name like "PreToolUse").
-          When omitted, parsed from hook JSON input on stdin.`,
+          Override agent hook event name (e.g. Claude hook event name like "PreToolUse").
+          By default use the hook JSON input on stdin.`,
       }),
     ),
     agent: opt.optional(
       opt.option("--agent", opt.choice(AGENT_NAMES), {
         description: opt.dedentMessage`
           Which agent produced the hook.
-          Overrides auto-detection based on env vars (CLAUDECODE, CODEX_HOME).`,
+          Overrides heuristic auto-detection based on env vars.`,
       }),
     ),
+    // DEP: https://github.com/openai/codex/issues/34694 for async support in Codex
     async: opt.option("--async", {
       description: opt.dedentMessage`
         Show notification asynchronously
-        (needed for some agents not supporting async hooks)`,
+        (needed for some agents like Codex not supporting async hooks)`,
     }),
     logFile: opt.optional(
       opt.option("--log-file", opt.path(), {
@@ -84,11 +91,18 @@ const cli = opt.merge(
         description: opt.dedentMessage`
           Command to run on the reverse SSH host.
           Overrides configuration.
-          By default use current binary name.`,
+          By default use current binary name (resolved from PATH).`,
       }),
     ),
+    // REFACTOR: rewrite the parser so that all dependent options for --remote are required by parser definition
     remote: opt.option("--remote", {
       description: opt.message`Mark this invocation as the forwarded run on the reverse SSH host.`,
+    }),
+    vscode: opt.option("--vscode", {
+      description: opt.dedentMessage`
+        Use the vscode notification icon.
+        Set by the forwarding run when the hook fires from a vscode instance.
+        Can be used for testing.`,
     }),
     forceFallback: opt.option("--force-fallback", {
       description: opt.dedentMessage`
@@ -98,8 +112,10 @@ const cli = opt.merge(
     cwd: opt.optional(
       opt.option("--cwd", opt.string(), {
         description: opt.dedentMessage`
-          Working directory used to derive the notification title (basename)
-          when no target window is available.`,
+          Working directory of the agent session.
+          Used to find the vscode instance serving it and to derive the fallback title (basename).
+          When omitted, parsed from hook JSON input, falling back to the process cwd.
+          Required for forwared (--remote) run.`,
       }),
     ),
   }),
@@ -180,8 +196,10 @@ async function mainImpl(options: Options) {
       process.argv.slice(1).filter((a) => a !== "--async"),
       {
         detached: true,
-        stdio: ["inherit", "ignore", "ignore"],
-        // stdio: "inherit",
+        /**
+         * When not logging to stderr, detach from stdout/stderr to return immediately
+         */
+        stdio: loggingToStderr ? "inherit" : ["inherit", "ignore", "ignore"],
       },
     );
     child.unref();
@@ -207,107 +225,167 @@ async function mainImpl(options: Options) {
   const message = getMessage(options, hookName, agent);
   logger.info(`Message: ${message}`);
 
-  const windowId = options.windowId ?? parseNumber(process.env[VSCODE_WINDOW_ID_ENV]);
-  if (windowId) {
-    logger.info(`Target window ID ${windowId}`);
-  } else {
-    logger.warn("No target window ID");
-  }
+  // Working directory of the agent session. The forwarded run executes on the origin host, so its own
+  // process cwd is unrelated to the agent session — the origin always passes --cwd.
+  if (options.remote) assertNotNull(options.cwd, "cwd is required when running remotely");
+  const cwd = options.cwd ?? input?.cwd ?? process.cwd();
+  logger.info(`Working directory: ${cwd}`);
 
-  if (!options.remote && isSSH()) {
-    logger.info("Detected SSH connection");
-    if (options.forceFallback) {
-      await sendPushover(message, options);
-    } else {
-      const sshHost = config.sshHost;
-      assertNotNull(sshHost, "SSH reverse tunnel host is not configured");
-      const agentSshCommand =
-        agent === "claude"
-          ? config.claude.sshCommand
-          : agent === "codex"
-            ? config.codex.sshCommand
-            : undefined;
-      const command = options.sshCommand
-        ? shlex.split(options.sshCommand)
-        : (agentSshCommand ?? config.sshCommand ?? [basename(process.argv[1])]);
-      command.push(
-        ...Cmd.build(cmdSchema, {
-          windowId,
-          remote: true,
-          message,
-          hookName,
-          agent,
-          logFile: loggingToStderr ? "-" : undefined,
-          verbose: options.verbose,
-          cwd: process.cwd(),
-        }),
-      );
-      const result = await AsyncContext.run(prefixStd("{remote} "), () =>
-        Ssh.runCommand(sshHost, command, {
-          log: { shouldLog: true, logLevel: LogLevel.DEBUG },
-          source: config.sshSource,
-        }),
-      );
-      if (result.exitCode !== 0) {
-        logger.error(`Remote command failed with exit code ${result.exitCode}`);
-        await sendPushover(message + " (SSH failed)", options);
-      } else {
-        logger.info("Remote command finished");
-      }
-    }
+  // SessionStart produces no notification, so there is nothing to show locally or forward.
+  if (hookName === "SessionStart") {
+    // IMPROVE: when install command is added, remove SessionStart hook automatically
+    logger.info("SessionStart hook, nothing to do");
     return;
   }
 
+  /**
+   * The forwarded (--remote) run runs on origin (SSH-ing) host. The VScode extension host runs on
+   * remote machine, so it doesn't look up a remote client and instead trusts the title/cwd passed
+   * to it and passes notification result back.
+   */
   if (options.remote) {
     logger.info("Invoked remotely");
-  }
-
-  if (hookName === "SessionStart") {
-    // codex doesn't support window ID detection currently
-    if (agent === "claude" && process.env["VSCODE_PID"] && !windowId) {
-      process.kill(process.ppid, "SIGTERM");
-      await Alerter.simpleMessage(`${message} - no window ID, killing agent`);
+    // Title is the window name passed by the origin, falling back to the cwd basename.
+    const clicked = await showNotification(message, options.title ?? basename(cwd), cwd, {
+      vscode: options.vscode,
+    });
+    if (clicked) {
+      logger.info("Notification clicked, signaling origin via exit code");
+      process.exitCode = CLICKED_EXIT_CODE;
     }
     return;
   }
 
-  const windows = await AltTab.listWindows();
-  logger.trace("Listed windows", windows);
+  /**
+   * Resolve the vscode instance that has cwd as workspace folder. The VSCODE_CWD env is set by both
+   * local vscode and a vscode server running over an SSH connection.
+   *
+   * {@link Options.vscode} overrides this for most purposes (can be used for testing).
+   */
+  const fromVscode = process.env["VSCODE_CWD"] !== undefined;
+  const resolved = fromVscode ? await resolveVscodeInstance(cwd) : undefined;
+  const client = resolved?.client;
+  const folder = resolved?.folder ?? cwd;
 
-  let title: string;
+  // Fall back to the cwd basename when no instance was identified; a vscode terminal whose instance
+  // couldn't be reached gets a `(vscode)` marker.
+  const title =
+    client?.info.workspaceName ??
+    (fromVscode || options.vscode ? `${basename(cwd)} (vscode)` : basename(cwd));
+  logger.info(`Notification title: ${title}`);
 
-  if (windowId) {
-    const targetWindow = windows.find((window) => window.id === windowId);
-    if (targetWindow === undefined) {
-      logger.error("Could not find target window", windows);
-      title = fallbackTitle(options);
-    } else {
-      logger.debug("Resolved target window", targetWindow);
-
-      const activeWindowId = await AltTab.getActiveWindowId();
-      logger.info(`Resolved active window with ID ${activeWindowId}`);
-      if (activeWindowId === windowId) {
-        logger.info("Target window is already active, skipping notification");
-        return;
-      }
-
-      title = targetWindow.title;
-      logger.info(`Window title: ${title}`);
-    }
-  } else {
-    title = fallbackTitle(options);
-    logger.info(`Using cwd as window title: ${title}"`);
+  if (client?.info.focused) {
+    logger.info("Target window is already focused, skipping notification");
+    return;
   }
+
+  if (process.env["SSH_CONNECTION"] !== undefined) {
+    logger.info("Detected SSH connection");
+    if (options.forceFallback) {
+      await sendPushover(message, cwd);
+      return;
+    }
+
+    // Forward the hook to the reverse SSH host so the notification is shown on the Mac. The
+    // forwarded run reports a click via its exit code; on transport failure fall back to Pushover.
+    const sshHost = config.sshHost;
+    assertNotNull(sshHost, "SSH reverse tunnel host is not configured");
+    const agentSshCommand =
+      agent === "claude"
+        ? config.claude.sshCommand
+        : agent === "codex"
+          ? config.codex.sshCommand
+          : undefined;
+    const command = options.sshCommand
+      ? shlex.split(options.sshCommand)
+      : (agentSshCommand ?? config.sshCommand ?? [basename(process.argv[1])]);
+    command.push(
+      ...Cmd.build(cmdSchema, {
+        remote: true,
+        message,
+        hookName,
+        agent,
+        title,
+        vscode: fromVscode || options.vscode,
+        logFile: loggingToStderr ? "-" : undefined,
+        verbose: options.verbose,
+        cwd,
+      }),
+    );
+    // add logging prefix when logging to stderr to distinguish local from remote logs
+    const result = await AsyncContext.run(prefixStd("{remote} "), () =>
+      Ssh.runCommand(sshHost, command, {
+        log: { shouldLog: true, logLevel: LogLevel.DEBUG },
+        source: config.sshSource,
+      }),
+    );
+    let clicked = false;
+    if (result.exitCode === CLICKED_EXIT_CODE) {
+      clicked = true;
+    } else if (result.exitCode !== 0) {
+      logger.error(`Remote command failed with exit code ${result.exitCode}`);
+      await sendPushover(message + " (SSH failed)", cwd);
+    } else {
+      logger.info("Remote command finished");
+    }
+
+    logger.info(`Remote notification clicked: ${clicked}`);
+    if (clicked && client) {
+      logger.info("Focusing target window via remote API");
+      await client.trpc.focus.mutate();
+    }
+    // BUG: investigate why process hangs here for a couple of seconds before exiting
+    return;
+  }
+
+  // REFACTOR: move this to before if-SSH and remove the if around that block
+  const clicked = await showNotification(message, title, folder, {
+    vscode: fromVscode,
+  });
+  logger.info(`Notification clicked: ${clicked}`);
+  if (clicked && client) {
+    logger.info("Focusing target window via remote API");
+    await client.trpc.focus.mutate();
+  }
+}
+
+/**
+ * Resolve the vscode instance serving the given cwd and the workspace folder that contains it.
+ *
+ * Returns `undefined` when no running instance serves the path (or discovery fails).
+ */
+async function resolveVscodeInstance(cwd: string) {
+  try {
+    const multiClient = await MultiClient.connect();
+    const resolved = multiClient.findClientAndFolderByPath(cwd);
+    if (resolved) {
+      logger.info(`Resolved instance "${resolved.client.info.workspaceName}" for folder`, [
+        resolved.folder,
+      ]);
+    } else {
+      logger.warn("No vscode instance serves the working directory");
+    }
+    return resolved;
+  } catch (err) {
+    logger.warn(`Failed to connect to vscode instances: ${String(err)}`);
+    return undefined;
+  }
+}
+
+/** Show the OS notification and report whether the user clicked it. */
+async function showNotification(
+  message: string,
+  title: string,
+  folder: string,
+  options?: { vscode?: boolean },
+) {
   const clicked = await Alerter.simpleMessage(message, {
     title,
-    group: windowId ? agentHookNotificationGroup(windowId) : undefined,
+    group: agentHookNotificationGroup(folder),
+    appIcon: options?.vscode ? VSCODE_ICON : undefined,
   });
-  logger.debug("User clicked on notification");
-
-  if (clicked && windowId) {
-    logger.info("Focusing target window");
-    await AltTab.focusWindow(windowId);
-  }
+  if (clicked) logger.debug("User clicked on notification");
+  return clicked;
 }
 
 async function configureLogging(options: Options) {
@@ -341,21 +419,13 @@ async function configureLogging(options: Options) {
   return !logFile;
 }
 
-async function sendPushover(message: string, options: Options) {
+async function sendPushover(message: string, cwd: string) {
   if (Pushover.configured()) {
     logger.info("Falling back to Pushover");
-    await Pushover.sendMessage(message, { title: fallbackTitle(options) });
+    await Pushover.sendMessage(message, { title: basename(cwd) });
   } else {
     logger.warn("Pushover is not configured");
   }
-}
-
-function fallbackTitle(options: Options) {
-  if (options.remote) {
-    assertNotNull(options.cwd, "cwd is required when running remotely");
-  }
-  const cwd = options.cwd ?? process.cwd();
-  return basename(cwd);
 }
 
 function parseHookInput(rawInput: string): HookInput | undefined {
@@ -388,29 +458,33 @@ function getMessage(options: Options, hookName: string | undefined, agent: Agent
 
   if (options.message) return options.message;
 
-  if (hookName) {
-    if (agent === "claude") return `Claude code: ${hookName}`;
-    if (agent === "codex") return `Codex: ${hookName}`;
+  let msg = "";
+  switch (agent) {
+    case "claude":
+      msg = "Claude code: ";
+      break;
+    case "codex":
+      msg = "Codex: ";
+      break;
+    case undefined:
+      msg = "Agent: ";
   }
+  msg += hookName ?? "event";
 
-  return `Agent event`;
+  return msg;
 }
 
 const cmdSchema = Cmd.schema({
-  windowId: Cmd.number(),
   message: Cmd.string(),
   hookName: Cmd.string(),
   agent: Cmd.string(),
   remote: Cmd.boolean(),
+  title: Cmd.string(),
+  vscode: Cmd.boolean(),
   logFile: Cmd.string(),
   verbose: Cmd.count(),
   cwd: Cmd.string(),
 });
-
-/** Whether this process is running inside an SSH session. */
-function isSSH() {
-  return process.env["SSH_CONNECTION"] !== undefined;
-}
 
 /**
  * Detect which agent (if any) is running this hook.
@@ -418,7 +492,11 @@ function isSSH() {
 function detectAgent(options: Options, input?: HookInput): AgentType | undefined {
   if (options.agent) return options.agent;
   if (process.env["CLAUDECODE"]) return "claude";
-  /** Codex doesn't set specific env vars, so we resort to unofficial heuristics */
+  /**
+   * Codex doesn't set specific env vars, so we resort to unofficial heuristics
+   *
+   * XXX: Consider additional heuristic: search for ".codex/tmp/arg0" in PATH
+   */
   if (input?.turn_id || input?.model.startsWith("openai.")) return "codex";
   return undefined;
 }

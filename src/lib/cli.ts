@@ -1,5 +1,9 @@
+import { dirname } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { configPath, isConfigProviderSet, setConfigProvider } from "./config";
+
+/** Name of the local config file looked up in the current directory and its parents. */
+const LOCAL_CONFIG_FILENAME = ".qcfg.json";
 
 export async function prompt(question: string) {
   const rl = createInterface(process.stdin, process.stdout);
@@ -32,5 +36,17 @@ export async function confirm(question: string) {
 }
 export async function initCliConfig() {
   if (isConfigProviderSet()) return;
-  setConfigProvider(await configPath(process.env["QCFG_JS_CONFIG_PATH"]));
+
+  // Local `.qcfg.json` files in the current directory and its parents take precedence over the
+  // global config, with the current directory taking precedence over its parents.
+  const localDirs = [];
+  for (let dir = process.cwd(); ; dir = dirname(dir)) {
+    localDirs.push(dir);
+    if (dirname(dir) === dir) break;
+  }
+
+  setConfigProvider(
+    await configPath(localDirs, { filenames: [LOCAL_CONFIG_FILENAME], verbose: true }),
+    await configPath(process.env["QCFG_JS_CONFIG_PATH"]),
+  );
 }

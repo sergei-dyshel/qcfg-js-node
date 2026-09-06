@@ -1,7 +1,5 @@
-// REFACTOR: lib/index.ts must not re-export from src/cmd/; move the shared agent-hook helpers into
-// a src/lib/ module and re-export that instead.
-export * from "../cmd/agent-hook/common";
 export * from "./abort-signal";
+export * from "./agent-hook";
 export * from "./async-context";
 export * from "./clipboard";
 export { Cmd } from "./cmdline-builder-ns";
