@@ -24,6 +24,8 @@ export interface IdentifyResult {
   workspaceName?: string;
   workspaceFolders?: string[];
   setDefaultTimestamp: number;
+  /** Whether the instance's window is currently focused. Absent on older extension versions. */
+  focused?: boolean;
 }
 
 /**
