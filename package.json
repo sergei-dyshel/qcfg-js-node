@@ -94,6 +94,7 @@
   },
   "devDependencies": {
     "@sergei-dyshel/eslint-config": "*",
+    "@sergei-dyshel/markdownlint-config": "*",
     "@sergei-dyshel/prettier-config": "*",
     "@types/cli-progress": "^3.11.6",
     "@types/fs-extra": "^11.0.1",

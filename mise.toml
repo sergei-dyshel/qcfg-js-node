@@ -1,5 +1,6 @@
 [task_config]
 includes = [
+    '../markdownlint-config/mise.tasks.toml',
     '../qcfg-js-typescript/mise.tasks.toml',
     '../eslint-config/mise.tasks.toml',
     '../prettier-config/mise.tasks.toml',
