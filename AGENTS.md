@@ -60,6 +60,10 @@ This package owns two CLI parsing frameworks; the choice applies to CLIs in any 
 
 [src/lib/oclif.ts](src/lib/oclif.ts) wraps [oclif](https://oclif.io/) and is the basis for the multi-subcommand CLIs in this monorepo (e.g. `qcfg-build` and the tools in `SergeiJsTools`). **Read [docs/oclif.md](docs/oclif.md) before adding or restructuring any oclif command class** — it covers sharing flags across subcommands via `baseFlags`, the class-layering convention, flag-combination validation, and how to verify commands by running the built binary. Several common mistakes there are invisible to both the type checker and the linter.
 
+## Upstream documentation snapshots
+
+`docs/oclif-official.md` and `docs/optique-official.md` are verbatim knowledge-base snapshots assembled from the upstream oclif and optique docs. Each carries a maintenance header describing how it is regenerated from source — do **not** hand-edit their prose or code blocks (this includes reflowing, adding code-fence languages, and running `markdownlint --fix`); regenerate from upstream instead. They are excluded from `lint-md` via `ignores` in this package's `.markdownlint-cli2.jsonc`.
+
 ## qcfg-build usage notes
 
 - **`npx qcfg-build` only resolves inside the workspace.** When running from an outside directory (e.g. a throwaway repo under `/tmp` during a smoke test), npm falls back to the public registry and fails with 404. To exercise a command out-of-tree, build it first from the package directory (`npx qcfg-build build src/cmd/<name>.ts`) and invoke the produced binary by absolute path.
