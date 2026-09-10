@@ -146,7 +146,7 @@ export class Proj {
   async clone(origin: string, options?: Proj.ConfirmOptions & Proj.ExcludeOptions) {
     const opts = this.mergedOptions(options);
     if (await this.isCloned()) {
-      await this.confirm("Found existing proj-clone git dir, delete and clone again?", opts);
+      await this.confirmOrAbort("Found existing proj-clone git dir, delete and clone again?", opts);
       logger.warn("Deleting previous proj-clone git dir");
       await rimraf(this.gitDir);
     }
@@ -218,7 +218,7 @@ export class Proj {
     const files = await this.remoteChangedFiles();
     logger.info("Changes to pull", files);
     const filesStr = ["", ...files].join("\n\t");
-    await this.confirm(`You have changes to pull:${filesStr}\nProceed?`, opts);
+    await this.confirmOrAbort(`You have changes to pull:${filesStr}\nProceed?`, opts);
     logger.info("Pulling changes from origin");
     // conflicts make pull exit non-zero, they are resolved by resolveConflicts below
     // IMPROVE: split to fetch + rebase and check exit code
@@ -249,7 +249,7 @@ export class Proj {
     if (status === Git.StatusUpstream.AHEAD && files.length > 0) {
       logger.info("Files to push", files);
       const filesStr = ["", ...files].join("\n\t");
-      await this.confirm(`You have changes to push:${filesStr}\nProceed?`, opts);
+      await this.confirmOrAbort(`You have changes to push:${filesStr}\nProceed?`, opts);
       await this.git.push(undefined, { quiet: !opts.gitVerbose });
       return true;
     }
@@ -402,7 +402,11 @@ export class Proj {
     }
     logger.warn("New changes:");
     await this.showDiff();
-    await this.confirm("Launch GUI?", opts);
+    // Refusing the GUI is not an abort: skip launching it and let the surrounding flow continue.
+    if (!(await this.confirm("Launch GUI?", opts))) {
+      logger.info("Skipping GUI");
+      return false;
+    }
     await this.runGui(opts);
     return true;
   }
@@ -435,19 +439,26 @@ export class Proj {
   }
 
   /**
-   * Ask for confirmation, unless the answer is already decided by the `yes` option.
+   * Like {@link confirm}, ask for confirmation, unless the answer is already decided by the `yes`
+   * option.
    *
    * Throws {@link ProjNs.Refused} when the operation is refused, either by answering "no" or by
    * `yes` being set to false. Callers therefore only need to handle the confirmed case.
-   *
-   * Without a terminal to ask on there is nobody to answer, so the operation is refused instead of
-   * blocking on input. Pass `yes` explicitly to run non-interactively.
+   */
+  private async confirmOrAbort(prompt: string, options?: Proj.ConfirmOptions) {
+    if (!(await this.confirm(prompt, options))) throw new Proj.Refused(`User refused: ${prompt}`);
+  }
+
+  /**
+   * Ask for confirmation and return the answer, unless it is already decided by the `yes` option.
    */
   private async confirm(prompt: string, options?: Proj.ConfirmOptions) {
     const yes = this.mergedOptions(options).yes;
-    if (yes === undefined && !process.stdout.isTTY)
-      throw new Proj.Refused(`stdout is not a TTY, can not confirm on: ${prompt}`);
-    if (!(yes ?? (await confirmYesNo(prompt)))) throw new Proj.Refused(`User refused: ${prompt}`);
+    if (yes === undefined && !process.stdout.isTTY) {
+      logger.info(`stdout is not a TTY, can not confirm on: ${prompt}`);
+      return false;
+    }
+    return yes ?? (await confirmYesNo(prompt));
   }
 
   /**
