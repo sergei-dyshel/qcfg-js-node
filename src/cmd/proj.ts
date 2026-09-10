@@ -109,20 +109,6 @@ const cloneCmd = opt.command(
   },
 );
 
-const statusCmd = opt.command(
-  "status",
-  opt.merge(
-    opt.object({ action: opt.constant("status") }),
-    excludeOption,
-    confirmOptions,
-    guiOptions,
-  ),
-  {
-    brief: opt.message`Alias of "sync"`,
-    description: opt.message`Same as "sync", kept for convenience.`,
-  },
-);
-
 const pullCmd = opt.command(
   "pull",
   opt.merge(opt.object({ action: opt.constant("pull") }), excludeOption, confirmOptions),
@@ -237,16 +223,12 @@ const setOriginCmd = opt.command(
   { brief: opt.message`Set proj-origin repo path to new directory` },
 );
 
-/** Runs the full sync flow when no subcommand is given. */
-const defaultCmd = opt.merge(opt.object({ action: opt.constant("status") }));
-
 const cli = opt.merge(
   commonOptions,
   opt.object("Commands", {
     command: opt.or(
       initCmd,
       cloneCmd,
-      statusCmd,
       pullCmd,
       pushCmd,
       syncCmd,
@@ -258,7 +240,11 @@ const cli = opt.merge(
       excludeCmd,
       gitCmd,
       runCmd,
-      opt.or(setOriginCmd, defaultCmd),
+      setOriginCmd,
+      // Default when no subcommand is given: runs "sync" with default options. Must stay a
+      // top-level branch built purely of opt.constant — only such a branch qualifies as optique's
+      // zero-consumed fallback on empty input, so it can not carry sync's options.
+      opt.object({ action: opt.constant("sync") }),
     ),
   }),
 );
@@ -306,15 +292,17 @@ async function runCommand(options: Options) {
   // rest of commands operate on existing proj-clone repo, found in current directory or its parents
   const proj = await Proj.detect({ ...projOptions, rootOnly: options.chdir !== undefined });
 
-  // BUG: on "status" (default command) in repository without proj-clone, we show confusing error
+  // BUG: on "sync" (default command) in repository without proj-clone, we show confusing error
 
   switch (command.action) {
-    case "status":
-      await proj.sync();
+    case "sync": {
+      // Strip the discriminator: the option-less default branch has only `action`, so passing it
+      // whole trips a weak-type check. Dropping it leaves the sync options (absent for the default
+      // branch, which then falls back to sync's defaults).
+      const { action: _action, ...syncOptions } = command;
+      await proj.sync(syncOptions);
       return;
-    case "sync":
-      await proj.sync(command);
-      return;
+    }
     case "pull":
       await proj.pull(command);
       return;
