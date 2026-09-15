@@ -5,9 +5,14 @@
  *   should not be committed to the project's own repository. See {@link Proj} for terminology.
  */
 
+import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
 import { initCliConfig } from "../lib/cli";
+import { RootLogger } from "../lib/logging";
 import { optique as opt } from "../lib/optique-ns";
 import { Proj } from "../lib/proj";
+import { confirmYesNo } from "../lib/terminal";
+
+const logger = RootLogger.get();
 
 /** Shared by all commands. */
 const commonOptions = opt.group(
@@ -29,14 +34,17 @@ const commonOptions = opt.group(
 /**
  * Shared by commands that ask for confirmation.
  *
- * Three-way: `--yes` confirms, `--no` refuses (exiting non-zero), omitting both asks the user.
+ * The parsed field is named `proceed` to line up with {@link Proj.ConfirmOptions} for
+ * {@link deepMerge}.
  */
 const confirmOptions = opt.object({
-  yes: opt.optional(
+  proceed: opt.optional(
     opt.negatableFlag(
       { positive: ["-y", "--yes"], negative: ["-n", "--no"] },
       {
-        description: opt.message`Answer yes/no to all confirmations instead of asking`,
+        description: opt.dedentMessage`
+          Answer yes/no to action confirmation instead of asking.
+          When omitted, ask the user.`,
       },
     ),
   ),
@@ -64,8 +72,16 @@ const initCmd = opt.command(
 
 /**
  * Shared by commands that run the GUI tool, overriding the `proj.gui*` config properties.
+ *
+ * `gui` is three-way: `--gui` launches, `--no-gui` skips, omitting both asks the user.
  */
 const guiOptions = opt.object({
+  gui: opt.optional(
+    opt.negatableFlag(
+      { positive: "--gui", negative: "--no-gui" },
+      { description: opt.message`Launch the GUI tool to review changes.` },
+    ),
+  ),
   guiCmd: opt.optional(
     opt.option("--gui-cmd", opt.string({ metavar: "COMMAND" }), {
       description: opt.message`GUI tool to run, overriding the proj.guiCmd config property`,
@@ -80,13 +96,22 @@ const guiOptions = opt.object({
   ),
 });
 
-/** Shared by commands that add or materialize proj files in the working tree. */
+/**
+ * Shared by commands that add or materialize proj files in the working tree.
+ *
+ * When omitted, ask the user when some proj files are not yet ignored.
+ */
 const excludeOption = opt.object({
-  exclude: opt.option("--exclude", {
-    description: opt.dedentMessage`
-      Exclude proj files in the enclosing user repo,
-      so they do not show up as untracked there`,
-  }),
+  exclude: opt.optional(
+    opt.negatableFlag(
+      { positive: "--exclude", negative: "--no-exclude" },
+      {
+        description: opt.dedentMessage`
+          Exclude proj files in the enclosing user repo,
+          so they do not show up as untracked there`,
+      },
+    ),
+  ),
 });
 
 const cloneCmd = opt.command(
@@ -268,6 +293,36 @@ async function main() {
 
 // PRIVATE
 
+/** Prompt the user for a yes/no answer on the terminal; refuse (false) when there is no TTY. */
+async function confirm(prompt: string) {
+  if (!process.stdout.isTTY) {
+    logger.info(`stdout is not a TTY, can not confirm on: ${prompt}`);
+    return false;
+  }
+  return confirmYesNo(prompt);
+}
+
+/**
+ * Fallback decisions used when the corresponding flag was not given.
+ *
+ * Each is interactive confirm function, invoked by the library with the prompt it dictates for that
+ * decision.
+ */
+const decisionConfirms: Proj.ConfirmOptions & Proj.GuiOptions & Proj.ExcludeOptions = {
+  proceed: confirm,
+  gui: confirm,
+  exclude: confirm,
+};
+
+/**
+ * Fill in the {@link decisionConfirms} for decisions the parsed command left unset.
+ *
+ * An explicit flag wins; an omitted one keeps the confirm function.
+ */
+function withDecisionDefaults(command: Partial<Proj.Options>) {
+  return deepMerge<Proj.Options>(decisionConfirms, command);
+}
+
 async function runCommand(options: Options) {
   const command = options.command;
   // options common to all commands, per-command ones are passed to Proj methods as parsed
@@ -282,7 +337,7 @@ async function runCommand(options: Options) {
       await Proj.initOrigin(command.directory ?? options.chdir, projOptions);
       return;
     case "clone":
-      await new Proj(projOptions).clone(command.origin, command);
+      await new Proj(projOptions).clone(command.origin, withDecisionDefaults(command));
       return;
     default:
       // handled below, once the proj-clone repo is located
@@ -296,25 +351,29 @@ async function runCommand(options: Options) {
 
   switch (command.action) {
     case "sync": {
-      // Strip the discriminator: the option-less default branch has only `action`, so passing it
-      // whole trips a weak-type check. Dropping it leaves the sync options (absent for the default
-      // branch, which then falls back to sync's defaults).
-      const { action: _action, ...syncOptions } = command;
-      await proj.sync(syncOptions);
+      // Can not use `command` directly, because of TS error:
+      // Type '{ readonly action: "sync"; }' has no properties in common with type 'Options'
+      const { action: _action, ...rest } = command;
+      await proj.sync(withDecisionDefaults(rest));
       return;
     }
     case "pull":
-      await proj.pull(command);
+      /**
+       * WithDecisionDefaults must run per command: it merges the runtime-parsed `command` (the
+       * typing depends on the switch case) over the confirm fallbacks, so its result is not
+       * constant.
+       */
+      await proj.pull(withDecisionDefaults(command));
       return;
     case "push":
-      await proj.push(command);
+      await proj.push(withDecisionDefaults(command));
       return;
     case "add":
-      await proj.add(command.files, command);
-      await proj.runGui(command);
+      await proj.add(command.files, withDecisionDefaults(command));
+      await proj.runGui(withDecisionDefaults(command));
       return;
     case "gui":
-      await proj.runGui(command);
+      await proj.runGui(withDecisionDefaults(command));
       return;
     case "mt":
       await proj.mergetool();
@@ -326,7 +385,7 @@ async function runCommand(options: Options) {
       await proj.showDiff();
       return;
     case "exclude":
-      await proj.excludeAll();
+      await proj.excludeAll({ exclude: true });
       return;
     case "git": {
       const result = await proj.runGit(command.args);

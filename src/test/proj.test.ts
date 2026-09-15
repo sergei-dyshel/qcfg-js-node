@@ -200,18 +200,18 @@ void suite("proj", () => {
       const { proj } = await createUserRepoAndClone("user");
 
       // nothing to do: not needed, so not refused even when refusing everything
-      assertDeepEqual(await proj.pull({ yes: false }), false);
-      assertDeepEqual(await proj.push({ yes: false }), false);
+      assertDeepEqual(await proj.pull({ proceed: false }), false);
+      assertDeepEqual(await proj.push({ proceed: false }), false);
 
       // with changes to pull, refusing throws instead of silently doing nothing
       const pulledLines = [...PROJ_FILE_LINES];
       pulledLines[0] = "changed in origin";
       await commitInOrigin(originGit, PROJ_FILE, fileContent(pulledLines));
-      await assertRejects(() => proj.pull({ yes: false }), Proj.Refused);
+      await assertRejects(() => proj.pull({ proceed: false }), Proj.Aborted);
       // refusing left the file untouched
       await verifyFile(pathJoin("user", PROJ_FILE), PROJ_FILE_CONTENT);
       // confirming pulls it
-      assertDeepEqual(await proj.pull({ yes: true }), true);
+      assertDeepEqual(await proj.pull({ proceed: true }), true);
       await verifyFile(pathJoin("user", PROJ_FILE), fileContent(pulledLines));
 
       // same for push
@@ -219,17 +219,17 @@ void suite("proj", () => {
       pushedLines[pushedLines.length - 1] = "changed locally";
       await writeFile(pathJoin("user", PROJ_FILE), fileContent(pushedLines));
       await proj.git.commit({ all: true, message: "Change last line" });
-      await assertRejects(() => proj.push({ yes: false }), Proj.Refused);
+      await assertRejects(() => proj.push({ proceed: false }), Proj.Aborted);
       await verifyFile(pathJoin(ORIGIN_DIR, PROJ_FILE), fileContent(pulledLines));
-      assertDeepEqual(await proj.push({ yes: true }), true);
+      assertDeepEqual(await proj.push({ proceed: true }), true);
       await verifyFile(pathJoin(ORIGIN_DIR, PROJ_FILE), fileContent(pushedLines));
 
       // instance-wide option is used when no per-call one is given
-      const refusing = new Proj({ root: "user", yes: false });
+      const refusing = new Proj({ root: "user", proceed: false });
       await commitInOrigin(originGit, PROJ_FILE, fileContent(PROJ_FILE_LINES));
-      await assertRejects(() => refusing.pull(), Proj.Refused);
+      await assertRejects(() => refusing.pull(), Proj.Aborted);
       // and a per-call option overrides it
-      assertDeepEqual(await refusing.pull({ yes: true }), true);
+      assertDeepEqual(await refusing.pull({ proceed: true }), true);
     }),
   );
 });
@@ -278,7 +278,7 @@ async function initUserRepo(dir: string) {
 
 /** Clone the project repo into an existing user repository. */
 async function cloneIntoUserRepo(dir: string) {
-  const proj = new Proj({ root: dir, yes: true });
+  const proj = new Proj({ root: dir, proceed: true });
   // remote path must be absolute, it is resolved relative to the project root
   await proj.clone(absPath(ORIGIN_DIR), { exclude: true });
   await configureMergetool(proj);

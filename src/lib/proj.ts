@@ -16,11 +16,12 @@
  *       user repo. It shares the user repo's working tree but keeps its own git dir, so the same
  *       files can be tracked by both repos independently.
  *
- *   All operations are available non-interactively: methods that would prompt accept a `yes` option
- *   (also settable once per instance), so the whole functionality except launching the GUI tool can
- *   be driven programmatically.
+ *   Optional actions (confirming a pull/push, launching the GUI, excluding files) are each gated by a
+ *   caller-supplied decision: a fixed boolean, or a callback the library invokes with the prompt it
+ *   dictates for that decision (the `proj` CLI answers it on the terminal).
  */
 
+import { filterNonNull, mapAsync } from "@sergei-dyshel/typescript/array";
 import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
 import { LoggableError } from "@sergei-dyshel/typescript/error";
 import { zod } from "@sergei-dyshel/typescript/zod";
@@ -32,7 +33,6 @@ import { Git } from "./git";
 import { ModuleLogger } from "./logging";
 import { absPath } from "./path";
 import type { Command } from "./runner";
-import { confirmYesNo } from "./terminal";
 
 const logger = new ModuleLogger({ name: "proj" });
 
@@ -146,7 +146,7 @@ export class Proj {
   async clone(origin: string, options?: Proj.ConfirmOptions & Proj.ExcludeOptions) {
     const opts = this.mergedOptions(options);
     if (await this.isCloned()) {
-      await this.confirmOrAbort("Found existing proj-clone git dir, delete and clone again?", opts);
+      await this.proceedOrAbort("Found existing proj-clone git dir, delete and clone again?", opts);
       logger.warn("Deleting previous proj-clone git dir");
       await rimraf(this.gitDir);
     }
@@ -194,15 +194,14 @@ export class Proj {
       run: { allowedExitCodes: [0, 1] },
     });
 
-    await this.pull({ ...opts, yes: true });
+    await this.pull({ ...opts, proceed: true });
   }
 
   /**
    * Pull proj-origin changes, resolving conflicts if the rebase stops on them.
    *
-   * Returns true when changes were pulled and false when the pull was not needed. Throws
-   * {@link ProjNs.Refused} when there were changes to pull but the user (or the `yes` option)
-   * refused.
+   * Returns true when changes were pulled (or throws when the user declined) and false when the
+   * pull was not needed.
    */
   async pull(options?: Proj.ConfirmOptions & Proj.ExcludeOptions) {
     const opts = this.mergedOptions(options);
@@ -212,13 +211,12 @@ export class Proj {
     if (![Git.StatusUpstream.BEHIND, Git.StatusUpstream.DIVERGED].includes(status!)) {
       logger.info("Pull is not needed");
       // files may still be unexcluded, e.g. when pulled by a previous run
-      if (opts.exclude) await this.excludeAll();
+      await this.excludeAll(opts);
       return false;
     }
     const files = await this.remoteChangedFiles();
-    logger.info("Changes to pull", files);
-    const filesStr = ["", ...files].join("\n\t");
-    await this.confirmOrAbort(`You have changes to pull:${filesStr}\nProceed?`, opts);
+    this.logFiles("Changes to pull", files);
+    await this.proceedOrAbort("Pull changes?", opts);
     logger.info("Pulling changes from origin");
     // conflicts make pull exit non-zero, they are resolved by resolveConflicts below
     // IMPROVE: split to fetch + rebase and check exit code
@@ -229,16 +227,15 @@ export class Proj {
       run: { check: false },
     });
     await this.resolveConflicts();
-    if (opts.exclude) await this.excludeAll();
+    await this.excludeAll(opts);
     return true;
   }
 
   /**
    * Push local commits to proj-origin.
    *
-   * Returns true when changes were pushed and false when the push was not needed. Throws
-   * {@link ProjNs.Refused} when there were changes to push but the user (or the `yes` option)
-   * refused.
+   * Returns true when changes were pushed (or throws when the user declined) and false when the
+   * push was not needed.
    */
   async push(options?: Proj.ConfirmOptions) {
     const opts = this.mergedOptions(options);
@@ -247,14 +244,13 @@ export class Proj {
     const status = await this.git.statusUpstream();
     const files = await this.remoteChangedFiles();
     if (status === Git.StatusUpstream.AHEAD && files.length > 0) {
-      logger.info("Files to push", files);
-      const filesStr = ["", ...files].join("\n\t");
-      await this.confirmOrAbort(`You have changes to push:${filesStr}\nProceed?`, opts);
+      this.logFiles("Files to push", files);
+      await this.proceedOrAbort("Push changes?", opts);
       await this.git.push(undefined, { quiet: !opts.gitVerbose });
       return true;
     }
     if (status === Git.StatusUpstream.DIVERGED && files.length > 0)
-      logger.warn("Can not push local changes, first need to pull", files);
+      this.logFiles("Need to pull before pushing local changes", files);
     else logger.info("Push is not needed");
     return false;
   }
@@ -278,8 +274,7 @@ export class Proj {
   /**
    * Start tracking files in the proj-clone repo.
    *
-   * With `exclude` the files are also excluded in the enclosing user repo. Added files are left
-   * staged, so they can be reviewed and committed (e.g. by {@link runGui}).
+   * Added files are left staged, so they can be reviewed and committed (e.g. by {@link runGui}).
    */
   async add(files: readonly string[], options?: Proj.ExcludeOptions) {
     const opts = this.mergedOptions(options);
@@ -288,8 +283,9 @@ export class Proj {
       if (!(await isFile(path))) throw new Proj.Error(`File ${path} does not exist`);
       if ((await this.git.lsFiles(path)).length > 0)
         throw new Proj.Error(`File ${path} is already tracked by proj-clone repo`);
-      if (opts.exclude) await this.excludeInUserRepo(path);
     }
+
+    await this.excludeFiles(paths, "Exclude the added files in the user repo?", opts);
 
     // start with clean index so that only the files being added are staged
     await this.git.reset([], { quiet: !opts.gitVerbose });
@@ -331,14 +327,15 @@ export class Proj {
    *
    * Files already ignored (e.g. by the user's global gitignore) are left alone. Returns the paths
    * that were newly excluded.
+   *
+   * Respects decision only when there are files to exclude.
    */
-  async excludeAll() {
-    const excluded: string[] = [];
-    const lsFiles = (await this.lsFiles()).map((f) => join(this.root, f));
-    for (const path of [this.gitDir, ...lsFiles]) {
-      if (await this.excludeInUserRepo(path)) excluded.push(path);
-    }
-    return excluded;
+  async excludeAll(options?: Proj.ExcludeOptions) {
+    return this.excludeFiles(
+      await this.excludeCandidates(),
+      "Exclude new proj files in the user repo?",
+      options,
+    );
   }
 
   /** Run git mergetool on the proj-clone repo. */
@@ -403,7 +400,7 @@ export class Proj {
     logger.warn("New changes:");
     await this.showDiff();
     // Refusing the GUI is not an abort: skip launching it and let the surrounding flow continue.
-    if (!(await this.confirm("Launch GUI?", opts))) {
+    if (!(await resolveDecision(opts.gui, "Launch GUI to review changes?"))) {
       logger.info("Skipping GUI");
       return false;
     }
@@ -438,50 +435,92 @@ export class Proj {
     return deepMerge<Proj.Options & T>(this.options as Proj.Options & T, options);
   }
 
-  /**
-   * Like {@link confirm}, ask for confirmation, unless the answer is already decided by the `yes`
-   * option.
-   *
-   * Throws {@link ProjNs.Refused} when the operation is refused, either by answering "no" or by
-   * `yes` being set to false. Callers therefore only need to handle the confirmed case.
-   */
-  private async confirmOrAbort(prompt: string, options?: Proj.ConfirmOptions) {
-    if (!(await this.confirm(prompt, options))) throw new Proj.Refused(`User refused: ${prompt}`);
+  /** Log a list of files at WARN, one per line, each prepended with a tab. */
+  private logFiles(message: string, files: readonly string[]) {
+    if (files.length > 0) logger.warn(message + ":\n\t" + files.join("\n\t"));
   }
 
   /**
-   * Ask for confirmation and return the answer, unless it is already decided by the `yes` option.
+   * Abort (throw {@link ProjNs.Aborted}) when the `proceed` decision resolves to false.
+   *
+   * The prompt describes what is being confirmed and is passed to a decision callback (e.g. a
+   * terminal confirmer in the CLI).
    */
-  private async confirm(prompt: string, options?: Proj.ConfirmOptions) {
-    const yes = this.mergedOptions(options).yes;
-    if (yes === undefined && !process.stdout.isTTY) {
-      logger.info(`stdout is not a TTY, can not confirm on: ${prompt}`);
-      return false;
-    }
-    return yes ?? (await confirmYesNo(prompt));
+  private async proceedOrAbort(prompt: string, options?: Proj.ConfirmOptions) {
+    if (!(await resolveDecision(this.mergedOptions(options).proceed, prompt)))
+      throw new Proj.Aborted("Aborted by user");
   }
 
   /**
-   * Make the enclosing user repo ignore the file, if it does not already.
+   * Exclude those of the given paths not yet ignored in the user repo, when the decision wants it.
    *
-   * Returns whether the file was newly excluded.
+   * The `exclude` decision is resolved only when some paths are not yet ignored, so a caller's
+   * prompt never fires when there is nothing to exclude. Returns the paths that were newly
+   * excluded.
    */
-  private async excludeInUserRepo(path: string) {
-    const userRepo = await userRepoRoot(path);
-    if (!userRepo) return false;
-    const userGit = new Git.Instance({ cwd: userRepo });
-    if (await userGit.isIgnored(path)) return false;
+  private async excludeFiles(
+    candidates: readonly string[],
+    prompt: string,
+    options?: Proj.ExcludeOptions,
+  ) {
+    // Resolve which candidates need excluding once, so the exclusion step below does not repeat the
+    // user-repo lookup and the "already ignored" check.
+    const toExclude = filterNonNull(
+      await mapAsync(candidates, async (path) => {
+        const user = await this.userRepoNeedingExclude(path);
+        return user && { path, user };
+      }),
+    );
+    if (toExclude.length === 0) return [];
+    this.logFiles(
+      "Proj files not ignored in user repo",
+      toExclude.map(({ path }) => path),
+    );
+    if (!(await resolveDecision(this.mergedOptions(options).exclude, prompt))) return [];
+    // Sequential: each appends to the user repo's exclude file.
+    const excluded: string[] = [];
+    for (const { path, user } of toExclude)
+      if (await this.excludeInUserRepo(path, user)) excluded.push(path);
+    return excluded;
+  }
 
-    const relPath = relative(userRepo, path);
+  /** The proj-clone git dir plus every file it tracks, as absolute paths in the user repo. */
+  private async excludeCandidates() {
+    const lsFiles = (await this.lsFiles()).map((f) => join(this.root, f));
+    return [this.gitDir, ...lsFiles];
+  }
 
-    logger.warn(`File ${relPath} is not ignored in user repo, trying to fix`);
-    const gitDir = join(userRepo, Git.DEFAULT_GIT_DIR);
+  /**
+   * The enclosing user repo of the path, but only when the path lives in one and is not yet ignored
+   * there — i.e. when it would need excluding. `undefined` otherwise.
+   */
+  private async userRepoNeedingExclude(path: string) {
+    const user = await this.userRepoForPath(path);
+    if (!user || (await user.git.isIgnored(path))) return undefined;
+    return user;
+  }
+
+  /**
+   * Make the given user repo ignore the file.
+   *
+   * The caller has already established the file is in the user repo and not yet ignored (see
+   * {@link userRepoNeedingExclude}). Returns whether the file was actually excluded.
+   */
+  private async excludeInUserRepo(path: string, user: { root: string; git: Git.Instance }) {
+    const relPath = relative(user.root, path);
+    const gitDir = join(user.root, Git.DEFAULT_GIT_DIR);
     if (await isFile(gitDir)) {
-      logger.warn("You are in worktree, please ignore it manually");
+      logger.warn("Path is git worktree, please ignore it manually", path);
       return false;
     }
     await appendFile(join(gitDir, "info", "exclude"), `/${relPath}\n`);
     return true;
+  }
+
+  /** The enclosing user repo of the path (its root and a git instance), or `undefined` when none. */
+  private async userRepoForPath(path: string) {
+    const root = await userRepoRoot(path);
+    return root === undefined ? undefined : { root, git: new Git.Instance({ cwd: root }) };
   }
 }
 
@@ -495,8 +534,8 @@ export namespace Proj {
     protected static override namePrefix = "Proj.";
   }
 
-  /** Confirmation was refused without asking, i.e. `yes` option was set to false. */
-  export class Refused extends Error {
+  /** The operation was aborted (the `proceed` decision resolved to false). */
+  export class Aborted extends Error {
     protected static override namePrefix = "Proj.";
   }
 
@@ -513,8 +552,26 @@ export namespace Proj {
     gitVerbose?: boolean;
   }
 
+  /**
+   * A yes/no decision the library needs but does not make itself.
+   *
+   * Either the answer up front (`true`/`false`), or an async callback the library invokes only when
+   * it actually reaches the decision. The callback receives the prompt the library dictates for
+   * that decision (e.g. which files are about to be pulled), so a terminal-based caller can show
+   * it.
+   */
+  export type Decision = boolean | ((prompt: string) => Promise<boolean>);
+
   /** Options overriding the GUI-related config properties. */
   export interface GuiOptions {
+    /**
+     * Whether to launch the GUI tool to review changes.
+     *
+     * Resolved only when there are changes to review; defaults to not launching. See
+     * {@link ProjNs.Decision}.
+     */
+    gui?: Decision;
+
     /** GUI tool to run, overriding {@link config.guiCmd}. */
     guiCmd?: Command;
 
@@ -527,24 +584,21 @@ export namespace Proj {
 
   export interface ConfirmOptions {
     /**
-     * Answer to give for confirmations instead of asking the user.
-     *
-     * Three-way: `true` confirms, `false` refuses (throwing {@link ProjNs.Refused}), `undefined`
-     * (the default) asks. When given per call, overrides the instance-wide value.
+     * Whether to proceed with an operation that changes the repos (pull, push, re-clone).
      */
-    yes?: boolean;
+    proceed?: Decision;
   }
 
   /** Options for methods that can exclude proj files in the enclosing user repo. */
   export interface ExcludeOptions {
     /**
-     * Exclude proj files in the enclosing user repo, so they do not show up as untracked there.
+     * Whether to exclude proj files in the enclosing user repo, so they do not show up as untracked
+     * there.
      *
-     * Off by default. See {@link ProjNs.Proj.excludeAll}.
-     *
-     * IMPROVE: make this a 3-way boolean. When undefined - ask user.
+     * Resolved only when some proj files are not yet ignored; defaults to not excluding. See
+     * {@link ProjNs.Decision} and {@link ProjNs.Proj.excludeAll}.
      */
-    exclude?: boolean;
+    exclude?: Decision;
   }
 }
 
@@ -553,6 +607,17 @@ export namespace Proj {
 // Only used for JSDOC references
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const ProjNs = Proj;
+
+/**
+ * Resolve a {@link ProjNs.Decision} to a boolean, defaulting to false when it is not given.
+ *
+ * A callback is invoked here with the given prompt, so it runs (and prompts) only at the point the
+ * decision is actually needed.
+ */
+async function resolveDecision(decision: Proj.Decision | undefined, prompt: string) {
+  if (decision === undefined) return false;
+  return typeof decision === "boolean" ? decision : await decision(prompt);
+}
 
 /** Root of the user repo the given path belongs to, if any. */
 async function userRepoRoot(path: string) {
