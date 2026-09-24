@@ -4,11 +4,24 @@ import { normalizeArray } from "@sergei-dyshel/typescript/array";
 import type { Arrayable, Awaitable } from "@sergei-dyshel/typescript/types";
 import { type ChokidarOptions, type FSWatcher, watch } from "chokidar";
 import type { EventName } from "chokidar/handler.js";
+import { pathExists } from "fs-extra";
 import glob from "glob";
 import { minimatch, type MinimatchOptions } from "minimatch";
 import * as fs from "node:fs";
-import { constants, lstat, mkdir, open, readFile, rename, rm, writeFile } from "node:fs/promises";
+import {
+  constants,
+  lstat,
+  mkdir,
+  open,
+  readFile,
+  rename,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { dirname } from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { promisify } from "node:util";
 import { AsyncContext } from "./async-context";
 import { randomAlphaNumChars } from "./random";
@@ -98,6 +111,11 @@ export async function writeFileAtomic(
   } finally {
     await rm(tempPath, { force: true });
   }
+}
+
+/** Size of the file in bytes. */
+export async function fileSize(path: string) {
+  return (await stat(path)).size;
 }
 
 export async function isSymbolicLink(path: string) {
@@ -218,4 +236,44 @@ export class PathWatcher implements DisposableLike {
 
 export function rimraf(path: string) {
   return rm(path, { force: true, recursive: true });
+}
+
+/**
+ * Create a symlink to `target` at `path`, replacing whatever is there.
+ *
+ * Not atomic: the old entry is removed first, so if creating the new symlink fails `path` is left
+ * missing rather than pointing at the previous target.
+ */
+export async function replaceSymlink(target: string, path: string) {
+  await rm(path, { force: true });
+  await symlink(target, path);
+}
+
+/** Default polling interval for {@link waitUntilDeleted} and {@link waitUntilExists}. */
+const WAIT_POLL_INTERVAL_MS = 5000;
+
+/**
+ * Poll until the given file/directory disappears.
+ */
+export async function waitUntilDeleted(path: string, intervalMs = WAIT_POLL_INTERVAL_MS) {
+  // REFACTOR: rewrite using asyncWait
+  while (await pathExists(path)) await setTimeout(intervalMs);
+}
+
+/**
+ * Poll until the given file/directory appears.
+ */
+export async function waitUntilExists(path: string, intervalMs = WAIT_POLL_INTERVAL_MS) {
+  // REFACTOR: rewrite using asyncWait
+  while (!(await pathExists(path))) await setTimeout(intervalMs);
+}
+
+/**
+ * Sort paths by modification time (oldest first).
+ */
+export async function sortByMtime(paths: string[]) {
+  const withMtime = await Promise.all(
+    paths.map(async (path) => ({ path, mtime: (await stat(path)).mtimeMs })),
+  );
+  return withMtime.sort((a, b) => a.mtime - b.mtime).map((entry) => entry.path);
 }
