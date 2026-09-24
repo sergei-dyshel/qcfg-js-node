@@ -5,6 +5,7 @@ import type { Arrayable, Awaitable } from "@sergei-dyshel/typescript/types";
 import { type ChokidarOptions, type FSWatcher, watch } from "chokidar";
 import type { EventName } from "chokidar/handler.js";
 import glob from "glob";
+import { minimatch, type MinimatchOptions } from "minimatch";
 import * as fs from "node:fs";
 import { constants, lstat, mkdir, open, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
@@ -18,6 +19,11 @@ export const globSync = glob.sync;
 
 export const globAsync: (pattern: string, options?: glob.IOptions) => Promise<string[]> =
   promisify(glob);
+
+/** Test a filename against a glob pattern. */
+export function fileMatch(filename: string, pattern: string, options?: MinimatchOptions): boolean {
+  return minimatch(filename, pattern, options);
+}
 
 export function isDirectorySync(path: string) {
   try {
