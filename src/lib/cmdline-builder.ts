@@ -143,8 +143,8 @@ export interface CommonOptions {
    * Use camelCase for argument names, instead of the default kebal-case.
    *
    * Names are derived from the schema key via `case-anything`, which treats a trailing lone capital
-   * as its own word — `ignoreDnD` becomes `--ignore-dn-d`, not `--ignore-dnd`. Name keys so the
-   * casing round-trips, or pin the flag with {@link CommonOptions.custom}.
+   * or a digit as its own word — `ignoreDnD` becomes `--ignore-dn-d`, not `--ignore-dnd`. Name keys
+   * so the casing round-trips, or pin the flag with {@link CommonOptions.custom}.
    */
   camelCase?: boolean;
 }

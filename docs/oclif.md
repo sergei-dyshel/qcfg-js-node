@@ -91,6 +91,7 @@ export class GetByReviewerCommand extends ListReviewsCommand {
 Rules:
 
 - **Always spread the parent's `baseFlags`** (`...RootCommand.baseFlags`) when overriding — otherwise inherited flags such as `--verbose` disappear from parsing and from `--help`.
+- **Check `baseFlags` up the whole class chain before assigning a `char`.** oclif does not detect a short flag defined both in an inherited `baseFlags` and a subclass's `flags` — the inherited one wins silently, so the new flag can not be reached by its short form and the argument is fed to the wrong option. Grep for `char: "x"` across the CLI's files before picking one; when every letter is taken, leave the flag long-only.
 - **Re-declare `flags` at every level** that adds flags: `declare protected flags: CommandFlags<typeof ThisClass>`. Without it the property keeps the parent's narrower type and the new flags are not visible to the type checker.
 - Prefer putting the shared `run()` in the base class and exposing an **abstract method** for the per-subcommand part (fetching, computing), so output formatting and flag interpretation live in exactly one place.
 - Derive flag-dependent values in the base class too (e.g. a `protected get active() { return !this.flags.all; }`) rather than repeating the inversion at each call site.
