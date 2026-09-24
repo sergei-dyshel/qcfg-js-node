@@ -284,6 +284,14 @@ export class TestCommand extends BaseRunCommand {
       description: "Max tests to run in parallel (--test-concurrency node flag)",
       char: "c",
     }),
+    // no short flag: `-t` is taken by the inherited `--tsconfig`
+    timeout: Flags.integer({
+      description:
+        "Per-test timeout in seconds, 0 disables (--test-timeout node flag). " +
+        "Keeps a stuck test from blocking the whole run.",
+      default: 60,
+      min: 0,
+    }),
     log: Flags.option({
       description: "Log level to use in tests",
       options: ["debug", "info", "warn", "error"] as const,
@@ -351,6 +359,7 @@ export class TestCommand extends BaseRunCommand {
         cmd.push("--test-name-pattern", name);
       }
     if (this.flags.concurrency) cmd.push("--test-concurrency", String(this.flags.concurrency));
+    if (this.flags.timeout > 0) cmd.push("--test-timeout", String(this.flags.timeout * 1000));
     if (this.flags.reporter) cmd.push("--test-reporter", this.flags.reporter);
     if (this.flags.only) cmd.push("--test-only");
     if (this.flags.log) env["QCFG_TEST_LOG_LEVEL"] = this.flags.log;
