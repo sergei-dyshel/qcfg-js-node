@@ -24,7 +24,7 @@ import type {
   exec,
 } from "node:child_process";
 import * as child_process from "node:child_process";
-import { ReadStream, WriteStream } from "node:fs";
+import { ReadStream, WriteStream, closeSync, openSync } from "node:fs";
 import { Socket } from "node:net";
 import { PassThrough, Stream, type Readable, type Writable } from "node:stream";
 import * as consumers from "node:stream/consumers";
@@ -35,10 +35,12 @@ import {
   joinCommand,
   logRun,
   resolveAbortSignal,
-  type Command,
   type RunOptions as BaseRunOptions,
   type Runner as BaseRunner,
+  type Command,
 } from "./runner";
+
+// REFACTOR: make pipe/ignore/stdout enum constants instead.
 
 /** Subset of {@link IOType} */
 type StdioType = "pipe" | "ignore";
@@ -48,12 +50,22 @@ interface SubprocessStdioOptions {
   /** Similar to {@link SpawnSyncOptions.input}, pass this text to stdin. */
   input?: string;
   stdin?: StdioType | Readable;
-  stdout?: StdioType | Writable;
+  stdout?: StdioType | Writable | FileOutput;
   stderr?:
     | StdioType
     | Writable
+    | FileOutput
     /** Redirect stderr to stdout */
     | "stdout";
+}
+
+/**
+ * Redirect a child's output stream into a file.
+ *
+ * Pass an instance as {@link RunOptions.stdout} or {@link RunOptions.stderr}.
+ */
+export class FileOutput {
+  constructor(readonly path: string) {}
 }
 
 export interface RunOptions extends BaseRunOptions, SubprocessStdioOptions {
@@ -154,6 +166,9 @@ export class RunResult extends BaseRunResult {
 
 type StdioStream = WriteStream | ReadStream | Socket;
 
+/** A stdio slot as passed to {@link child_process.spawn}: a mode, a stream, or a raw descriptor. */
+type StdioSlot = IOType | StdioStream | number;
+
 /**
  * Check if stream can be passed to {@link child_process.spawn} `stdio` argument.
  *
@@ -169,9 +184,19 @@ function isValidStdioStream(stream: Stream): stream is StdioStream {
 /**
  * Convert `stdin/stdout/stderr` options in {@link RunOptions} to descriptors suitable for passing to
  * {@link child_process.spawn}.
+ *
+ * {@link FileOutput} targets are opened here; the returned `fds` must be closed by the caller once
+ * the child has exited.
  */
 function buildStdio({ input, stdin, stdout, stderr }: RunOptions) {
-  const spawnIn: IOType | StdioStream = input
+  const fds: number[] = [];
+  const openOutput = (output: FileOutput) => {
+    const fd = openSync(output.path, "w");
+    fds.push(fd);
+    return fd;
+  };
+
+  const spawnIn: StdioSlot = input
     ? "pipe"
     : stdin === undefined
       ? "inherit"
@@ -187,27 +212,31 @@ function buildStdio({ input, stdin, stdout, stderr }: RunOptions) {
   stdout = stdout ?? asyncCtx.stdout;
   stderr = stderr ?? asyncCtx.stderr;
 
-  const spawnOut: IOType | StdioStream =
+  const spawnOut: StdioSlot =
     stdout === process.stdout
       ? "inherit"
       : stdout === "pipe" || stdout === "ignore"
         ? stdout
-        : isValidStdioStream(stdout)
-          ? stdout
-          : "pipe";
+        : stdout instanceof FileOutput
+          ? openOutput(stdout)
+          : isValidStdioStream(stdout)
+            ? stdout
+            : "pipe";
 
-  const spawnErr: IOType | StdioStream =
+  const spawnErr: StdioSlot =
     stderr === process.stderr
       ? "inherit"
       : stderr === "pipe" || stderr === "ignore"
         ? stderr
         : stderr === "stdout"
           ? spawnOut
-          : isValidStdioStream(stderr)
-            ? stderr
-            : "pipe";
+          : stderr instanceof FileOutput
+            ? openOutput(stderr)
+            : isValidStdioStream(stderr)
+              ? stderr
+              : "pipe";
 
-  return [spawnIn, spawnOut, spawnErr] as const;
+  return { stdio: [spawnIn, spawnOut, spawnErr] as const, fds };
 }
 
 /**
@@ -230,12 +259,15 @@ export function spawn(command: Command, options?: RunOptions) {
 
   // append given env to that of the process
   if (options?.env) options = { ...options, env: { ...process.env, ...options.env } };
-  const stdio = buildStdio(options ?? {});
+  const { stdio, fds } = buildStdio(options ?? {});
   const proc = child_process.spawn(cmd, args, {
     ...options,
     signal,
     stdio: [...stdio], // convert readonly array to mutable
   });
+  // the child holds its own copies of the descriptors, ours are only needed until it has started;
+  // closing on `exit` (rather than `spawn`) also covers a failed spawn, which emits `exit` too
+  if (fds.length > 0) proc.once("exit", () => fds.forEach((fd) => closeSync(fd)));
 
   const [spawnIn, spawnOut, spawnErr] = stdio;
 
