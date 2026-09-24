@@ -117,6 +117,12 @@ For constraints oclif can express declaratively, prefer the helpers in `oclif.ts
 
 For constraints oclif cannot express — e.g. "this positional argument becomes mandatory when `--team` is given" — validate in code with `check()` from `@sergei-dyshel/typescript/error`. It throws `NonCriticalError`, which surfaces as a short one-line message instead of a stack trace. Do **not** use `assert()` for user input; that is for programming invariants.
 
+## Exiting early
+
+To end a command with a given status from inside `run()` or `init()`, call `this.exit(N)` — never `process.exit()` (see the root `AGENTS.md`). It **throws** an `ExitError` (message `EEXIT: N`, status in `err.oclif.exit` — not `err.exitCode`), which is delivered to the command's `catch` like any other error; `BaseCommandWithVerbosity.catch` turns it into `process.exitCode` without logging it.
+
+A `catch` override must therefore pass `ExitError` through to `super.catch` untouched. Logging it, or re-exiting with a computed code, turns an intentional exit into a failure — and the type checker can not tell: a wrapper `catch` that read `err.exitCode` (always `undefined` on an `ExitError`) and fell back to `1` made `syg sync --silent` print `EEXIT: 0` and exit with status 1, while `release` stayed green.
+
 ## Verifying commands
 
 Type-checking and linting do **not** catch several classes of oclif mistakes: flags dropped by a forgotten `baseFlags` spread, wrong generated command names, or missing `init()` setup that only fails at runtime. After changing command structure, build and actually run the binary:

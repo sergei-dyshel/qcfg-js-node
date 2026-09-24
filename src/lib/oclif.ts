@@ -29,7 +29,7 @@ import {
   type Interfaces,
   Flags as OclifFlags,
 } from "@oclif/core";
-import { CLIError } from "@oclif/core/errors";
+import { CLIError, ExitError } from "@oclif/core/errors";
 import type { Hook, Hooks } from "@oclif/core/hooks";
 import type {
   Arg,
@@ -394,6 +394,11 @@ export abstract class BaseCommandWithVerbosity extends BaseCommand {
   }
 
   protected override catch(err: CommandError) {
+    if (err instanceof ExitError) {
+      process.exitCode = err.oclif.exit;
+      return Promise.resolve();
+    }
+
     // If error happened before all arguments are parsed (e.g. wrong flags)
     // we can not use super.catch because oclif's handle function will
     // print help using default Help which doesn't include our hacks for dash/underscore replacement.
@@ -407,7 +412,7 @@ export abstract class BaseCommandWithVerbosity extends BaseCommand {
       hideStack: hideVerbose,
       showData: !hideVerbose,
     });
-    this.exit(err.exitCode ?? 1);
+    process.exitCode = err.exitCode ?? 1;
     return Promise.resolve();
   }
 }
