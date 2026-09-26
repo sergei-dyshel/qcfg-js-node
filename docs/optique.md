@@ -29,7 +29,7 @@ import { optique as opt } from "@sergei-dyshel/node";
 
 The proxy re-exports only the subset of optique actually used in the monorepo, not the whole API — its `import` + `export` block is the authoritative list. A symbol missing from `opt.` therefore means "not needed so far", not "unsupported". On top of the re-exports it adds monorepo-specific helpers:
 
-- **`opt.runProgram(parser, metadata)`** — assembles the program and runs it on the process command line with all the shared conventions applied; see `Program boilerplate` below.
+- **`opt.runProgram(parser, metadata, options?)`** — assembles the program and runs it on the process command line with all the shared conventions applied; see `Program boilerplate` below. `options.group` labels the built-in `--help`/`--version` so they join the CLI's own top-level option section (see `Named groups`) — needed until [dahlia/optique#972](https://github.com/dahlia/optique/issues/972) is fixed.
 - **`opt.verbose`** — standard repeatable `-v`/`--verbose` option group producing `{ verbose: number }` (0 when not given).
 - **`opt.configureLogging(options, loggingOptions?)`** — wires `options.verbose` into the logging framework; call it immediately after `opt.runProgram(...)`.
 - **`opt.handleError(err, options)`** — the terminal error handler: logs the error verbosity-aware and sets `process.exitCode = 1`. Call it from the `catch` in `main()`. Unrelated to the identically named `handleError` in `@sergei-dyshel/vscode/error-handling`, which reports errors to the user from inside an extension.
@@ -93,7 +93,7 @@ What stays per-CLI boilerplate:
 - **Option with default**: `opt.withDefault(opt.option("--port", opt.integer({ min: 1, max: 0xffff })), 3000)`.
 - **Value parsers**: `opt.string({ metavar: "COMMIT" })`, `opt.integer({ min: 1 })`, `opt.choice(["a", "b"])` (infers the literal union automatically — no `as const` needed), `opt.path({ mustExist: true })`. `metavar` sets the placeholder in help.
 - **Positional argument**: `opt.argument(opt.string({ metavar: "FILE" }), {...})`; repeatable via `opt.multiple(..., { min: 1 })`.
-- **Named groups**: `opt.object("Build Options", {...})` — the string becomes a section header in help output.
+- **Named groups**: `opt.object("Build Options", {...})` or `opt.group("Build Options", parser)` — the string becomes a section header in help output. **Group every subcommand's own options.** An ungrouped option inside a `command(...)` inherits the label of the nearest enclosing group — for a subcommand under `opt.object("Commands", { command: opt.or(...) })` that is `Commands`, so its `--help` lists the options under a `Commands:` header. Wrap the command body in `opt.group("Options", ...)`; pass the same label as `opt.runProgram(..., { group })` so `--help`/`--version` land in that section too. Upstream bug: [dahlia/optique#972](https://github.com/dahlia/optique/issues/972) — drop the per-subcommand groups once it is fixed.
 
 ## Subcommands: discriminated unions
 
@@ -149,6 +149,7 @@ Condensed from the official guide's pitfalls chapter; each verified relevant to 
 - **Value-parser validation is unconditional**, so it can not depend on another option: `opt.path({ mustExist: true })` rejects a missing file before any of your code runs, which makes a `--create`-style flag that tolerates a missing file impossible to honor. Options that another flag may relax must be validated when used — drop `mustExist` and `check()` existence at the point of reading (see `readInput` in [src/cmd/jsonc.ts](../src/cmd/jsonc.ts)). The trade-off is losing the usage line that accompanies parse errors, for every command sharing the option.
 - **Combinator arity is capped at 15 arguments** for `or()`/`merge()` type inference — split into nested groups beyond that. `proj` sits exactly at the cap (14 subcommands + a default branch) and infers correctly; adding a 16th branch requires nesting.
 - **`opt.runProgram` does not format thrown errors** — it only parses the command line, so unlike the oclif wrapper there is no base-class `catch` doing it for you. Without an explicit `try`/`catch` calling `opt.handleError`, every expected error (missing file, wrong directory) surfaces as an unhandled rejection with a full stack trace.
+- **A type error inside `run()`'s options surfaces as a wrong overload, not as the mismatch.** The sync-returning overload is guarded on the options literal type-checking exactly; a single bad field (e.g. `version: { value: x }` where `x` is `string | undefined`) makes it fall through to the `Parser`-taking overload, and the reported error is about `Promise<unknown>` and missing `$valueType`. When you see that, look for a mistyped field in the options object rather than at the parser.
 
 ## Verifying commands
 
