@@ -69,6 +69,16 @@ export function dedentMessage(
   return message(Object.assign(dedented, { raw: dedented }), ...values);
 }
 
+export interface RunProgramOptions {
+  /**
+   * Help section label for the built-in `--help` and `--version` options.
+   *
+   * Give it when the CLI groups its own top-level options under a label, so the built-ins render in
+   * the same section instead of an unlabelled one. Without it they stay ungrouped.
+   */
+  group?: string;
+}
+
 /**
  * Create and run parser, with shared defaults applied.
  *
@@ -77,18 +87,20 @@ export function dedentMessage(
 export function runProgram<T>(
   parser: Parser<"sync", T>,
   metadata: Omit<ProgramMetadata, "name" | "version">,
+  options?: RunProgramOptions,
 ): T {
   const prog: Program<"sync", T> = {
     parser,
     // the binary is bundled, so the program name is derived from how it was invoked
     metadata: { ...metadata, name: basename(process.argv[1]), version: PROGRAM_VERSION },
   };
+  const builtinOption = { group: options?.group };
   // Options must stay an inline literal. The overload returning plain `T` is guarded on the options
   // type provably lacking `contexts`, which a variable typed `RunOptions` can not prove, so hoisting
   // them widens the return type to `T | Promise<T>`.
   return run(prog, {
-    help: "option",
-    version: PROGRAM_VERSION,
+    help: { option: builtinOption },
+    version: { value: PROGRAM_VERSION, option: builtinOption },
     colors: false,
     aboveError: "usage",
     // REFACTOR: enable showDefault and showChoices and remove custom default/choices from help strings
