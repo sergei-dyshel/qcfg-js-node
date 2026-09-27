@@ -6,6 +6,7 @@ export { Cmd } from "./cmdline-builder-ns";
 export * from "./config-tools";
 export * from "./disposable";
 export * from "./error";
+export * from "./lock-fn";
 export { MacOS } from "./macos-ns";
 export * from "./misc";
 export * from "./open";

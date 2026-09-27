@@ -1,14 +1,13 @@
 import "@sergei-dyshel/typescript/shims";
 
-import { type LockFn, lockFnWithHooks, wrapWithLockFn } from "@sergei-dyshel/typescript";
 import { normalizeArray } from "@sergei-dyshel/typescript/array";
-import { assert } from "@sergei-dyshel/typescript/error";
 import type { Arrayable, Awaitable, Optional } from "@sergei-dyshel/typescript/types";
 import { AsyncLocalStorage } from "async_hooks";
 import { Writable } from "node:stream";
 import type { TimerOptions } from "node:timers";
 import { setTimeout as setTimeoutPromise } from "node:timers/promises";
 import { anyAbortSignal } from "./abort-signal";
+import type { LocksAsyncStore } from "./lock-fn";
 
 /**
  * Extension of {@link AsyncLocalStorage} with a default store and scoped overrides.
@@ -28,7 +27,8 @@ export class AsyncLocalStore<T> extends AsyncLocalStorage<T> {
    *
    * Async flows "forked" from the callback, such as callbacks deferred with `setTimeout`, still see
    * the overridden store after the callback settles. Such a flow can restore the previous store
-   * manually with {@link AsyncLocalStorage.enterWith}.
+   * manually with {@link AsyncLocalStorage.enterWith}. See {@link LocksAsyncStore.runWithLockFn} for
+   * a case-specific solution to this problem.
    */
   with<R>(store: T, callback: (saved: T) => Promise<R>): Promise<R> {
     const saved = this.get();
@@ -41,14 +41,6 @@ export interface AsyncContext {
   readonly stderr: Writable;
 
   readonly signal?: AbortSignal;
-
-  /**
-   * Set of IDs for locks locked in this context.
-   *
-   * Mainly used for debugging, to check if specific (or any at all) lock is taken during executing
-   * some code.
-   */
-  readonly locks: ReadonlySetLike<string>;
 }
 
 const asyncContext = new AsyncLocalStorage<AsyncContext>();
@@ -83,7 +75,6 @@ export namespace AsyncContext {
     return {
       stdout: process.stdout,
       stderr: process.stderr,
-      locks: emptyLocks,
       ...asyncContext.getStore(),
     };
   }
@@ -173,83 +164,4 @@ export namespace AsyncContext {
   export function addSignal(signal?: AbortSignal): SimpleModifier {
     return (context) => [{ ...context, signal: anyAbortSignal(context.signal, signal) }];
   }
-
-  /**
-   * Like {@link AsyncContext.run} but acquires a lock and executes the callback with adding lock ID
-   * to {@link AsyncContext.locks}.
-   */
-  export async function runWithLockFn<R>(lockFn: LockFn, lockId: string, callback: () => R) {
-    /**
-     * Why HierarchicalSet is needed?
-     *
-     * Using plain set would not work if additional async runs are started within the callback (e.g.
-     * `setTimeout`). When lock is released we want all "child" contexts to reflect that.
-     */
-    const locks = new HierarchicalSet(get().locks as HierarchicalSet<string>);
-    return run(
-      (context) => [{ ...context, locks }],
-      wrapWithLockFn(
-        lockFnWithHooks(lockFn, {
-          postAcquire: () => {
-            locks.add(lockId);
-          },
-          postRelease: () => {
-            locks.delete(lockId);
-          },
-        }),
-        callback,
-      ),
-    );
-  }
 }
-
-/**
- * Set-like structure that is used in inherit-on-write manner.
- *
- * Each copy (using constructor) stores backlink to parent set.
- *
- * Adding/removing element in parent automatically propagates to children.
- */
-class HierarchicalSet<T> implements ReadonlySetLike<T> {
-  private readonly selfKeys = new Set<T>();
-
-  constructor(private readonly parent?: HierarchicalSet<T>) {}
-
-  delete(value: T) {
-    const deleted = this.selfKeys.delete(value);
-    // eslint-disable-next-line @typescript-eslint/restrict-template-expressions
-    assert(deleted, `Value "${value}" is not in self set`, this);
-  }
-
-  add(value: T) {
-    if (this.parent) {
-      // eslint-disable-next-line @typescript-eslint/restrict-template-expressions
-      assert(!this.parent.has(value), `Value "${value}" is already in parent set`, this);
-    }
-    // eslint-disable-next-line @typescript-eslint/restrict-template-expressions
-    assert(!this.selfKeys.has(value), `Value "${value}" is already in self set`, this);
-    this.selfKeys.add(value);
-  }
-
-  //
-  // ReadonlySetLike interface
-  //
-
-  *keys(): Generator<T> {
-    if (this.parent) yield* this.parent.keys();
-    yield* this.selfKeys;
-  }
-
-  has(value: T): boolean {
-    return this.selfKeys.has(value) || (this.parent?.has(value) ?? false);
-  }
-
-  get size(): number {
-    return this.selfKeys.size + (this.parent?.size ?? 0);
-  }
-}
-
-/**
- * This empty set is never modified, only inherited via constructor
- */
-const emptyLocks = new HierarchicalSet<string>();

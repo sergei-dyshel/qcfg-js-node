@@ -1,9 +1,8 @@
-import { lockFnWithHooks, Mutex } from "@sergei-dyshel/typescript";
-import { assert, assertDeepEqual, assertRejects } from "@sergei-dyshel/typescript/error";
+import { assertDeepEqual } from "@sergei-dyshel/typescript/error";
 import { suite, test } from "@sergei-dyshel/typescript/testing";
 import type { AsyncLocalStorage } from "node:async_hooks";
 import { setTimeout } from "node:timers/promises";
-import { AsyncContext, AsyncLocalStore } from "../lib";
+import { AsyncLocalStore } from "../lib";
 
 const CONTEXT = "in-context";
 
@@ -20,24 +19,6 @@ function assertContextDefined(asc: AsyncLocalStore<string | undefined>, store = 
 /** Asserts that the store holds its `undefined` default. */
 function assertContextNotDefined(asc: AsyncLocalStore<string | undefined>) {
   assertDeepEqual(asc.get(), undefined);
-}
-
-const mutex = new Mutex();
-const LOCK_ID = "mutex";
-
-function verify(stage: string) {
-  const expected = mutex.isLocked();
-  const actual = AsyncContext.get().locks.has(LOCK_ID);
-  assert(
-    expected === actual,
-    `Verification failed ${stage}, expected lock ${expected ? "to be" : "NOT to be"} in the context`,
-  );
-}
-
-class ExpectedError extends Error {
-  constructor() {
-    super("expected");
-  }
 }
 
 /**
@@ -132,76 +113,6 @@ void suite("async-context", () => {
       // the caller's flow sees the previous store while the forked flow is still pending
       assertContextNotDefined(asc);
       await forked;
-    });
-  });
-
-  void suite("run-with-lock-fn", () => {
-    /**
-     * Callback does not throw
-     */
-    void test("lock-id success", async () => {
-      verify("at start");
-      let promise: Promise<void> | undefined;
-
-      await AsyncContext.runWithLockFn(mutex.lockFn, LOCK_ID, async () => {
-        promise = setTimeout(1000).then(() =>
-          // this verification runs after main callback finished and lock is released
-          // it showcases why HierarchicalSet is needed
-          verify("during setTimeout triggered after releasing the lock"),
-        );
-        await setTimeout(100);
-        verify("inside wrapped function");
-        await setTimeout(100);
-      });
-
-      verify("after releasing the lock");
-      await promise;
-    });
-
-    /**
-     * Callback throws. Lock is still released.
-     */
-    void test("lock-id callback failure", async () => {
-      verify("at start");
-
-      await assertRejects(
-        async () =>
-          await AsyncContext.runWithLockFn(mutex.lockFn, LOCK_ID, async () => {
-            await setTimeout(100);
-            verify("inside wrapped function");
-            await setTimeout(100);
-            throw new ExpectedError();
-          }),
-        ExpectedError,
-      );
-
-      verify("after releasing the lock");
-    });
-
-    /**
-     * Acquire throws, lock is not acquired.
-     */
-    void test("lock-id acquire failure", async () => {
-      verify("at start");
-
-      await assertRejects(
-        async () =>
-          await AsyncContext.runWithLockFn(
-            lockFnWithHooks(mutex.lockFn, {
-              preAcquire: () => {
-                verify("before lock acquire");
-                throw new ExpectedError();
-              },
-            }),
-            LOCK_ID,
-            () => {
-              throw new Error("should not get here");
-            },
-          ),
-        ExpectedError,
-      );
-
-      verify("after releasing the lock");
     });
   });
 });
