@@ -4,9 +4,6 @@ import { normalizeArray } from "@sergei-dyshel/typescript/array";
 import type { Arrayable, Awaitable, Optional } from "@sergei-dyshel/typescript/types";
 import { AsyncLocalStorage } from "async_hooks";
 import { Writable } from "node:stream";
-import type { TimerOptions } from "node:timers";
-import { setTimeout as setTimeoutPromise } from "node:timers/promises";
-import { anyAbortSignal } from "./abort-signal";
 import type { LocksAsyncStore } from "./lock-fn";
 
 /**
@@ -39,8 +36,6 @@ export class AsyncLocalStore<T> extends AsyncLocalStorage<T> {
 export interface AsyncContext {
   readonly stdout: Writable;
   readonly stderr: Writable;
-
-  readonly signal?: AbortSignal;
 }
 
 const asyncContext = new AsyncLocalStorage<AsyncContext>();
@@ -79,10 +74,6 @@ export namespace AsyncContext {
     };
   }
 
-  export function getSignal() {
-    return get().signal;
-  }
-
   /**
    * Dynamically translates to {@link AsyncContext.stdout} if defined or to `process.stdout`}
    */
@@ -92,17 +83,6 @@ export namespace AsyncContext {
    * Dynamically translates to {@link AsyncContext.stderr} if defined or to `process.stderr`}
    */
   export const stderr = new WritableProxy(() => get().stderr);
-
-  /**
-   * Replacement for promisified version of {@link setTimeoutPromise} that respects current context's
-   * {@link AbortSignal}
-   */
-  export async function setTimeout<T = void>(delay: number, value?: T, options?: TimerOptions) {
-    return await setTimeoutPromise(delay, value, {
-      ...options,
-      signal: anyAbortSignal(getSignal(), options?.signal),
-    });
-  }
 
   /**
    * Run function in async context.
@@ -157,11 +137,4 @@ export namespace AsyncContext {
    * Identity modifier - passes same context without modifications
    */
   export const identity: SimpleModifier = (ctx: AsyncContext) => [ctx];
-
-  /**
-   * Add {@link AbortSignal} to context (merges with existing signals).
-   */
-  export function addSignal(signal?: AbortSignal): SimpleModifier {
-    return (context) => [{ ...context, signal: anyAbortSignal(context.signal, signal) }];
-  }
 }

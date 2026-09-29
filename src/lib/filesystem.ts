@@ -23,7 +23,7 @@ import {
 import { dirname } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { promisify } from "node:util";
-import { AsyncContext } from "./async-context";
+import { abortSignalContext } from "./abort-signal";
 import { randomAlphaNumChars } from "./random";
 
 export { emptyDir, pathExists as exists } from "fs-extra";
@@ -99,7 +99,7 @@ export async function writeFileAtomic(
       constants.O_EXCL | constants.O_CREAT | constants.O_WRONLY | constants.O_TRUNC,
     );
     try {
-      await file.writeFile(data, { signal: AsyncContext.getSignal() });
+      await file.writeFile(data, { signal: abortSignalContext.get() });
       await file.sync();
       if (options?.mtime) {
         await file.utimes(options.mtime, options.mtime);

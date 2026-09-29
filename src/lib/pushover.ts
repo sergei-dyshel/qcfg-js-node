@@ -6,7 +6,7 @@
 
 import { LoggableError } from "@sergei-dyshel/typescript/error";
 import { zod } from "@sergei-dyshel/typescript/zod";
-import { AsyncContext } from "./async-context";
+import { abortSignalContext } from "./abort-signal";
 import { getConfig, property, section } from "./config";
 import { got, isGotHTTPError } from "./got";
 
@@ -149,7 +149,7 @@ export async function sendMessage(message: string, options?: MessageOptions): Pr
     gotResponse = await got.post<unknown>(options?.endpoint ?? MESSAGE_ENDPOINT, {
       json: payload,
       responseType: "json",
-      signal: AsyncContext.getSignal(),
+      signal: abortSignalContext.get(),
     });
   } catch (err) {
     if (isGotHTTPError(err)) {

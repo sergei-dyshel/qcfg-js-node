@@ -8,6 +8,7 @@ import type { FileHandle } from "node:fs/promises";
 import { EOL } from "node:os";
 import { Transform, Writable, type TransformCallback } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { abortSignalContext } from "./abort-signal";
 import { AsyncContext } from "./async-context";
 import { addMaxListeners } from "./misc";
 
@@ -18,7 +19,7 @@ export async function concatenateStreams(
   for (const readable of readables) {
     // each `pipeline` calls add listeners to writable stream
     addMaxListeners(writable, 2);
-    await pipeline(readable, writable, { signal: AsyncContext.getSignal(), end: false });
+    await pipeline(readable, writable, { signal: abortSignalContext.get(), end: false });
   }
 }
 

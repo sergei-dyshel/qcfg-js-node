@@ -1,5 +1,5 @@
 import type { Awaitable } from "@sergei-dyshel/typescript/types";
-import { AsyncContext } from "./async-context";
+import { abortSignalContext } from "./abort-signal";
 
 const DEFAULT_DELAY_MS = 1000;
 
@@ -31,7 +31,7 @@ export async function retry<R>(
       return await func();
     } catch (err) {
       await options?.onError?.(err);
-      await AsyncContext.setTimeout(delayMs);
+      await abortSignalContext.setTimeout(delayMs);
       delayMs = Math.min(delayMs * (options?.backoffFactor ?? 1), options?.maxDelayMs ?? Infinity);
     }
   }

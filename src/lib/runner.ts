@@ -7,8 +7,7 @@
  */
 
 import { assert, causedByReason } from "@sergei-dyshel/typescript/error";
-import { anyAbortSignal } from "./abort-signal";
-import { AsyncContext } from "./async-context";
+import { abortSignalContext, anyAbortSignal, type AbortSignalContext } from "./abort-signal";
 import { LogLevel, RootLogger, type Logger } from "./logging";
 import { shlex } from "./shlex";
 
@@ -69,7 +68,7 @@ export interface RunOptions extends RunCheckOptions {
    * Abort the running command when this signal is raised.
    *
    * Pass `null` (not `undefined`) to opt out of any ambient signal that the concrete runner would
-   * otherwise inherit (e.g. the subprocess runner's `AsyncContext` signal).
+   * otherwise inherit (e.g. the subprocess runner's {@link AbortSignalContext} signal).
    */
   signal?: AbortSignal | null;
 
@@ -190,7 +189,7 @@ export function joinCommand(command: Command, shell?: boolean) {
 }
 
 /**
- * Combine a user-supplied abort signal with the ambient {@link AsyncContext} signal.
+ * Combine a user-supplied abort signal with the ambient {@link AbortSignalContext} signal.
  *
  * `undefined` inherits the ambient signal; `null` opts out of all abort handling.
  */
@@ -198,7 +197,7 @@ export function resolveAbortSignal(
   signal: AbortSignal | null | undefined,
 ): AbortSignal | undefined {
   if (signal === null) return undefined;
-  return anyAbortSignal(AsyncContext.get().signal, signal);
+  return anyAbortSignal(abortSignalContext.get(), signal);
 }
 
 export function logRun(command: Command, options?: RunLogOptions) {

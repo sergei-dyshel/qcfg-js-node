@@ -13,6 +13,7 @@ import { Iterator } from "@sergei-dyshel/typescript";
 import { mapAsync } from "@sergei-dyshel/typescript/array";
 import { randomInt } from "node:crypto";
 import { writeFile } from "node:fs/promises";
+import { abortSignalContext } from "../lib/abort-signal";
 import { AsyncContext } from "../lib/async-context";
 import { LockFile } from "../lib/lock/lock-file";
 import { LogHandler, LogLevel, LogLevels, registerLogHandlers, RootLogger } from "../lib/logging";
@@ -68,12 +69,12 @@ async function runSingle(args: Options) {
   for (;;) {
     logger.debug("Locking");
     await lockfile.lock({ timeoutMs: args.timeout });
-    await AsyncContext.setTimeout(randomInt(args.interval));
+    await abortSignalContext.setTimeout(randomInt(args.interval));
 
     logger.debug("Unlocking");
     await lockfile.unlock({ verify: true });
 
-    await AsyncContext.setTimeout(randomInt(args.interval));
+    await abortSignalContext.setTimeout(randomInt(args.interval));
   }
 }
 async function main() {

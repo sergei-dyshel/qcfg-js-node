@@ -1,11 +1,11 @@
 import { fail } from "@sergei-dyshel/typescript/error";
 import { clearTimeout, setTimeout } from "timers";
 import { setTimeout as setTimeoutPromise } from "timers/promises";
-import { AsyncContext } from "./async-context";
+import { abortSignalContext } from "./abort-signal";
 
 export async function waitForever() {
   async function internal() {
-    await AsyncContext.setTimeout(10 * 1000); // 10 seconds
+    await abortSignalContext.setTimeout(10 * 1000); // 10 seconds
     await internal();
   }
   await internal();

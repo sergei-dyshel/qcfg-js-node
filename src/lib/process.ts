@@ -1,7 +1,6 @@
 import { causedByReason } from "@sergei-dyshel/typescript/error";
 import { type Awaitable, type ElementType, extendsType } from "@sergei-dyshel/typescript/types";
-import { isAbortError, removeAbortSignalListenersLimit } from "./abort-signal";
-import { AsyncContext } from "./async-context";
+import { abortSignalContext, isAbortError, removeAbortSignalListenersLimit } from "./abort-signal";
 
 const SIGNALS = extendsType<NodeJS.Signals[]>()(["SIGTERM", "SIGINT"]);
 
@@ -28,7 +27,8 @@ export namespace OnTerminate {
   export function install() {
     if (installed) return;
     for (const signal of SIGNALS) process.on(signal, handler);
-    AsyncContext.addSignal();
+    // XXX: used to call `AsyncContext.addSignal()` here, which was a no-op (its returned modifier was
+    // discarded) - should the terminate signal be added to the ambient context here?
     removeAbortSignalListenersLimit(signal());
     installed = true;
   }
@@ -37,7 +37,7 @@ export namespace OnTerminate {
    * Add terminate signal to current async context
    */
   export function addSignal() {
-    AsyncContext.enterWith(AsyncContext.addSignal(signal()));
+    abortSignalContext.enterWithAdded(signal());
   }
 
   /**
