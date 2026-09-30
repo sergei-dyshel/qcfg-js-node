@@ -36,7 +36,7 @@ export class AbortSignalContext extends AsyncLocalStore<AbortSignal | undefined>
    * Replacement for promisified version of {@link setTimeoutPromise} that respects current context's
    * {@link AbortSignal}
    */
-  async setTimeout<T = void>(delay: number, value?: T, options?: TimerOptions) {
+  async setTimeoutPromise<T = void>(delay: number, value?: T, options?: TimerOptions) {
     return await setTimeoutPromise(delay, value, {
       ...options,
       signal: this.merged(options?.signal),

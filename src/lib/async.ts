@@ -5,7 +5,7 @@ import { abortSignalContext } from "./abort-signal";
 
 export async function waitForever() {
   async function internal() {
-    await abortSignalContext.setTimeout(10 * 1000); // 10 seconds
+    await abortSignalContext.setTimeoutPromise(10 * 1000); // 10 seconds
     await internal();
   }
   await internal();

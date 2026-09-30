@@ -31,7 +31,7 @@ export async function retry<R>(
       return await func();
     } catch (err) {
       await options?.onError?.(err);
-      await abortSignalContext.setTimeout(delayMs);
+      await abortSignalContext.setTimeoutPromise(delayMs);
       delayMs = Math.min(delayMs * (options?.backoffFactor ?? 1), options?.maxDelayMs ?? Infinity);
     }
   }

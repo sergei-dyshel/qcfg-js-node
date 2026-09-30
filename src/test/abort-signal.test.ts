@@ -117,7 +117,8 @@ void suite("abort-signal-context", () => {
   });
 
   /**
-   * {@link AbortSignalContext.setTimeout} respects the ambient and the explicitly passed signals.
+   * {@link AbortSignalContext.setTimeoutPromise} respects the ambient and the explicitly passed
+   * signals.
    */
   void suite("set-timeout", () => {
     /**
@@ -125,7 +126,7 @@ void suite("abort-signal-context", () => {
      */
     void test("resolves", async () => {
       const ctx = new AbortSignalContext();
-      assertDeepEqual(await ctx.setTimeout(10, "value"), "value");
+      assertDeepEqual(await ctx.setTimeoutPromise(10, "value"), "value");
     });
 
     /**
@@ -135,7 +136,7 @@ void suite("abort-signal-context", () => {
       const ctx = new AbortSignalContext();
       const controller = new AbortController();
       await ctx.runWithAdded(controller.signal, async () => {
-        const promise = ctx.setTimeout(1000);
+        const promise = ctx.setTimeoutPromise(1000);
         controller.abort();
         await assertRejects(promise, isAbortError);
       });
@@ -147,7 +148,7 @@ void suite("abort-signal-context", () => {
     void test("option-abort", async () => {
       const ctx = new AbortSignalContext();
       const controller = new AbortController();
-      const promise = ctx.setTimeout(1000, undefined, { signal: controller.signal });
+      const promise = ctx.setTimeoutPromise(1000, undefined, { signal: controller.signal });
       controller.abort();
       await assertRejects(promise, isAbortError);
     });

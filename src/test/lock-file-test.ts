@@ -68,12 +68,12 @@ async function runSingle(args: Options) {
   for (;;) {
     logger.debug("Locking");
     await lockfile.lock({ timeoutMs: args.timeout });
-    await abortSignalContext.setTimeout(randomInt(args.interval));
+    await abortSignalContext.setTimeoutPromise(randomInt(args.interval));
 
     logger.debug("Unlocking");
     await lockfile.unlock({ verify: true });
 
-    await abortSignalContext.setTimeout(randomInt(args.interval));
+    await abortSignalContext.setTimeoutPromise(randomInt(args.interval));
   }
 }
 async function main() {
