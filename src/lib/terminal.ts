@@ -6,7 +6,7 @@ import {
 } from "cli-progress";
 import { createInterface } from "node:readline/promises";
 import type { WriteStream } from "tty";
-import { AsyncContext } from "./async-context";
+import { StdioContext } from "./stdio";
 import { LineBufferedTransform } from "./stream";
 
 export { Presets as BarPresets };
@@ -53,7 +53,7 @@ export async function withProgressBar<M extends object, T>(
   callback: () => Promise<T>,
 ) {
   return bar
-    ? AsyncContext.run(await progressBarLog(bar), async () => {
+    ? StdioContext.run(await progressBarLog(bar), async () => {
         try {
           return await callback();
         } finally {
@@ -64,9 +64,7 @@ export async function withProgressBar<M extends object, T>(
     : await callback();
 }
 
-async function progressBarLog<M extends object>(
-  bar: MultiBar<M>,
-): Promise<AsyncContext.SimpleModifier> {
+async function progressBarLog<M extends object>(bar: MultiBar<M>): Promise<StdioContext.Streams> {
   const wrapAnsi = await import("wrap-ansi");
   const logTransform = (stream: WriteStream) => {
     const [numColumns, _] = stream.getWindowSize();
@@ -82,18 +80,17 @@ async function progressBarLog<M extends object>(
       },
     );
   };
-  return (context) => [
-    {
-      stdout:
-        context.stdout === process.stdout && process.stdout.isTTY
-          ? logTransform(process.stdout)
-          : context.stdout,
-      stderr:
-        context.stderr === process.stderr && process.stderr.isTTY
-          ? logTransform(process.stderr)
-          : context.stderr,
-    },
-  ];
+  const current = StdioContext.get();
+  return {
+    stdout:
+      current.stdout === process.stdout && process.stdout.isTTY
+        ? logTransform(process.stdout)
+        : current.stdout,
+    stderr:
+      current.stderr === process.stderr && process.stderr.isTTY
+        ? logTransform(process.stderr)
+        : current.stderr,
+  };
 }
 
 export async function confirmYesNo(prompt: string, default_?: boolean) {

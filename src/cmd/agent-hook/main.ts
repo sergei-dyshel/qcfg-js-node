@@ -10,7 +10,7 @@ import { sortObjectKeys } from "@sergei-dyshel/typescript/object";
 import { spawn } from "node:child_process";
 import { basename } from "node:path";
 import { text } from "node:stream/consumers";
-import { AsyncContext, Cmd, Pushover, shlex, Ssh } from "../../lib";
+import { Cmd, Pushover, shlex, Ssh, StdioContext } from "../../lib";
 import { agentHookNotificationGroup } from "../../lib/agent-hook";
 import { initCliConfig } from "../../lib/cli";
 import { getConfig } from "../../lib/config";
@@ -26,7 +26,6 @@ import {
 import * as Alerter from "../../lib/macos/alerter";
 import { optique as opt } from "../../lib/optique-ns";
 import { untildify } from "../../lib/path";
-import { prefixStd } from "../../lib/stream";
 import { MultiClient } from "../../lib/vscode-remote";
 import { agentHookConfigSpec } from "./common";
 
@@ -313,7 +312,7 @@ async function mainImpl(options: Options) {
       }),
     );
     // add logging prefix when logging to stderr to distinguish local from remote logs
-    const result = await AsyncContext.run(prefixStd("{remote} "), () =>
+    const result = await StdioContext.runWithPrefix("{remote} ", () =>
       Ssh.runCommand(sshHost, command, {
         log: { shouldLog: true, logLevel: LogLevel.DEBUG },
         source: config.sshSource,

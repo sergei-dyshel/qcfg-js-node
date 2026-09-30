@@ -28,7 +28,6 @@ import { ReadStream, WriteStream, closeSync, openSync } from "node:fs";
 import { Socket } from "node:net";
 import { PassThrough, Stream, type Readable, type Writable } from "node:stream";
 import * as consumers from "node:stream/consumers";
-import { AsyncContext } from "./async-context";
 import {
   RunError as BaseRunError,
   RunResult as BaseRunResult,
@@ -39,6 +38,7 @@ import {
   type Runner as BaseRunner,
   type Command,
 } from "./runner";
+import { StdioContext } from "./stdio";
 
 // REFACTOR: make pipe/ignore/stdout enum constants instead.
 
@@ -208,9 +208,9 @@ function buildStdio({ input, stdin, stdout, stderr }: RunOptions) {
 
   if (input) assert(stdin === undefined, "Can not pass both 'stdin' and 'input' properties");
 
-  const asyncCtx = AsyncContext.get();
-  stdout = stdout ?? asyncCtx.stdout;
-  stderr = stderr ?? asyncCtx.stderr;
+  const streams = StdioContext.get();
+  stdout = stdout ?? streams.stdout;
+  stderr = stderr ?? streams.stderr;
 
   const spawnOut: StdioSlot =
     stdout === process.stdout
@@ -284,9 +284,9 @@ export function spawn(command: Command, options?: RunOptions) {
     options.stdin.pipe(proc.stdin!);
   }
 
-  const asyncCtx = AsyncContext.get();
-  const stdout = options?.stdout ?? asyncCtx.stdout;
-  const stderr = options?.stderr ?? asyncCtx.stderr;
+  const streams = StdioContext.get();
+  const stdout = options?.stdout ?? streams.stdout;
+  const stderr = options?.stderr ?? streams.stderr;
 
   if (stderr === "stdout" && stdout === "pipe") {
     assert(spawnOut === "pipe" && spawnErr === "pipe");

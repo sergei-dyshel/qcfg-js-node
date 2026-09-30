@@ -11,21 +11,17 @@ import { mapAsync } from "@sergei-dyshel/typescript/array";
 import { randomInt } from "node:crypto";
 import { EOL } from "node:os";
 import { setTimeout } from "node:timers/promises";
-import { AsyncContext } from "../lib/async-context";
-import { transformStd } from "../lib/stream";
+import { StdioContext } from "../lib/stdio";
 
 const prefixes = ["one", "two", "three"];
 
 async function main() {
   await mapAsync(prefixes, async (prefix) =>
-    AsyncContext.run(
-      transformStd({
-        stdout: (line) => `[stdout:${prefix}] ${line}`,
-        stderr: (line) => `[stderr:${prefix}] ${line}`,
-      }),
+    StdioContext.runWithPrefix(
+      { stdout: `[stdout:${prefix}] `, stderr: `[stderr:${prefix}] ` },
       async () => {
-        const stdout = AsyncContext.stdout;
-        const stderr = AsyncContext.stderr;
+        const stdout = StdioContext.stdout;
+        const stderr = StdioContext.stderr;
 
         for (let j = 0; j < 5; j++) {
           for (let i = 0; i < 10; i++) {

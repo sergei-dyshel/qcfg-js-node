@@ -2,7 +2,7 @@ import { assertNull } from "@sergei-dyshel/typescript/error";
 import { Console } from "node:console";
 import type { FileHandle } from "node:fs/promises";
 import type { InspectOptions } from "node:util";
-import { AsyncContext } from "../async-context";
+import { StdioContext } from "../stdio";
 import { LineBufferedWritable } from "../stream";
 
 export interface LogAppender {
@@ -60,7 +60,7 @@ export class ConsoleAppender implements LogAppender {
         this.out = options?.out;
       }
       // Just passing `auto` to Console constructor may not work as underlying stdout/stderr streams
-      // may be overriden by AsyncContext;
+      // may be overriden by StdioContext;
       // if `out` is given we consider it a fail by default
       const colorMode =
         (options?.colorMode ?? this.out)
@@ -68,8 +68,8 @@ export class ConsoleAppender implements LogAppender {
           : (options?.allowStdout ? process.stdout : process.stderr).isTTY;
 
       this.console = new Console({
-        stdout: this.out ?? (options?.allowStdout ? AsyncContext.stdout : AsyncContext.stderr),
-        stderr: this.out ?? AsyncContext.stderr,
+        stdout: this.out ?? (options?.allowStdout ? StdioContext.stdout : StdioContext.stderr),
+        stderr: this.out ?? StdioContext.stderr,
         colorMode: colorMode,
         inspectOptions: options?.inspectOptions,
       });

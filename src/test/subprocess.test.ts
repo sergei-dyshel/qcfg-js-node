@@ -3,16 +3,15 @@ import { suite, test } from "@sergei-dyshel/typescript/testing";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { setTimeout } from "node:timers/promises";
-import { AsyncContext } from "../lib/async-context";
 import { fileSize } from "../lib/filesystem";
-import { transformStd } from "../lib/stream";
+import { StdioContext } from "../lib/stdio";
 import { Subprocess } from "../lib/subprocess-ns";
 import { testInDir } from "../lib/testing";
 
-const prefixOutErr: AsyncContext.Modifier = transformStd({
-  stdout: (s) => `[stdout] ${s}`,
-  stderr: (s) => `[stderr] ${s}`,
-});
+const prefixOutErr = {
+  stdout: (s: string) => `[stdout] ${s}`,
+  stderr: (s: string) => `[stderr] ${s}`,
+};
 
 /** Bytes each stream receives from {@link LARGE_OUTPUT_COMMAND}. */
 const LARGE_OUTPUT_SIZE = 100 * 1024 * 1024;
@@ -69,7 +68,7 @@ async function assertFile(path: string, contents: string) {
 
 void suite("subprocess", () => {
   void test("run inherit stdout/stderr", async () =>
-    AsyncContext.run(prefixOutErr, async () => {
+    StdioContext.runWithTransform(prefixOutErr, async () => {
       const result = await Subprocess.run(
         "echo 'this should be printed to stdout' && echo 'this should be printed to stderr' >&2",
         {

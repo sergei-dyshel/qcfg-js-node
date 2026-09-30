@@ -11,7 +11,6 @@ import { createSymlink, mkdir, move, rm } from "fs-extra";
 import { appendFile, readFile, readlink, unlink, writeFile } from "fs/promises";
 import { dirname, isAbsolute, join } from "path";
 import * as semver from "semver";
-import { AsyncContext } from "./async-context";
 import { getConfig, property, section } from "./config";
 import { exists, isSymbolicLink } from "./filesystem";
 import { Git } from "./git";
@@ -20,7 +19,7 @@ import { absPath, pathJoin, relPath } from "./path";
 import { rsync, type RsyncOptions } from "./rsync";
 import type { Command } from "./runner";
 import { Ssh } from "./ssh-ns";
-import { prefixStd } from "./stream";
+import { StdioContext } from "./stdio";
 import type { Subprocess } from "./subprocess-ns";
 
 /**
@@ -408,8 +407,8 @@ export class Syg {
     const expectedRemoteHead = addCommit ?? head;
     const maxRemoteLen = Math.max(...remotesToSync.map((r) => r.length));
     const results = await mapAsync(remotesToSync, (remote) =>
-      AsyncContext.run(
-        remotesToSync.length > 1 ? prefixStd(`{${remote}}`.padEnd(maxRemoteLen + 6)) : undefined,
+      StdioContext.runWithPrefix(
+        remotesToSync.length > 1 ? `{${remote}}`.padEnd(maxRemoteLen + 6) : undefined,
         () => this.internalSync(remote, expectedRemoteHead, options),
       ),
     );

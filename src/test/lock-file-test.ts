@@ -14,10 +14,9 @@ import { mapAsync } from "@sergei-dyshel/typescript/array";
 import { randomInt } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { abortSignalContext } from "../lib/abort-signal";
-import { AsyncContext } from "../lib/async-context";
 import { LockFile } from "../lib/lock/lock-file";
 import { LogHandler, LogLevel, LogLevels, registerLogHandlers, RootLogger } from "../lib/logging";
-import { prefixStd } from "../lib/stream";
+import { StdioContext } from "../lib/stdio";
 import { Subprocess } from "../lib/subprocess-ns";
 
 const logger = RootLogger.get();
@@ -60,7 +59,7 @@ async function runMulti(args: Options) {
   await writeFile(CONFIG, JSON.stringify(args));
 
   await mapAsync(Array.from(Iterator.range(nrProcesses)), (i) =>
-    AsyncContext.run(prefixStd(`worker${i}\t`), () => runWorker(args)),
+    StdioContext.runWithPrefix(`worker${i}\t`, () => runWorker(args)),
   );
 }
 
