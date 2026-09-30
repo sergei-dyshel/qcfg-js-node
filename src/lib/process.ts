@@ -27,9 +27,8 @@ export namespace OnTerminate {
   export function install() {
     if (installed) return;
     for (const signal of SIGNALS) process.on(signal, handler);
-    // XXX: used to call `AsyncContext.addSignal()` here, which was a no-op (its returned modifier was
-    // discarded) - should the terminate signal be added to the ambient context here?
     removeAbortSignalListenersLimit(signal());
+    addSignal();
     installed = true;
   }
 

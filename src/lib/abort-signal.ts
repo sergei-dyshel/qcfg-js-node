@@ -1,7 +1,7 @@
 import { filterNonNull } from "@sergei-dyshel/typescript/array";
 import type { AsyncLocalStorage } from "node:async_hooks";
 import { setMaxListeners } from "node:events";
-import type { TimerOptions } from "node:timers";
+import { clearTimeout, setTimeout, type TimerOptions } from "node:timers";
 import { setTimeout as setTimeoutPromise } from "node:timers/promises";
 import { AsyncLocalStore } from "./async-context";
 import { isErrnoException } from "./error";
@@ -41,6 +41,26 @@ export class AbortSignalContext extends AsyncLocalStore<AbortSignal | undefined>
       ...options,
       signal: this.merged(options?.signal),
     });
+  }
+
+  /**
+   * Replacement for callback version of {@link setTimeout} that clears the timer when current
+   * context's {@link AbortSignal} is aborted.
+   */
+  setTimeout<TArgs extends unknown[]>(
+    callback: (...args: TArgs) => void,
+    delay?: number,
+    ...args: TArgs
+  ) {
+    const signal = this.get();
+    const onAbort = () => clearTimeout(timeout);
+    const timeout = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      callback(...args);
+    }, delay);
+    if (signal?.aborted) clearTimeout(timeout);
+    else signal?.addEventListener("abort", onAbort, { once: true });
+    return timeout;
   }
 
   /** Current signal merged with the given one, or the current signal as is if none is given. */
