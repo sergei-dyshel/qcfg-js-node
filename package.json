@@ -53,6 +53,7 @@
   },
   "homepage": "https://github.com/sergei-dyshel/qcfg-js-node",
   "dependencies": {
+    "@clack/prompts": "^1.8.1",
     "@commander-js/extra-typings": "^12.1.0",
     "@npmcli/package-json": "^5.1.0",
     "@oclif/core": "^4.11.2",
