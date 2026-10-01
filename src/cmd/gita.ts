@@ -48,15 +48,16 @@ const rewordAppendCmd = opt.command(
 
 const cli = opt.merge(
   opt.verbose,
-  opt.object("Commands", {
-    command: opt.or(
-      opt.command(
-        "rebase",
-        opt.object("Commands", { command: opt.or(rewordCmd, rewordAppendCmd) }),
-        { brief: opt.message`Interactive rebase helpers`, usageLine: [{ type: "ellipsis" }] },
-      ),
+  // each group labels the command list of its own help page: `gita --help` and `gita rebase --help`
+  opt.group(
+    "Commands",
+    opt.or(
+      opt.command("rebase", opt.group("Commands", opt.or(rewordCmd, rewordAppendCmd)), {
+        brief: opt.message`Interactive rebase helpers`,
+        usageLine: [{ type: "ellipsis" }],
+      }),
     ),
-  }),
+  ),
 );
 
 async function main() {
@@ -67,13 +68,12 @@ async function main() {
 
   try {
     await initCliConfig();
-    const command = options.command.command;
-    switch (command.action) {
+    switch (options.action) {
       case "reword":
-        await reword(command.commit);
+        await reword(options.commit);
         break;
       case "rewordAppend":
-        await rewordAppend(command.commit, command.text);
+        await rewordAppend(options.commit, options.text);
         break;
     }
   } catch (err) {

@@ -169,12 +169,7 @@ const allCommands = [
   openSshCommand,
 ] as const;
 
-const cliParser = opt.merge(
-  globalOptions,
-  opt.object("Commands", {
-    command: opt.or(...allCommands),
-  }),
-);
+const cliParser = opt.merge(globalOptions, opt.group("Commands", opt.or(...allCommands)));
 
 class CliApp {
   constructor(readonly args: opt.InferValue<typeof cliParser>) {}
@@ -210,21 +205,21 @@ class CliApp {
   }
 
   async run() {
-    switch (this.args.command.action) {
+    switch (this.args.action) {
       case "identify":
-        return this.identify(this.args.command);
+        return this.identify(this.args);
       case "reload":
-        return this.reload(this.args.command);
+        return this.reload(this.args);
       case "focus":
-        return this.focus(this.args.command);
+        return this.focus(this.args);
       case "command":
-        return this.command(this.args.command);
+        return this.command(this.args);
       case "openFile":
-        return this.openFile(this.args.command);
+        return this.openFile(this.args);
       case "openFolder":
-        return this.openFolder(this.args.command);
+        return this.openFolder(this.args);
       case "openSsh":
-        return this.openSsh(this.args.command);
+        return this.openSsh(this.args);
     }
   }
 

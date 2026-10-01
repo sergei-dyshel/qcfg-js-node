@@ -14,7 +14,7 @@ Reference CLIs to copy from:
 - [src/cmd/gita.ts](../src/cmd/gita.ts) — nested subcommands (`gita rebase reword ...`) with `action: opt.constant(...)` discriminators and a `switch` dispatch.
 - [src/cmd/proj.ts](../src/cmd/proj.ts) — many flat subcommands (14) sharing one option group, a `constant`-only branch acting as default command, and wrapper subcommands using `opt.passThrough`.
 - [src/cmd/vscode-cli.ts](../src/cmd/vscode-cli.ts) — largest optique CLI: reusable option groups shared between subcommands, `opt.or` unions of alternative option sets, per-subcommand `InferValue` types, class-based dispatch.
-- [src/cmd/optique-demo.ts](../src/cmd/optique-demo.ts) — feature showcase (not a real tool) for combinators the real CLIs do not exercise, e.g. deeply nested subcommands. Deliberately exempt from the conventions below — it imports optique directly, spells out the program by hand and must not import anything else from this repository, so every feature it demonstrates stays visible in that one file. Do not "fix" it to use the proxy or `opt.runProgram`.
+- [src/cmd/optique-demo.ts](../src/cmd/optique-demo.ts) — scratch reproducer (not a real tool) for optique behavior, currently how `group("Commands", ...)` labels help sections. Deliberately exempt from the conventions below — it imports optique directly, spells out the program by hand and must not import anything else from this repository, so every feature it demonstrates stays visible in that one file. Do not "fix" it to use the proxy or `opt.runProgram`.
 
 ## The proxy module
 
@@ -29,7 +29,7 @@ import { optique as opt } from "@sergei-dyshel/node";
 
 The proxy re-exports only the subset of optique actually used in the monorepo, not the whole API — its `import` + `export` block is the authoritative list. A symbol missing from `opt.` therefore means "not needed so far", not "unsupported". On top of the re-exports it adds monorepo-specific helpers:
 
-- **`opt.runProgram(parser, metadata, options?)`** — assembles the program and runs it on the process command line with all the shared conventions applied; see `Program boilerplate` below. `options.group` labels the built-in `--help`/`--version` so they join the CLI's own top-level option section (see `Named groups`) — needed until [dahlia/optique#972](https://github.com/dahlia/optique/issues/972) is fixed.
+- **`opt.runProgram(parser, metadata, options?)`** — assembles the program and runs it on the process command line with all the shared conventions applied; see `Program boilerplate` below. `options.group` labels the built-in `--help`/`--version` so they join the CLI's own top-level option section, for a CLI that labels its options (see `Named groups`).
 - **`opt.verbose`** — standard repeatable `-v`/`--verbose` option group producing `{ verbose: number }` (0 when not given).
 - **`opt.configureLogging(options, loggingOptions?)`** — wires `options.verbose` into the logging framework; call it immediately after `opt.runProgram(...)`.
 - **`opt.handleError(err, options)`** — the terminal error handler: logs the error verbosity-aware and sets `process.exitCode = 1`. Call it from the `catch` in `main()`. Unrelated to the identically named `handleError` in `@sergei-dyshel/vscode/error-handling`, which reports errors to the user from inside an extension.
@@ -93,7 +93,7 @@ What stays per-CLI boilerplate:
 - **Option with default**: `opt.withDefault(opt.option("--port", opt.integer({ min: 1, max: 0xffff })), 3000)`.
 - **Value parsers**: `opt.string({ metavar: "COMMIT" })`, `opt.integer({ min: 1 })`, `opt.choice(["a", "b"])` (infers the literal union automatically — no `as const` needed), `opt.path({ mustExist: true })`. `metavar` sets the placeholder in help.
 - **Positional argument**: `opt.argument(opt.string({ metavar: "FILE" }), {...})`; repeatable via `opt.multiple(..., { min: 1 })`.
-- **Named groups**: `opt.object("Build Options", {...})` or `opt.group("Build Options", parser)` — the string becomes a section header in help output. **Group every subcommand's own options.** An ungrouped option inside a `command(...)` inherits the label of the nearest enclosing group — for a subcommand under `opt.object("Commands", { command: opt.or(...) })` that is `Commands`, so its `--help` lists the options under a `Commands:` header. Wrap the command body in `opt.group("Options", ...)`; pass the same label as `opt.runProgram(..., { group })` so `--help`/`--version` land in that section too. Upstream bug: [dahlia/optique#972](https://github.com/dahlia/optique/issues/972) — drop the per-subcommand groups once it is fixed.
+- **Named groups**: `opt.object("Build Options", {...})` or `opt.group("Build Options", parser)` — the string becomes a section header in help output. **Do not wrap options in `opt.group("Options", ...)` just to give them a header** — with the command list labeled by `opt.group("Commands", ...)` (see `Subcommands` below), ungrouped options are listed without one, and that is accepted. `ebs-test` is the one exception: it groups every subcommand's options under `Options` and passes the same label as `opt.runProgram(..., { group })` so `--help`/`--version` join them.
 
 ## Subcommands: discriminated unions
 
@@ -109,18 +109,16 @@ const rewordCmd = opt.command(
   { brief: opt.message`Reword commit message` },
 );
 
-const cli = opt.merge(
-  opt.verbose,
-  opt.object("Commands", { command: opt.or(rewordCmd, otherCmd) }),
-);
+const cli = opt.merge(opt.verbose, opt.group("Commands", opt.or(rewordCmd, otherCmd)));
 
 // dispatch:
-switch (options.command.action) {
+switch (options.action) {
   case "reword": ...
 }
 ```
 
-- **Nesting**: a `command` body can itself be `opt.object("Commands", { command: opt.or(...) })` — see `gita rebase reword`. TypeScript narrows the union at each `switch` level.
+- **Label the command list with `opt.group("Commands", opt.or(...))`, not `opt.object("Commands", { command: opt.or(...) })`.** The labeled `object` carries its label into every subcommand's `--help`: the subcommand's ungrouped options are listed under `Commands:` and its `brief` is dropped. `group` labels only the command list. `group` adds no key, so the subcommand's fields merge into the top-level options and dispatch reads `options.action` rather than `options.command.action`. Do not keep the old key with `opt.object({ command: opt.group("Commands", ...) })` — that form drops the subcommand's `brief` and `description` from its `--help`. `ebs-test` still uses the `object` form, which is harmless there because it groups all of its options. The rule holds until optique 1.4.0, which adds a `helpSections` run setting for command and option headings ([dahlia/optique#972](https://github.com/dahlia/optique/issues/972)); revisit it when upgrading.
+- **Nesting**: a `command` body can itself be `opt.group("Commands", opt.or(...))`. Nested fields merge flat too, so the `action` of every leaf command lands in one union dispatched by a single `switch` — keep discriminators unique across levels. See `gita rebase reword`.
 - **Default command** (run something when no subcommand is given): add a last `opt.or` branch that is a plain `opt.object` with only a discriminator — `opt.object({ action: opt.constant("defaultStatus") })`. It consumes nothing, so it matches when no command token is present, and global options still parse (`proj -y -vv` → default branch). Dispatch it in the same `switch`, usually falling through to the explicit command's case. There is no oclif-style `defaultCommand` option; unlike oclif this also documents itself in the usage line as a bare alternative. The fallback only fires when this branch is a **direct** member of the top-level `opt.or` — nesting it inside an inner `opt.or(...)` (e.g. grouped with a real command to stay under the 15-argument cap) breaks it: the inner `or` accepts tokens, so the outer `or` no longer sees a zero-consumed constant branch and fails with "No matching command or argument found" on empty input. When you must nest to fit the cap, group two real (token-consuming) commands and keep the default branch at the top level.
 - **Wrapper subcommands** (forward the rest of the command line to another tool): `args: opt.passThrough({ format: "greedy" })` inside the command body, plus `usageLine: [{ type: "ellipsis" }]` in the metadata — this is optique's equivalent of the oclif wrapper's `restArgs()`. Greedy capture takes **all** remaining tokens, including ones that look like the CLI's own options (`proj git log -v` puts `-v` in `args`, not in `verbose`), so global options must be given **before** the subcommand. `passThrough` returns `readonly string[]`, so downstream signatures should accept `readonly string[]` (or spread into a mutable copy).
 - **Shared option groups**: define an `opt.object` once and `opt.merge` it into several commands (see for example `specificOrAllInstance` in `vscode-cli`).

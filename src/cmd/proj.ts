@@ -250,8 +250,9 @@ const setOriginCmd = opt.command(
 
 const cli = opt.merge(
   commonOptions,
-  opt.object("Commands", {
-    command: opt.or(
+  opt.group(
+    "Commands",
+    opt.or(
       initCmd,
       cloneCmd,
       pullCmd,
@@ -271,7 +272,7 @@ const cli = opt.merge(
       // zero-consumed fallback on empty input, so it can not carry sync's options.
       opt.object({ action: opt.constant("sync") }),
     ),
-  }),
+  ),
 );
 
 type Options = opt.InferValue<typeof cli>;
@@ -324,17 +325,18 @@ function withDecisionDefaults(command: Partial<Proj.Options>) {
 }
 
 async function runCommand(options: Options) {
-  const command = options.command;
+  // split off the common options, so that only per-command ones are passed to Proj methods
+  const { chdir, verbose, ...command } = options;
   // options common to all commands, per-command ones are passed to Proj methods as parsed
   const projOptions: Proj.Options = {
-    root: options.chdir,
-    gitVerbose: options.verbose >= 2,
+    root: chdir,
+    gitVerbose: verbose >= 2,
   };
 
   // commands not requiring an existing proj-clone repo
   switch (command.action) {
     case "init":
-      await Proj.initOrigin(command.directory ?? options.chdir, projOptions);
+      await Proj.initOrigin(command.directory ?? chdir, projOptions);
       return;
     case "clone":
       await new Proj(projOptions).clone(command.origin, withDecisionDefaults(command));
@@ -345,7 +347,7 @@ async function runCommand(options: Options) {
   }
 
   // rest of commands operate on existing proj-clone repo, found in current directory or its parents
-  const proj = await Proj.detect({ ...projOptions, rootOnly: options.chdir !== undefined });
+  const proj = await Proj.detect({ ...projOptions, rootOnly: chdir !== undefined });
 
   // BUG: on "sync" (default command) in repository without proj-clone, we show confusing error
 

@@ -245,9 +245,7 @@ const deleteCmd = opt.command(
 const cli = opt.merge(
   opt.verbose,
   dryRunOption,
-  opt.object("Commands", {
-    command: opt.or(parseCmd, formatCmd, stripCmd, getCmd, setCmd, deleteCmd),
-  }),
+  opt.group("Commands", opt.or(parseCmd, formatCmd, stripCmd, getCmd, setCmd, deleteCmd)),
 );
 
 type Options = opt.InferValue<typeof cli>;
@@ -271,55 +269,54 @@ async function main() {
 // PRIVATE
 
 async function runCommand(options: Options) {
-  const command = options.command;
-  const create = command.action === "set" && command.create;
-  const editor = new JsoncEditor(await readInput(command.input, create), {
+  const create = options.action === "set" && options.create;
+  const editor = new JsoncEditor(await readInput(options.input, create), {
     allowTrailingComma: true,
-    allowErrors: command.allowErrors,
+    allowErrors: options.allowErrors,
   });
   // parse up-front so that every command validates its input, even ones not needing the value
   const json = editor.parse();
   logParseErrors(editor);
 
-  switch (command.action) {
+  switch (options.action) {
     case "parse":
       await writeResult(
-        JSON.stringify(json, undefined, command.spaces),
-        command.output,
+        JSON.stringify(json, undefined, options.spaces),
+        options.output,
         options.dryRun,
       );
       return;
     case "format":
-      editor.format(toFormattingOptions(command));
-      await writeResult(editor.text, resolveOutputFile(command), options.dryRun);
+      editor.format(toFormattingOptions(options));
+      await writeResult(editor.text, resolveOutputFile(options), options.dryRun);
       return;
     case "strip":
       editor.strip();
-      await writeResult(editor.text, resolveOutputFile(command), options.dryRun);
+      await writeResult(editor.text, resolveOutputFile(options), options.dryRun);
       return;
     case "get": {
-      const value = editor.getValue(parseJsonPath(command.path, command.pathSep));
+      const value = editor.getValue(parseJsonPath(options.path, options.pathSep));
       await writeResult(
-        JSON.stringify(value, undefined, command.spaces),
-        command.output,
+        JSON.stringify(value, undefined, options.spaces),
+        options.output,
         options.dryRun,
       );
       return;
     }
     case "set": {
-      const path = parseJsonPath(command.path, command.pathSep);
-      checkPathExists(editor, path, command);
-      editor.options.formattingOptions = toFormattingOptions(command);
-      logger.info(`Setting ${path} to ${command.value}`);
-      editor.modify(path, parseValue(command.value, command.string));
-      await writeResult(editor.text, resolveOutputFile(command), options.dryRun);
+      const path = parseJsonPath(options.path, options.pathSep);
+      checkPathExists(editor, path, options);
+      editor.options.formattingOptions = toFormattingOptions(options);
+      logger.info(`Setting ${path} to ${options.value}`);
+      editor.modify(path, parseValue(options.value, options.string));
+      await writeResult(editor.text, resolveOutputFile(options), options.dryRun);
       return;
     }
     case "delete": {
-      const path = parseJsonPath(command.path, command.pathSep);
-      checkPathExists(editor, path, command);
+      const path = parseJsonPath(options.path, options.pathSep);
+      checkPathExists(editor, path, options);
       editor.modify(path, undefined /* value */);
-      await writeResult(editor.text, resolveOutputFile(command), options.dryRun);
+      await writeResult(editor.text, resolveOutputFile(options), options.dryRun);
       return;
     }
   }
