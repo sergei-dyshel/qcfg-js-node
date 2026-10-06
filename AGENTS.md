@@ -60,7 +60,7 @@ This package owns two CLI parsing frameworks; the choice applies to CLIs in any 
 
 ## oclif commands
 
-[src/lib/oclif.ts](src/lib/oclif.ts) wraps [oclif](https://oclif.io/) and is the basis for the multi-subcommand CLIs in this monorepo (e.g. `qcfg-build` and the tools in `SergeiJsTools`). **Read [docs/oclif.md](docs/oclif.md) before adding or restructuring any oclif command class** — it covers sharing flags across subcommands via `baseFlags`, the class-layering convention, flag-combination validation, and how to verify commands by running the built binary. Several common mistakes there are invisible to both the type checker and the linter.
+[src/lib/oclif.ts](src/lib/oclif.ts) wraps [oclif](https://oclif.io/) and is the basis for the multi-subcommand CLIs in this monorepo (e.g. `qcfg-build`). **Read [docs/oclif.md](docs/oclif.md) before adding or restructuring any oclif command class** — it covers sharing flags across subcommands via `baseFlags`, the class-layering convention, flag-combination validation, and how to verify commands by running the built binary. Several common mistakes there are invisible to both the type checker and the linter.
 
 ## Upstream documentation snapshots
 

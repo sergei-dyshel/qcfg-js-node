@@ -1,6 +1,6 @@
 # Writing oclif commands
 
-Knowledge file for the oclif wrapper in [src/lib/oclif.ts](../src/lib/oclif.ts). Read this before adding or restructuring any oclif command class, in this package or in any package that builds CLIs on top of `@sergei-dyshel/node/oclif` (e.g. `SergeiJsTools`).
+Knowledge file for the oclif wrapper in [src/lib/oclif.ts](../src/lib/oclif.ts). Read this before adding or restructuring any oclif command class, in this package or in any package that builds CLIs on top of `@sergei-dyshel/node/oclif`.
 
 This file documents conventions and non-obvious mechanics only — it is not a substitute for the JSDoc in `oclif.ts` or the upstream [oclif docs](https://oclif.io/docs/introduction).
 
@@ -8,7 +8,7 @@ This file documents conventions and non-obvious mechanics only — it is not a s
 
 **Never modify [oclif-official.md](oclif-official.md)** (unless explicitly asked to) — it is a verbatim snapshot of upstream documentation, not a place for monorepo knowledge. Any oclif insight gained during a session (new gotchas, verified behaviors, divergences from the official guide) belongs in **this file** instead — proposed for it, not written into it unasked, like any other instruction file (see the [`update-instructions`](../../../agents/skills/update-instructions/SKILL.md) skill).
 
-Reference CLIs to copy from: [src/cmd/syg.ts](../src/cmd/syg.ts) (largest single-file CLI: topics, aliases, `restArgs`, default command), [src/tools/qcfg-build.ts](../src/tools/qcfg-build.ts) (root `baseFlags`, `strict = false`), `SergeiJsTools/src/cmd/` (for example `rio` — folder-based CLI with commands split across files; `critic` — intermediate abstract class sharing flags and `run()`).
+Reference CLIs to copy from: [src/cmd/syg.ts](../src/cmd/syg.ts) (largest single-file CLI: topics, aliases, `restArgs`, default command), [src/tools/qcfg-build.ts](../src/tools/qcfg-build.ts) (root `baseFlags`, `strict = false`).
 
 ## Entry-point boilerplate
 
@@ -25,9 +25,8 @@ void runCli(import.meta.filename, import.meta.dirname, {
 ```
 
 - **The `export { allOclifCommands, OclifHelp };` re-export is mandatory.** `runCli` points oclif's command-discovery and help-class config at these identifiers _in the entry file_; without the re-export the CLI fails at runtime (not compile time) to find its commands.
-- **Folder-based CLIs register commands via side-effect imports**: `main.ts` does `import "./review"; import "./workspace";` — each such file defines `@command()` classes whose decorators register into `allOclifCommands` at import time. Forgetting the import silently omits those subcommands.
+- **Folder-based CLIs register commands via side-effect imports**: `main.ts` does `import "./<file>";` for every supporting file declaring commands — each such file defines `@command()` classes whose decorators register into `allOclifCommands` at import time. Forgetting the import silently omits those subcommands.
 - `runCli` options: `defaultCommand` (string name or command class) runs when no argv is given and is advertised in help; `development: true` enables stack traces for parse errors.
-- In `SergeiJsTools`, entry points must also apply the `restoreAmznConsole()` pattern — see that package's `AGENTS.md`.
 
 ## Declaring commands: `@command` decorator
 
@@ -47,7 +46,7 @@ Commands are declared with the `@command()` class decorator (not oclif's file-ba
 - **Variadic positional input has two mechanisms:**
   - `static override strict = false` — everything lands in `this.argv` (typical for "list of names" commands). The declared args still document usage/help; iterate `this.argv` in `run()`.
   - `...restArgs({ name: "CMD", required: true })` — for "wrapper" commands (e.g. `qcfg-build run`) where parsing must stop at the first unknown token or `--` and pass the remainder through verbatim in `this.argv`. Must be last in `args`; incompatible with `strict = false`.
-- `enableJsonFlag` and oclif hooks (`addHook`) exist but are currently unused in the monorepo — prefer an explicit `json: Flags.boolean(...)` flag (see `critic.ts`) over `enableJsonFlag`.
+- `enableJsonFlag` and oclif hooks (`addHook`) exist but are currently unused in the monorepo — prefer an explicit `json: Flags.boolean(...)` flag over `enableJsonFlag`.
 
 ## Sharing flags across subcommands
 
