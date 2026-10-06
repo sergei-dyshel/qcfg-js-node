@@ -73,6 +73,7 @@
     "clipboardy": "^5.0.1",
     "cmd-ts": "^0.13.0",
     "commander": "^12.1.0",
+    "console-table-printer": "^2.16.1",
     "es-git": "0.6.0",
     "esbuild": "^0.28.0",
     "fs-extra": "^11.1.1",
