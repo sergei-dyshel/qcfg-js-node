@@ -97,3 +97,24 @@ export async function withChdir(dir: string, fn: () => Awaitable<void>) {
     process.chdir(cwd);
   }
 }
+
+/** Node flags that commands built by `qcfg-build` turn on, keyed by environment variable. */
+export const NODE_FLAGS_ENV = {
+  INSPECT: "--inspect",
+  INSPECT_BRK: "--inspect-brk",
+  TRACE_WARNINGS: "--trace-warnings",
+} as const;
+
+/**
+ * Unset Node flag environment variables so that child processes do not inherit them.
+ *
+ * Clears the {@link NODE_FLAGS_ENV} variables and `NODE_OPTIONS`, where the VSCode JavaScript
+ * debugger injects its bootloader. Without this, e.g. a command started under the debugger would
+ * make every command it runs try to start under the debugger too.
+ */
+export function clearNodeFlagsEnv() {
+  for (const name of Object.keys(NODE_FLAGS_ENV))
+    // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+    delete process.env[name];
+  delete process.env["NODE_OPTIONS"];
+}

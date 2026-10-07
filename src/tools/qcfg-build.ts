@@ -25,6 +25,7 @@ import {
   runCli,
 } from "../lib/oclif";
 import { absPath, pathJoin, relPath, stripExt } from "../lib/path";
+import { NODE_FLAGS_ENV } from "../lib/process";
 import { shlex } from "../lib/shlex";
 import { Subprocess } from "../lib/subprocess-ns";
 export { allOclifCommands, OclifHelp };
@@ -546,8 +547,12 @@ async function createEsbuildContext(
 ) {
   const nodeArgs = getRunNodeArgs(options);
   const nodeArgsStr = nodeArgs.join(" ");
+  // each flag is passed only when its environment variable is set and non-empty
+  const envFlagsStr = Object.entries(NODE_FLAGS_ENV)
+    .map(([name, flag]) => `\${${name}:+${flag}}`)
+    .join(" ");
   // see https://sambal.org/2014/02/passing-options-node-shebang-line/
-  const nodeShebang = `#!/bin/bash\n":" //# comment; exec /usr/bin/env node ${nodeArgsStr} \${INSPECT:+--inspect} \${INSPECT_BRK:+--inspect-brk} \${TRACE_WARNINGS:+--trace-warnings} "$0" "$@"`;
+  const nodeShebang = `#!/bin/bash\n":" //# comment; exec /usr/bin/env node ${nodeArgsStr} ${envFlagsStr} "$0" "$@"`;
   // see https://github.com/evanw/esbuild/issues/1921#issuecomment-3453406735
   const dynamicRequire =
     "import { createRequire } from 'module'; const require = createRequire(import.meta.url)";
