@@ -11,6 +11,7 @@
   "exports": {
     ".": "./src/lib/index.ts",
     "./lock": "./src/lib/lock/index.ts",
+    "./linux": "./src/lib/linux/index.ts",
     "./shell": "./src/lib/shell/index.ts",
     "./cache": "./src/lib/cache.ts",
     "./filesystem": "./src/lib/filesystem.ts",
