@@ -227,7 +227,16 @@ async function mainImpl(options: Options) {
   // Working directory of the agent session. The forwarded run executes on the origin host, so its own
   // process cwd is unrelated to the agent session — the origin always passes --cwd.
   if (options.remote) assertNotNull(options.cwd, "cwd is required when running remotely");
-  const cwd = options.cwd ?? input?.cwd ?? process.cwd();
+
+  /**
+   * For Claude Code prefer CLAUDE_PROJECT_DIR: the hook input's cwd tracks the session's current
+   * working directory, which tools can change, breaking vscode-window and tmux-pane detection.
+   * CLAUDE_PROJECT_DIR stays pinned to the project root for the whole session.
+   *
+   * See https://code.claude.com/docs/en/hooks#reference-scripts-by-path.
+   */
+  const claudeProjectDir = agent === "claude" ? process.env["CLAUDE_PROJECT_DIR"] : undefined;
+  const cwd = options.cwd ?? claudeProjectDir ?? input?.cwd ?? process.cwd();
   logger.info(`Working directory: ${cwd}`);
 
   // SessionStart produces no notification, so there is nothing to show locally or forward.
