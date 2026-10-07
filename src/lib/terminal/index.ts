@@ -1,7 +1,8 @@
 /**
- * @file Interactive terminal helpers: progress bars, spinners and user prompt widgets.
+ * @file Interactive terminal helpers: progress bars, spinners, tables and user prompt widgets.
  */
 
 export * from "./clack";
 export * from "./progress-bar";
 export * from "./prompt";
+export * as TTYTable from "./table";
