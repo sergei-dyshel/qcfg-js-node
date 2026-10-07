@@ -28,6 +28,7 @@ import { ReadStream, WriteStream, closeSync, openSync } from "node:fs";
 import { Socket } from "node:net";
 import { PassThrough, Stream, type Readable, type Writable } from "node:stream";
 import * as consumers from "node:stream/consumers";
+import { OnTerminate } from "./process";
 import {
   RunError as BaseRunError,
   RunResult as BaseRunResult,
@@ -80,6 +81,17 @@ export interface RunOptions extends BaseRunOptions, SubprocessStdioOptions {
 
   /** Signals that are allowed as a successful termination cause. */
   allowedExitSignals?: NodeJS.Signals[];
+
+  /**
+   * Disable the {@link OnTerminate} signal handler until the process exits.
+   *
+   * SIGINT/SIGTERM then reaches only the child (as the terminal's foreground process group),
+   * instead of also aborting the current process and with it killing the child. Honored by
+   * {@link run} only, {@link spawn} ignores it.
+   *
+   * IMPROVE: overlapping runs re-enable the handler as soon as the first of them exits.
+   */
+  disableOnTerminate?: boolean;
 }
 
 /**
@@ -336,12 +348,16 @@ export function spawn(command: Command, options?: RunOptions) {
  */
 export function run(command: Command, options?: RunOptions) {
   const proc = spawn(command, options);
+  // signal handlers run on the event loop, so disabling right after spawning misses no signal
+  if (options?.disableOnTerminate) OnTerminate.disable();
 
   const procPromise = new Promise<void>((resolve, reject) => {
     proc.on("error", (err) => {
+      if (options?.disableOnTerminate) OnTerminate.enable();
       reject(new SpawnError(command, options, err));
     });
     proc.on("exit", () => {
+      if (options?.disableOnTerminate) OnTerminate.enable();
       resolve();
     });
   });

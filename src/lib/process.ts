@@ -9,12 +9,15 @@ type SignalsType = ElementType<typeof SIGNALS>;
 export namespace OnTerminate {
   const controller = new AbortController();
   let installed = false;
+  let enabled = true;
 
   export function signal() {
     return controller.signal;
   }
 
   function handler(signal: string) {
+    // the handler stays installed while disabled, so the signal is swallowed rather than fatal
+    if (!enabled) return;
     process.stderr.write(`Caught ${signal}\n`);
     // remove handlers so that second press of Ctrl-C will cancellation flow (which may be stuck/long too)
     for (const signal of SIGNALS) process.removeAllListeners(signal);
@@ -30,6 +33,18 @@ export namespace OnTerminate {
     removeAbortSignalListenersLimit(signal());
     addSignal();
     installed = true;
+  }
+
+  /** Make the installed signal handler act on signals again after {@link disable}. */
+  export function enable() {
+    enabled = true;
+  }
+
+  /**
+   * Make the installed signal handler ignore signals, e.g. while a child process handles Ctrl-C.
+   */
+  export function disable() {
+    enabled = false;
   }
 
   /**
