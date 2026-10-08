@@ -1,6 +1,7 @@
 import { causedByReason } from "@sergei-dyshel/typescript/error";
 import { type Awaitable, type ElementType, extendsType } from "@sergei-dyshel/typescript/types";
 import { abortSignalContext, isAbortError, removeAbortSignalListenersLimit } from "./abort-signal";
+import { isErrnoException } from "./error";
 
 const SIGNALS = extendsType<NodeJS.Signals[]>()(["SIGTERM", "SIGINT"]);
 
@@ -80,6 +81,23 @@ export namespace OnTerminate {
     }
     // XXX: not sure return value is needed
     return false;
+  }
+}
+
+/**
+ * Send a signal to a process, returning whether it still existed.
+ *
+ * Signal `0` sends nothing and only checks that the process exists.
+ *
+ * REFACTOR: use this function everywhere instead of process.kill()
+ */
+export function signalProcess(pid: number, signal: NodeJS.Signals | 0) {
+  try {
+    process.kill(pid, signal);
+    return true;
+  } catch (err) {
+    if (isErrnoException(err) && err.code === "ESRCH") return false;
+    throw err;
   }
 }
 
