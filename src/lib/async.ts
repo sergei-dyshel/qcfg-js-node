@@ -1,6 +1,5 @@
-import { fail } from "@sergei-dyshel/typescript/error";
+import { fail, LoggableError } from "@sergei-dyshel/typescript/error";
 import { clearTimeout, setTimeout } from "timers";
-import { setTimeout as setTimeoutPromise } from "timers/promises";
 import { abortSignalContext } from "./abort-signal";
 
 export async function waitForever() {
@@ -43,6 +42,13 @@ export class AsyncRequestCoalescer<T, R> {
   }
 }
 
+/**
+ * Poll `predicate` every `intervalMs` until it holds.
+ *
+ * Throws {@link asyncWait.Timeout} once `timeoutMs` elapses; without a timeout, waits forever. The
+ * wait between polls respects the current context's abort signal, so e.g. Ctrl-C under
+ * `OnTerminate` cancels it.
+ */
 export async function asyncWait(
   waitingFor: string,
   intervalMs: number,
@@ -55,8 +61,15 @@ export async function asyncWait(
     const value = result instanceof Promise ? await result : result;
     if (value) return;
     if (timeoutMs !== undefined && Date.now() - start > timeoutMs)
-      throw new Error(`Timeout waiting for ${waitingFor}`);
-    await setTimeoutPromise(intervalMs);
+      throw new asyncWait.Timeout(`Timeout waiting for ${waitingFor}`);
+    await abortSignalContext.setTimeoutPromise(intervalMs);
+  }
+}
+
+export namespace asyncWait {
+  /** Thrown by {@link asyncWait} when its timeout elapses. */
+  export class Timeout extends LoggableError {
+    protected static override namePrefix = "asyncWait.";
   }
 }
 
