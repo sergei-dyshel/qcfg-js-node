@@ -13,7 +13,7 @@ import {
 } from "@optique/core/primitives";
 import type { Program, ProgramMetadata } from "@optique/core/program";
 import { choice, integer, string } from "@optique/core/valueparser";
-import { path, run } from "@optique/run";
+import { path, run, type RunOptions } from "@optique/run";
 import { dedent } from "@sergei-dyshel/typescript/string";
 import { basename } from "node:path";
 import {
@@ -77,6 +77,17 @@ export interface RunProgramOptions {
    * the same section instead of an unlabelled one. Without it they stay ungrouped.
    */
   group?: string;
+
+  /**
+   * Omit the usage synopsis from `--help` output, see {@link RunOptions.showUsage}.
+   *
+   * Parse errors keep their usage preamble ({@link runProgram} sets `aboveError: "usage"`, which
+   * this does not affect).
+   *
+   * DEP: despite being documented as a root-help setting, this also drops the synopsis from every
+   * subcommand's `--help`, see https://github.com/dahlia/optique/issues/1020
+   */
+  showUsage?: boolean;
 }
 
 /**
@@ -106,6 +117,7 @@ export function runProgram<T>(
     // REFACTOR: enable showDefault and showChoices and remove custom default/choices from help strings
     /** `shcomp` relies on option to create the completion script */
     completion: { option: { names: ["--completion"], hidden: true } },
+    showUsage: options?.showUsage,
   });
 }
 
