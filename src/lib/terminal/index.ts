@@ -3,6 +3,7 @@
  */
 
 export * from "./clack";
+export * from "./common";
 export * from "./progress-bar";
 export * from "./prompt";
 export * as TTYTable from "./table";
