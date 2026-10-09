@@ -188,6 +188,18 @@ async function mainImpl(options: Options) {
   logger.debug("Parsed options", JSON.stringify(options, undefined, 2));
   logger.trace("Environment variables", sortObjectKeys(process.env));
 
+  // Detect whether the agent runs inside an orchestrator. The forwarded (--remote) run executes on
+  // the origin host where orchestrator env vars are absent, so only check on the local invocation.
+  const orchestrator = options.remote ? undefined : detectOrchestrator();
+  if (orchestrator) {
+    // An orchestrator injects its own hooks, so ours should not run inside one when skipping is on.
+    if (config.skipInOrchestrator) {
+      logger.info(`Running inside orchestrator (${orchestrator}), skipping hook`);
+      return;
+    }
+    logger.info(`Running inside orchestrator (${orchestrator})`);
+  }
+
   if (options.async) {
     logger.debug("Spawning async child");
     const child = spawn(
@@ -221,7 +233,7 @@ async function mainImpl(options: Options) {
     return;
   }
 
-  const message = getMessage(options, hookName, agent);
+  const message = getMessage(options, hookName, agent) + (orchestrator ? ` (${orchestrator})` : "");
   logger.info(`Message: ${message}`);
 
   // Working directory of the agent session. The forwarded run executes on the origin host, so its own
@@ -506,6 +518,24 @@ function detectAgent(options: Options, input?: HookInput): AgentType | undefined
    * XXX: Consider additional heuristic: search for ".codex/tmp/arg0" in PATH
    */
   if (input?.turn_id || input?.model.startsWith("openai.")) return "codex";
+  return undefined;
+}
+
+/** Environment variables that signal the agent runs inside an orchestrator, by orchestrator name. */
+const ORCHESTRATOR_ENV_VARS: Record<string, string> = {
+  PASEO_AGENT_ID: "Paseo",
+};
+
+/**
+ * Detect whether the agent runs inside an orchestrator.
+ *
+ * Returns the orchestrator's name when one is detected, otherwise `undefined`. An orchestrator
+ * injects its own hooks, so ours should not run inside one.
+ */
+function detectOrchestrator(): string | undefined {
+  for (const [envVar, name] of Object.entries(ORCHESTRATOR_ENV_VARS)) {
+    if (process.env[envVar] !== undefined) return name;
+  }
   return undefined;
 }
 

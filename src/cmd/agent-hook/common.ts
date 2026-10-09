@@ -5,6 +5,15 @@ import { logLevelSchema } from "../../lib/logging";
 /** Configuration consumed by the agent hook command. */
 export const agentHookConfigSpec = section({
   agentHook: section({
+    skipInOrchestrator: property({
+      schema: zod.boolean(),
+      default: false,
+      description:
+        "Skip the hook when the agent runs inside an orchestrator. " +
+        "An orchestrator (detected via environment variables such as PASEO_AGENT_ID) injects its own hooks, " +
+        "so ours need not run. When false, the hook still runs and the orchestrator name is appended to the notification. " +
+        "Off by default.",
+    }),
     logFile: property({
       schema: zod.string().min(1),
       description:
