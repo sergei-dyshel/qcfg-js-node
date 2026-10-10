@@ -381,6 +381,31 @@ export class TestCommand extends BaseRunCommand {
   }
 }
 
+@command("products")
+export class ProductsCommand extends RootCommand {
+  declare flags: CommandFlags<typeof ProductsCommand>;
+  declare args: CommandArgs<typeof ProductsCommand>;
+
+  static override summary = "List build products of executable target (without building)";
+
+  static override args = argsInput({
+    target: Args.string({
+      description: "Target to list build products of",
+      required: true,
+    }),
+  });
+
+  override run() {
+    const target = new Target(this.args.target, {
+      addJs: false,
+      executable: true,
+      ...this.flags,
+    });
+    for (const product of [target.out, target.sourceMapPath]) console.log(product);
+    return Promise.resolve();
+  }
+}
+
 class Target {
   /** Original entrypoint file name */
   entrypoint: string;
@@ -426,6 +451,10 @@ class Target {
     return this.outNoExt + ".js.map";
   }
 
+  get metafilePath() {
+    return this.outNoExt + ".metafile.json";
+  }
+
   async shouldRebuild() {
     const buildScriptStats = await stat(process.argv[1]);
     const buildScriptTs = buildScriptStats.mtimeMs;
@@ -435,13 +464,12 @@ class Target {
       return true;
     }
 
-    const metafileName = this.outNoExt + ".metafile.json";
-    if (!(await exists(metafileName))) {
-      logger.debug(`${metafileName} does not exist, must rebuild`);
+    if (!(await exists(this.metafilePath))) {
+      logger.debug(`${this.metafilePath} does not exist, must rebuild`);
       return true;
     }
 
-    const metafileData = await readFile(metafileName, "utf8");
+    const metafileData = await readFile(this.metafilePath, "utf8");
     let metafile: esbuild.Metafile;
     try {
       metafile = JSON.parse(metafileData) as esbuild.Metafile;
@@ -518,8 +546,7 @@ class Target {
     });
     await writeFile(this.sourceMapPath, JSON.stringify(sourceMapJson));
 
-    const metafileName = this.outNoExt + ".metafile.json";
-    writeFileSync(metafileName, JSON.stringify(metafile, null, 2));
+    writeFileSync(this.metafilePath, JSON.stringify(metafile, null, 2));
 
     logger.log(logLevel, `Built ${this.out}`);
   }
