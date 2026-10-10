@@ -1,4 +1,22 @@
+import { agentHookConfigSpec } from "../cmd/agent-hook/common";
 import { initCliConfig } from "../lib/cli";
-import { allConfigSpec, runConfigTool } from "../lib/config-tools";
+import { section } from "../lib/config";
+import { runConfigTool } from "../lib/config-tools";
+import { projConfigSpec } from "../lib/proj";
+import { Pushover } from "../lib/pushover-ns";
+import { rsyncConfigSpec } from "../lib/rsync";
+import { sygConfigSpec } from "../lib/syg";
+import { tempDirectoryConfigSpec } from "../lib/tempDirectory";
+import { viewerConfigSpec } from "../lib/viewer";
+
+const allConfigSpec = section({
+  ...tempDirectoryConfigSpec,
+  ...viewerConfigSpec,
+  ...Pushover.configSpec,
+  ...rsyncConfigSpec,
+  ...sygConfigSpec,
+  ...projConfigSpec,
+  ...agentHookConfigSpec,
+});
 
 void runConfigTool(allConfigSpec, initCliConfig);

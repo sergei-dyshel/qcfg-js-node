@@ -1,23 +1,6 @@
 import { createWriteStream } from "node:fs";
-import { agentHookConfigSpec } from "../cmd/agent-hook/common";
-import { generateConfigJsonSchema, generateCurrentConfig, type Section, section } from "./config";
-import { projConfigSpec } from "./proj";
-import { Pushover } from "./pushover-ns";
-import { rsyncConfigSpec } from "./rsync";
-import { sygConfigSpec } from "./syg";
-import { tempDirectoryConfigSpec } from "./tempDirectory";
-import { viewerConfigSpec } from "./viewer";
+import { generateConfigJsonSchema, generateCurrentConfig, type Section } from "./config";
 import { Yargs } from "./yargs-ns";
-
-export const allConfigSpec = section({
-  ...tempDirectoryConfigSpec,
-  ...viewerConfigSpec,
-  ...Pushover.configSpec,
-  ...rsyncConfigSpec,
-  ...sygConfigSpec,
-  ...projConfigSpec,
-  ...agentHookConfigSpec,
-});
 
 export async function runConfigTool(spec: Section, initFn: () => Promise<void>) {
   const yargs = Yargs.create()
