@@ -153,6 +153,15 @@ type HookEventName =
   | "PostCompact"
   | "SubagentStart";
 
+/** A background task reported by Claude Code in the hook input. */
+interface BackgroundTask {
+  id: string;
+  type: string;
+  status: string;
+  description?: string;
+  command?: string;
+}
+
 interface HookInput {
   session_id: string;
   transcript_path: string | null;
@@ -162,6 +171,8 @@ interface HookInput {
   model: string;
   /** Codex-specific */
   turn_id?: string;
+  /** Claude-specific: background tasks still tracked by the session (e.g. on a Stop hook). */
+  background_tasks?: BackgroundTask[];
 }
 
 interface HookSpecificOutput {
@@ -233,7 +244,12 @@ async function mainImpl(options: Options) {
     return;
   }
 
-  const message = getMessage(options, hookName, agent) + (orchestrator ? ` (${orchestrator})` : "");
+  // A Stop hook can fire while background tasks are still running; flag that in the notification.
+  const haveBackgroundTasks = input?.background_tasks?.some((task) => task.status === "running");
+  const message =
+    getMessage(options, hookName, agent) +
+    (orchestrator ? ` (${orchestrator})` : "") +
+    (haveBackgroundTasks ? " (have BG tasks)" : "");
   logger.info(`Message: ${message}`);
 
   // Working directory of the agent session. The forwarded run executes on the origin host, so its own
