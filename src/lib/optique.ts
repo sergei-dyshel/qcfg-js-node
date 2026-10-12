@@ -112,6 +112,7 @@ export function runProgram<T>(
   return run(prog, {
     help: { option: builtinOption },
     version: { value: PROGRAM_VERSION, option: builtinOption },
+    // IMPROVE: fix the colors for option names, and enable globally
     colors: false,
     aboveError: "usage",
     // REFACTOR: enable showDefault and showChoices and remove custom default/choices from help strings

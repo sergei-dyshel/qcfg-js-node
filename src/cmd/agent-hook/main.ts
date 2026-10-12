@@ -268,9 +268,8 @@ async function mainImpl(options: Options) {
   logger.info(`Working directory: ${cwd}`);
 
   // SessionStart produces no notification, so there is nothing to show locally or forward.
-  if (hookName === "SessionStart") {
-    // IMPROVE: when install command is added, remove SessionStart hook automatically
-    logger.info("SessionStart hook, nothing to do");
+  if (hookName === "SessionStart" || hookName === "SessionEnd") {
+    logger.info(`${hookName} hook, nothing to do`);
     return;
   }
 
