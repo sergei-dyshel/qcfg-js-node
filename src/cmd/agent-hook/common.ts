@@ -2,6 +2,9 @@ import { zod } from "@sergei-dyshel/typescript/zod";
 import { property, section } from "../../lib/config";
 import { logLevelSchema } from "../../lib/logging";
 
+/** Suffix appended to the session transcript path to name the session lock file. */
+export const SESSION_LOCK_SUFFIX = ".agent-hook.lock";
+
 /** Configuration consumed by the agent hook command. */
 export const agentHookConfigSpec = section({
   agentHook: section({
@@ -13,6 +16,14 @@ export const agentHookConfigSpec = section({
         "An orchestrator (detected via environment variables such as PASEO_AGENT_ID) injects its own hooks, " +
         "so ours need not run. When false, the hook still runs and the orchestrator name is appended to the notification. " +
         "Off by default.",
+    }),
+    sessionLock: property({
+      schema: zod.boolean(),
+      default: false,
+      description:
+        "Lock the agent session from SessionStart until SessionEnd. " +
+        `The lock file is the session transcript path with an ${SESSION_LOCK_SUFFIX} suffix and is owned by the agent process. ` +
+        "When another live agent process already holds the lock, the agent is terminated.",
     }),
     logFile: property({
       schema: zod.string().min(1),

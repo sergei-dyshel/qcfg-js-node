@@ -2,18 +2,22 @@
  * @file AI agent hook notification command.
  *
  *   Auto-detects agent type (Claude Code or Codex) and event from input, shows an OS notification
- *   that the user can click to focus the window.
+ *   that the user can click to focus the window. Optionally holds a per-session lock from
+ *   SessionStart to SessionEnd, terminating a second agent that resumes a locked session.
  */
 
 import { assertNotNull, LoggableError } from "@sergei-dyshel/typescript/error";
 import { sortObjectKeys } from "@sergei-dyshel/typescript/object";
 import { spawn } from "node:child_process";
-import { basename } from "node:path";
+import { mkdir } from "node:fs/promises";
+import { basename, dirname } from "node:path";
 import { text } from "node:stream/consumers";
 import { Cmd, Pushover, shlex, Ssh, StdioContext } from "../../lib";
 import { agentHookNotificationGroup } from "../../lib/agent-hook";
 import { initCliConfig } from "../../lib/cli";
 import { getConfig } from "../../lib/config";
+import { exists } from "../../lib/filesystem";
+import { LockFile } from "../../lib/lock";
 import {
   FileLogHandler,
   LogFormat,
@@ -27,7 +31,7 @@ import * as Alerter from "../../lib/macos/alerter";
 import { optique as opt } from "../../lib/optique-ns";
 import { untildify } from "../../lib/path";
 import { MultiClient } from "../../lib/vscode-remote";
-import { agentHookConfigSpec } from "./common";
+import { agentHookConfigSpec, SESSION_LOCK_SUFFIX } from "./common";
 
 /** Exit code used by a forwarded (`--remote`) run to signal that the user clicked the notification. */
 const CLICKED_EXIT_CODE = 3;
@@ -77,6 +81,14 @@ const cli = opt.merge(
         Show notification asynchronously
         (needed for some agents like Codex not supporting async hooks)`,
     }),
+    agentPid: opt.optional(
+      opt.option("--agent-pid", opt.integer({ min: 1, metavar: "PID" }), {
+        description: opt.dedentMessage`
+          PID of the agent process that fired the hook.
+          Passed by an --async run to its child.
+          Defaults to the parent process.`,
+      }),
+    ),
     logFile: opt.optional(
       opt.option("--log-file", opt.path(), {
         description: opt.dedentMessage`
@@ -211,19 +223,20 @@ async function mainImpl(options: Options) {
     logger.info(`Running inside orchestrator (${orchestrator})`);
   }
 
+  const agentPid = options.agentPid ?? process.ppid;
+
   if (options.async) {
     logger.debug("Spawning async child");
-    const child = spawn(
-      process.argv[0],
-      process.argv.slice(1).filter((a) => a !== "--async"),
-      {
-        detached: true,
-        /**
-         * When not logging to stderr, detach from stdout/stderr to return immediately
-         */
-        stdio: loggingToStderr ? "inherit" : ["inherit", "ignore", "ignore"],
-      },
-    );
+    const childArgs = process.argv.slice(1).filter((a) => a !== "--async");
+    // The child is re-parented once this process exits, so its own parent is not the agent.
+    if (options.agentPid === undefined) childArgs.push("--agent-pid", String(agentPid));
+    const child = spawn(process.argv[0], childArgs, {
+      detached: true,
+      /**
+       * When not logging to stderr, detach from stdout/stderr to return immediately
+       */
+      stdio: loggingToStderr ? "inherit" : ["inherit", "ignore", "ignore"],
+    });
     child.unref();
     // process.exit(0);
     return;
@@ -267,9 +280,10 @@ async function mainImpl(options: Options) {
   const cwd = options.cwd ?? claudeProjectDir ?? input?.cwd ?? process.cwd();
   logger.info(`Working directory: ${cwd}`);
 
-  // SessionStart produces no notification, so there is nothing to show locally or forward.
+  // Session hooks produce no notification; they only maintain the session lock when it is enabled.
   if (hookName === "SessionStart" || hookName === "SessionEnd") {
-    logger.info(`${hookName} hook, nothing to do`);
+    if (config.sessionLock) await lockSession(hookName, input, agentPid);
+    else logger.info(`${hookName} hook, nothing to do`);
     return;
   }
 
@@ -405,6 +419,61 @@ async function resolveVscodeInstance(cwd: string) {
     logger.warn(`Failed to connect to vscode instances: ${String(err)}`);
     return undefined;
   }
+}
+
+/**
+ * Hold the agent session lock from SessionStart until SessionEnd.
+ */
+async function lockSession(
+  hookName: "SessionStart" | "SessionEnd",
+  input: HookInput | undefined,
+  agentPid: number,
+) {
+  if (!input?.transcript_path) {
+    logger.info(`${hookName} hook input has no transcript path, skipping session lock`);
+    return;
+  }
+
+  /**
+   * When starting new session, it's transcript file is not created yet, but we lock anyway
+   */
+  const transcriptDir = dirname(input.transcript_path);
+  if (!(await exists(transcriptDir))) {
+    logger.info(`Transcript directory does not exist yet: ${transcriptDir}`);
+    await mkdir(transcriptDir, { recursive: true });
+  }
+
+  const lockFile = new LockFile(input.transcript_path + SESSION_LOCK_SUFFIX, { pid: agentPid });
+  logger.info(`Session lock file (agent PID ${agentPid})`, [lockFile.path]);
+
+  if (hookName === "SessionEnd") {
+    // The lock file already records the agent PID, so locking succeeds at once.
+    try {
+      await lockFile.lock({ timeoutMs: 0 });
+    } catch (err) {
+      // An agent terminated on SessionStart still runs SessionEnd; the lock belongs to the other one.
+      if (!(err instanceof LockFile.Timeout)) throw err;
+      logger.warn("Session is locked by another agent, killing current one");
+      return;
+    }
+    await lockFile.unlock();
+    logger.info("Session lock released");
+    return;
+  }
+
+  // The lock records the agent PID as its owner, so it stays held after this hook exits. A zero
+  // timeout fails at once when another live agent holds it.
+  try {
+    await lockFile.lock({ timeoutMs: 0 });
+  } catch (err) {
+    // Other failures (e.g. an unwritable directory) are not a sign of a concurrent agent.
+    if (!(err instanceof LockFile.Timeout)) throw err;
+    logger.error(`Session is locked by another agent, terminating agent (PID ${agentPid})`);
+    process.kill(agentPid, "SIGTERM");
+    process.exitCode = 1;
+    return;
+  }
+  logger.info("Session locked");
 }
 
 /** Show the OS notification and report whether the user clicked it. */
