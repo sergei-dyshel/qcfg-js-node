@@ -18,7 +18,15 @@ const IN_PROGRESS_TIMEOUT_MS = 300;
 export class LockFile implements AsyncDisposable {
   protected locked = false;
 
-  constructor(public readonly path: string) {}
+  /** PID recorded in the lock file as its owner. */
+  protected readonly pid: number;
+
+  constructor(
+    public readonly path: string,
+    options?: LockFile.Options,
+  ) {
+    this.pid = options?.pid ?? process.pid;
+  }
 
   isLocked() {
     return this.locked;
@@ -28,7 +36,7 @@ export class LockFile implements AsyncDisposable {
   async lock(options?: LockFile.LockOptions): Promise<LockFile.Handle> {
     const start = Date.now();
     try {
-      await LockFile.lockInternal(this.path, start, options);
+      await LockFile.lockInternal(this.path, this.pid, start, options);
     } catch (err) {
       if (err instanceof LockFile.Error && err.path === this.path) throw err;
       throw new LockFile.Error(this.path, `Failed to lock file`, { cause: err });
@@ -47,7 +55,7 @@ export class LockFile implements AsyncDisposable {
     // so we can set unlocked in anycase
     this.locked = false;
     try {
-      await LockFile.unlockInternal(this.path, options);
+      await LockFile.unlockInternal(this.path, this.pid, options);
     } catch (err) {
       if (err instanceof LockFile.Error) throw err;
       throw new LockFile.Error(this.path, `Failed to unlock file`, { cause: err });
@@ -62,7 +70,7 @@ export class LockFile implements AsyncDisposable {
    * Important invariant: function either returns success and lock file was created, or file is not
    * created.
    */
-  protected static async tryLock(path: string): Promise<TryLockStatus> {
+  protected static async tryLock(path: string, pid: number): Promise<TryLockStatus> {
     let file: FileHandle;
 
     try {
@@ -74,17 +82,17 @@ export class LockFile implements AsyncDisposable {
 
       // lock file already exists, probably locked by another process
 
-      const pid = await LockFile.getOwnerPid(path);
-      if (pid === undefined) {
+      const ownerPid = await LockFile.getOwnerPid(path);
+      if (ownerPid === undefined) {
         // another process only wrote partial file
         return TryLockStatus.ANOTHER_IN_PROGRESS;
       }
-      if (pid === process.pid) {
-        // previous lock attempt by current process was aborted but locking succeeded
+      if (ownerPid === pid) {
+        // already owned by us, e.g. a previous lock attempt was aborted but locking succeeded
         return TryLockStatus.LOCK_SUCCESS;
       }
       try {
-        process.kill(pid, 0 /* signal */);
+        process.kill(ownerPid, 0 /* signal */);
       } catch (err) {
         if (isErrnoException(err) && err.code === "ESRCH") {
           // lock owner process is not alive
@@ -97,7 +105,7 @@ export class LockFile implements AsyncDisposable {
     }
 
     try {
-      await file.write(String(process.pid) + "\n");
+      await file.write(String(pid) + "\n");
       await file.close();
     } catch (err) {
       await unlink(path);
@@ -109,7 +117,12 @@ export class LockFile implements AsyncDisposable {
   /**
    * Non-trivial details:
    */
-  protected static async lockInternal(path: string, start: number, options?: LockFile.LockOptions) {
+  protected static async lockInternal(
+    path: string,
+    pid: number,
+    start: number,
+    options?: LockFile.LockOptions,
+  ) {
     const takeoverPath = path + ".takeover";
     let takeoverLocked = false;
     let backoffMs = MIN_BACKOFF_MS;
@@ -121,7 +134,7 @@ export class LockFile implements AsyncDisposable {
     let inProgressStart: number | undefined;
     try {
       for (;;) {
-        const status = await LockFile.tryLock(path);
+        const status = await LockFile.tryLock(path, pid);
         switch (status) {
           case TryLockStatus.LOCK_SUCCESS:
             return; // locked
@@ -146,7 +159,7 @@ export class LockFile implements AsyncDisposable {
               takeoverLocked = false;
               return; // locked
             }
-            await LockFile.lockInternal(takeoverPath, start, options);
+            await LockFile.lockInternal(takeoverPath, pid, start, options);
             takeoverLocked = true;
             // why not immeidately rename and return lock succeeded?
             // because there may be race with another process which also starts takeover a moment
@@ -157,8 +170,16 @@ export class LockFile implements AsyncDisposable {
             break;
           }
         }
+        /*
+         * Only a lock held by a live process counts toward the timeout. An in-progress lock or a
+         * takeover resolves shortly on its own, so even a zero timeout still reclaims a stale lock.
+         */
         const elapsedMs = Date.now() - start;
-        if (options?.timeoutMs && elapsedMs > options.timeoutMs)
+        if (
+          status === TryLockStatus.LOCKED_ELSEWHERE &&
+          options?.timeoutMs !== undefined &&
+          elapsedMs >= options.timeoutMs
+        )
           throw new LockFile.Timeout(
             path,
             `Timeout of ${options.timeoutMs}ms while waiting for lock`,
@@ -169,15 +190,18 @@ export class LockFile implements AsyncDisposable {
       }
     } finally {
       // takeover lock should be release anyway
-      if (takeoverLocked) await this.unlockInternal(takeoverPath);
+      if (takeoverLocked) await this.unlockInternal(takeoverPath, pid);
     }
   }
 
-  protected static async unlockInternal(path: string, options?: { verify?: boolean }) {
+  protected static async unlockInternal(path: string, pid: number, options?: { verify?: boolean }) {
     if (options?.verify) {
-      const pid = await LockFile.getOwnerPid(path);
-      if (pid !== process.pid)
-        throw new LockFile.Error(path, `File is unexpectedly locked by another process ${pid}`);
+      const ownerPid = await LockFile.getOwnerPid(path);
+      if (ownerPid !== pid)
+        throw new LockFile.Error(
+          path,
+          `File is unexpectedly locked by another process ${ownerPid}`,
+        );
     }
     await unlink(path);
   }
@@ -220,13 +244,18 @@ interface BaseOptions {
 }
 
 export namespace LockFile {
+  export interface Options {
+    /** PID to record as the lock owner instead of the current process (e.g. its parent). */
+    pid?: number;
+  }
+
   export interface UnlockOptions extends BaseOptions {
     /** Do not fail if not locked */
     idempotent?: boolean;
   }
 
   export interface LockOptions extends BaseOptions {
-    /* Lock timeout  */
+    /** Give up after this many ms while another live process holds the lock; `0` fails at once. */
     timeoutMs?: number;
   }
 
