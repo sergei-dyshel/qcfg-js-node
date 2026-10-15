@@ -20,6 +20,7 @@ import type {
   IOType,
   MessagingOptions,
   PromiseWithChild,
+  SpawnOptions,
   SpawnSyncOptions,
   exec,
 } from "node:child_process";
@@ -81,6 +82,15 @@ export interface RunOptions extends BaseRunOptions, SubprocessStdioOptions {
 
   /** Signals that are allowed as a successful termination cause. */
   allowedExitSignals?: NodeJS.Signals[];
+
+  /**
+   * Start the process as the leader of a new process group. See {@link SpawnOptions.detached}.
+   *
+   * A child in the parent's group gets the terminal's Ctrl-C (SIGINT) directly from the kernel,
+   * before any handler of the parent runs. In its own group it does not, so the parent decides what
+   * a termination request does to it (e.g. a graceful stop, by signalling it itself).
+   */
+  detached?: boolean;
 
   /**
    * Disable the {@link OnTerminate} signal handler until the process exits.
@@ -257,7 +267,7 @@ function buildStdio({ input, stdin, stdout, stderr }: RunOptions) {
  * When {@link RunOptions.shell} is truthy, a multi-element argv `command` is rejected at runtime per
  * Node's DEP0190 — pass a single string (or 1-element argv) instead.
  */
-export function spawn(command: Command, options?: RunOptions) {
+export function spawn(command: Command, options?: RunOptions): ChildProcess {
   const signal = resolveAbortSignal(options?.signal);
 
   const cmd = options?.shell
