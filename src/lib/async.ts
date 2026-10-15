@@ -48,6 +48,11 @@ export class AsyncRequestCoalescer<T, R> {
  * Throws {@link asyncWait.Timeout} once `timeoutMs` elapses; without a timeout, waits forever. The
  * wait between polls respects the current context's abort signal, so e.g. Ctrl-C under
  * `OnTerminate` cancels it.
+ *
+ * REFACTOR:
+ *
+ * - Split to asyncWait taking predicate and asyncRetry returning a value or RETRY symbol
+ * - Pass object to callback that can remember error and use it as cause for Timeout.
  */
 export async function asyncWait(
   waitingFor: string,

@@ -11,16 +11,47 @@ export namespace OnTerminate {
   const controller = new AbortController();
   let installed = false;
   let enabled = true;
+  let confirming = false;
+  let confirm: Confirm | undefined;
+
+  /** Asked whether the caught signal should terminate; `false` swallows the signal. */
+  export type Confirm = (signal: SignalsType) => Promise<boolean>;
 
   export function signal() {
     return controller.signal;
   }
 
-  function handler(signal: string) {
+  /**
+   * Ask `fn` whether a caught signal should terminate, see {@link Confirm}.
+   *
+   * Set it around an operation that should ask before giving up (e.g. a run that would leave a long
+   * task unattended), and reset it with `undefined` afterwards. Without it every signal terminates.
+   * A signal caught while the question is still open terminates right away.
+   */
+  export function setConfirm(fn: Confirm | undefined) {
+    confirm = fn;
+  }
+
+  function handler(signal: SignalsType) {
     // the handler stays installed while disabled, so the signal is swallowed rather than fatal
     if (!enabled) return;
     process.stderr.write(`Caught ${signal}\n`);
+    // catching signal during confirmation should terminate immediately
+    if (confirm !== undefined && !confirming) {
+      confirming = true;
+      void confirm(signal)
+        .then((answer) => {
+          if (answer) terminate(signal);
+        })
+        .finally(() => (confirming = false));
+      return;
+    }
+    terminate(signal);
+  }
+
+  function terminate(signal: SignalsType) {
     // remove handlers so that second press of Ctrl-C will cancellation flow (which may be stuck/long too)
+    // IMPROVE: only remove this handler
     for (const signal of SIGNALS) process.removeAllListeners(signal);
     controller.abort(signal);
   }
@@ -53,6 +84,13 @@ export namespace OnTerminate {
    */
   export function addSignal() {
     abortSignalContext.enterWithAdded(signal());
+  }
+
+  /**
+   * Remove the terminate signal from the current async context, see {@link addSignal}.
+   */
+  export function clearSignal() {
+    abortSignalContext.enterWith(undefined);
   }
 
   /**
