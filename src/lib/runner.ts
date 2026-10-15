@@ -68,7 +68,10 @@ export interface RunOptions extends RunCheckOptions {
    * Abort the running command when this signal is raised.
    *
    * Pass `null` (not `undefined`) to opt out of any ambient signal that the concrete runner would
-   * otherwise inherit (e.g. the subprocess runner's {@link AbortSignalContext} signal).
+   * otherwise inherit (e.g. the subprocess runner's {@link AbortSignalContext} signal). Opting out
+   * only stops the abort signal from being forwarded; the terminal's own Ctrl-C still reaches a
+   * child in the parent's process group directly — use `detached: true` as well when the parent
+   * must be the only one to react to it.
    */
   signal?: AbortSignal | null;
 
