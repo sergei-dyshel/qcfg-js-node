@@ -72,7 +72,7 @@ await main();
 - help only as `--help`, never as a `help` subcommand — a subcommand token would compete with default-command branches and greedy `passThrough` wrappers
 - `colors: false` — colored output clashes with user themes
 - `aboveError: "usage"` — parse errors are preceded by the usage line
-- completion only as a **hidden** `--completion` option, which is the form `shcomp` invokes (`<cmd> --completion zsh`); a `completion` subcommand instead of the option makes the CLI ungeneratable by `shcomp`
+- completion only as a **hidden** `--completion` option, which is the form `shcomp` invokes (`<cmd> --completion zsh`); a `completion` subcommand instead of the option makes the CLI ungeneratable by `shcomp`. Even so, the top-level `--help` lists an `ARG` positional ("Command line arguments for completion suggestions …") and shows `[[ARG...]]` in the usage line: optique applies `hidden` to the `--completion` option only, not to the argument parser it adds beside it, so every CLI built through `runProgram` shows it. Leave it alone; it is not a mistake in the CLI being written. Upstream [dahlia/optique#1097](https://github.com/dahlia/optique/issues/1097) tracks the fix; drop this note once the pinned version has it.
 
 Only the metadata differs per CLI — optique's `ProgramMetadata` minus `name`/`version`. Because the run options are fixed, optique's own `run` and the symbols for building a program by hand are intentionally **not** re-exported by the proxy; a CLI that genuinely needs raw run options (async parser, source contexts, custom exit code) has to re-add them deliberately. `runProgram` handles sync parsers only, which is all of them today.
 

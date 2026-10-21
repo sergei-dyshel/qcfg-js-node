@@ -50,10 +50,11 @@ Rules for executable commands in `src/cmd/` (see the repo-layout section in the 
 
 ### Choosing a CLI parsing framework: optique vs oclif
 
-This package owns two CLI parsing frameworks; the choice applies to CLIs in any package:
+This package owns two current CLI parsing frameworks; the choice applies to CLIs in any package:
 
 - **When adding a new standalone command, ask the user which framework to use** — do not pick one by default.
 - **Existing CLIs keep their framework** (`qcfg-build` is oclif and `proj` is optique, for example) — do not mix parsers within one CLI. Check the imports of the CLI you are editing rather than guessing.
+- **A CLI built on the `Yargs` namespace (`src/lib/yargs.ts`) is legacy.** Never write a new CLI with it, and do not add yargs options to one. When a task touches a yargs CLI, propose migrating it to optique before extending it. The `Existing CLIs keep their framework` rule above covers optique and oclif only.
 - Trade-off in brief: [optique](https://optique.dev/) is a combinator-style parser where everything is a value — it shines when the option structure benefits from type-driven composition (e.g. unions of alternative option sets). [oclif](https://oclif.io/) is class/decorator-based with a runtime command registry.
 
 ## optique commands
