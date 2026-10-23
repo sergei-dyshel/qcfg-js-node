@@ -1,5 +1,6 @@
 import { dedent } from "@sergei-dyshel/typescript/string";
 import { Ssh } from "../lib";
+import { asyncRetry } from "../lib/async";
 import { initCliConfig } from "../lib/cli";
 import { RootLogger } from "../lib/logging";
 import {
@@ -18,7 +19,6 @@ import {
   restArgs,
   runCli,
 } from "../lib/oclif";
-import { retry } from "../lib/retry";
 import { Syg } from "../lib/syg";
 export { allOclifCommands, OclifHelp };
 
@@ -420,7 +420,7 @@ export class ExecCommand extends RootCommand {
   override async run() {
     const ssh = await this.syg.remoteSsh(this.flags.remote);
     if (this.flags.wait) {
-      await retry(() => Ssh.ping(ssh.host, { check: true }), {
+      await asyncRetry(() => Ssh.ping(ssh.host, { check: true }), {
         backoffFactor: 2,
         maxDelayMs: 15000,
       });

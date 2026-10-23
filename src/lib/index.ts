@@ -19,6 +19,7 @@ export { shlex } from "./shlex";
 export { Ssh } from "./ssh-ns";
 export * from "./stdio";
 export { Subprocess } from "./subprocess-ns";
+export * from "./tempDirectory";
 export * from "./timer";
 export * from "./viewer";
 export { Yargs } from "./yargs-ns";

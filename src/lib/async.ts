@@ -1,6 +1,9 @@
 import { fail, LoggableError } from "@sergei-dyshel/typescript/error";
+import type { Awaitable } from "@sergei-dyshel/typescript/types";
 import { clearTimeout, setTimeout } from "timers";
 import { abortSignalContext } from "./abort-signal";
+
+const DEFAULT_RETRY_DELAY_MS = 1000;
 
 export async function waitForever() {
   async function internal() {
@@ -9,6 +12,43 @@ export async function waitForever() {
   }
   await internal();
   fail("Should never get here");
+}
+
+/**
+ * Generic multi-purpose retry algorithm with exponential backoff
+ *
+ * Inspired by https://github.com/sindresorhus/p-retry and https://github.com/tim-kos/node-retry.
+ *
+ * REFACTOR: consolidate with {@link asyncWait}, which loops over a predicate instead of a throwing
+ * function (see the REFACTOR note there).
+ */
+export async function asyncRetry<R>(
+  func: () => Awaitable<R>,
+  options?: {
+    /** Starting delay between retries, in milliseconds, by default 1 second. */
+    delayMs?: number;
+    /** Factor to multiply delay between attempts, by default 1 */
+    backoffFactor?: number;
+    /** Maximum delay between retries, in milliseconds, by default unbound */
+    maxDelayMs?: number;
+    /**
+     * Function to call on error.
+     *
+     * If function returns - retry, otherwise function must throw exception to stop retries.
+     */
+    onError?: (err: unknown) => Awaitable<void>;
+  },
+) {
+  let delayMs = options?.delayMs ?? DEFAULT_RETRY_DELAY_MS;
+  for (;;) {
+    try {
+      return await func();
+    } catch (err) {
+      await options?.onError?.(err);
+      await abortSignalContext.setTimeoutPromise(delayMs);
+      delayMs = Math.min(delayMs * (options?.backoffFactor ?? 1), options?.maxDelayMs ?? Infinity);
+    }
+  }
 }
 
 export class AsyncRequestCoalescer<T, R> {
