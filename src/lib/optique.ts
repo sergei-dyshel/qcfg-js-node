@@ -129,7 +129,7 @@ export const verbose = object({
   verbose: map(
     multiple(
       option("-v", "--verbose", {
-        description: message`Log verbosity level`,
+        description: message`Log verbosity level.`,
       }),
     ),
     (v) => v.length,
