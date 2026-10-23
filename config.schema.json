@@ -56,6 +56,11 @@
       "description": "Skip the hook when the agent runs inside an orchestrator. An orchestrator (detected via environment variables such as PASEO_AGENT_ID) injects its own hooks, so ours need not run. When false, the hook still runs and the orchestrator name is appended to the notification. Off by default.",
       "default": false
     },
+    "agentHook.skipWithBgTasks": {
+      "type": "boolean",
+      "description": "Skip the notification while the agent still has background tasks running (e.g. on a Stop hook). The user is notified by the next hook that fires with no background tasks running. When false, the notification is shown with a \"(have BG tasks)\" suffix. Off by default.",
+      "default": false
+    },
     "agentHook.sessionLock": {
       "type": "boolean",
       "description": "Lock the agent session from SessionStart until SessionEnd. The lock file is the session transcript path with an .agent-hook.lock suffix and is owned by the agent process. When another live agent process already holds the lock, the agent is terminated. Not applied when Claude Code runs in the VS Code Copilot harness.",

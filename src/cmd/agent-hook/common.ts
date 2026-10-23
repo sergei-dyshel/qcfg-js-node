@@ -17,6 +17,15 @@ export const agentHookConfigSpec = section({
         "so ours need not run. When false, the hook still runs and the orchestrator name is appended to the notification. " +
         "Off by default.",
     }),
+    skipWithBgTasks: property({
+      schema: zod.boolean(),
+      default: false,
+      description:
+        "Skip the notification while the agent still has background tasks running (e.g. on a Stop hook). " +
+        "The user is notified by the next hook that fires with no background tasks running. " +
+        'When false, the notification is shown with a "(have BG tasks)" suffix. ' +
+        "Off by default.",
+    }),
     sessionLock: property({
       schema: zod.boolean(),
       default: false,

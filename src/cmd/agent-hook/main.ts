@@ -295,6 +295,12 @@ async function mainImpl(options: Options) {
     return;
   }
 
+  // A later hook notifies the user once the background tasks have finished.
+  if (haveBackgroundTasks && config.skipWithBgTasks) {
+    logger.info("Background tasks are still running, skipping notification");
+    return;
+  }
+
   /**
    * The forwarded (--remote) run runs on origin (SSH-ing) host. The VScode extension host runs on
    * remote machine, so it doesn't look up a remote client and instead trusts the title/cwd passed
