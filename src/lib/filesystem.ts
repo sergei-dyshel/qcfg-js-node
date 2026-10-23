@@ -4,7 +4,7 @@ import { normalizeArray } from "@sergei-dyshel/typescript/array";
 import type { Arrayable, Awaitable } from "@sergei-dyshel/typescript/types";
 import { type ChokidarOptions, type FSWatcher, watch } from "chokidar";
 import type { EventName } from "chokidar/handler.js";
-import { pathExists } from "fs-extra";
+import { emptyDir, move, pathExists } from "fs-extra";
 import glob from "glob";
 import { minimatch, type MinimatchOptions } from "minimatch";
 import * as fs from "node:fs";
@@ -21,12 +21,11 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { dirname } from "node:path";
-import { setTimeout } from "node:timers/promises";
 import { promisify } from "node:util";
 import { abortSignalContext } from "./abort-signal";
 import { randomAlphaNumChars } from "./random";
 
-export { emptyDir, pathExists as exists } from "fs-extra";
+export { emptyDir, pathExists as exists, move };
 
 export const globSync = glob.sync;
 
@@ -257,7 +256,7 @@ const WAIT_POLL_INTERVAL_MS = 5000;
  */
 export async function waitUntilDeleted(path: string, intervalMs = WAIT_POLL_INTERVAL_MS) {
   // REFACTOR: rewrite using asyncWait
-  while (await pathExists(path)) await setTimeout(intervalMs);
+  while (await pathExists(path)) await abortSignalContext.setTimeoutPromise(intervalMs);
 }
 
 /**
@@ -265,7 +264,7 @@ export async function waitUntilDeleted(path: string, intervalMs = WAIT_POLL_INTE
  */
 export async function waitUntilExists(path: string, intervalMs = WAIT_POLL_INTERVAL_MS) {
   // REFACTOR: rewrite using asyncWait
-  while (!(await pathExists(path))) await setTimeout(intervalMs);
+  while (!(await pathExists(path))) await abortSignalContext.setTimeoutPromise(intervalMs);
 }
 
 /**
