@@ -3,7 +3,8 @@
  *
  *   Auto-detects agent type (Claude Code or Codex) and event from input, shows an OS notification
  *   that the user can click to focus the window. Optionally holds a per-session lock from
- *   SessionStart to SessionEnd, terminating a second agent that resumes a locked session.
+ *   SessionStart to SessionEnd, terminating a second agent that resumes a locked session. Does
+ *   nothing when Claude Code runs in the VS Code Copilot harness, which notifies on its own.
  */
 
 import { assertNotNull, LoggableError } from "@sergei-dyshel/typescript/error";
@@ -210,6 +211,13 @@ async function mainImpl(options: Options) {
   logger.debug("Started with command line", process.argv.slice(2));
   logger.debug("Parsed options", JSON.stringify(options, undefined, 2));
   logger.trace("Environment variables", sortObjectKeys(process.env));
+
+  // The VS Code Copilot harness sets AI_AGENT when it runs Claude Code. It shows its own
+  // notifications and manages its sessions, so neither notifying nor session locking applies.
+  if (process.env["AI_AGENT"] === "github_copilot_vscode_agent") {
+    logger.info("Running in VS Code Copilot harness, skipping hook");
+    return;
+  }
 
   // Detect whether the agent runs inside an orchestrator. The forwarded (--remote) run executes on
   // the origin host where orchestrator env vars are absent, so only check on the local invocation.

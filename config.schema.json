@@ -58,7 +58,7 @@
     },
     "agentHook.sessionLock": {
       "type": "boolean",
-      "description": "Lock the agent session from SessionStart until SessionEnd. The lock file is the session transcript path with an .agent-hook.lock suffix and is owned by the agent process. When another live agent process already holds the lock, the agent is terminated.",
+      "description": "Lock the agent session from SessionStart until SessionEnd. The lock file is the session transcript path with an .agent-hook.lock suffix and is owned by the agent process. When another live agent process already holds the lock, the agent is terminated. Not applied when Claude Code runs in the VS Code Copilot harness.",
       "default": false
     },
     "agentHook.logFile": {

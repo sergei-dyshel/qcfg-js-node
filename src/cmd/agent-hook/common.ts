@@ -23,7 +23,8 @@ export const agentHookConfigSpec = section({
       description:
         "Lock the agent session from SessionStart until SessionEnd. " +
         `The lock file is the session transcript path with an ${SESSION_LOCK_SUFFIX} suffix and is owned by the agent process. ` +
-        "When another live agent process already holds the lock, the agent is terminated.",
+        "When another live agent process already holds the lock, the agent is terminated. " +
+        "Not applied when Claude Code runs in the VS Code Copilot harness.",
     }),
     logFile: property({
       schema: zod.string().min(1),
