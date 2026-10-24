@@ -33,5 +33,17 @@ void suite("command-line", () => {
       start: date(2024, 8, 9, 15),
       end: date(2024, 8, 9, 16, 59, 59),
     });
+
+    // month given without year and later than current, default to previous year
+    assertDeepEqual(parseDateRange("08-12", undefined, { now }), {
+      start: date(2023, 8, 12),
+      end: now,
+    });
+
+    // full date given, kept even when later than current
+    assertDeepEqual(parseDateRange("2024-08-10 15", undefined, { now }), {
+      start: date(2024, 8, 10, 15),
+      end: now,
+    });
   });
 });

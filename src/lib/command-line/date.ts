@@ -1,14 +1,14 @@
 import { RegExpWithNamedGroups, type RegExpWithNamedGroupsType } from "@sergei-dyshel/typescript";
-import { assert, assertNotNull } from "@sergei-dyshel/typescript/error";
+import { assertNotNull, check, checkNotNull } from "@sergei-dyshel/typescript/error";
 
-const DATE_REGEX = new RegExpWithNamedGroups("((?<year>\\d+)-)?(?<month>\\d+)-(?<day>\\d+)");
+const DATE_REGEX = new RegExpWithNamedGroups("^((?<year>\\d+)-)?(?<month>\\d+)-(?<day>\\d+)$");
 
 const TIMESTAMP_REGEX = new RegExpWithNamedGroups(
-  "^(((((?<year>\\d+)-)?(?<month>\\d+)-)?(?<day>\\d+))\\.)?((?<hour>\\d+)(:(?<minute>\\d+)(:(?<second>\\d+))?)?)?$",
+  "^(((((?<year>\\d+)-)?(?<month>\\d+)-)?(?<day>\\d+))[. ])?((?<hour>\\d+)(:(?<minute>\\d+)(:(?<second>\\d+))?)?)?$",
 );
 
 const DURATION_REGEX = new RegExpWithNamedGroups(
-  "((?<weeks>\\d+)w)?((?<days>\\d+)d)?((?<hours>\\d+)h)?((?<minutes>\\d+)m)?",
+  "^((?<weeks>\\d+)w)?((?<days>\\d+)d)?((?<hours>\\d+)h)?((?<minutes>\\d+)m)?$",
 );
 
 interface ParseDateOptions {
@@ -62,13 +62,13 @@ export function parseTimestamp(
   // by default return inverval from one hour ago until now
   if (ts === undefined) return start ? now : new Date(now.getTime() - 60 * 60 * 1000);
 
-  assert(ts != "", "Timestamp cannot be empty");
+  check(ts !== "", "Timestamp cannot be empty");
   const match =
     TIMESTAMP_REGEX.exec(ts) ??
     (DATE_REGEX.exec(ts) as unknown as RegExpWithNamedGroupsType<typeof TIMESTAMP_REGEX> | null);
   if (!match) {
     const match = DURATION_REGEX.exec(ts);
-    assertNotNull(match, `Invalid timestamp format: ${ts}`);
+    checkNotNull(match, `Invalid timestamp format: ${ts}`);
 
     const totalDuration =
       (myParseInt(match.groups?.minutes, 0) +
@@ -97,19 +97,23 @@ export function parseTimestamp(
 
   const date = new Date(year, month, day, hour, minute, second);
 
-  for (const delta of [{ days: 1 }, { months: 1 }, { years: 1 }]) {
+  /*
+   * A start later than now, or an end not after the start, is moved by one unit of the most
+   * specific omitted part: a time alone to the previous (next) day, a day without a month to the
+   * previous (next) month, and so on. A timestamp given with its year is kept as it is.
+   */
+  const shift = groups.year
+    ? undefined
+    : groups.month
+      ? { years: 1 }
+      : groups.day
+        ? { months: 1 }
+        : { days: 1 };
+  if (shift) {
     if (start) {
-      // parsing end date
-      if (date.getTime() <= start.getTime()) {
-        const fixed = dateAddDays(date, delta);
-        if (fixed.getTime() > start.getTime()) return fixed;
-      }
-    } else {
-      // parsing start date
-      if (date.getTime() > now.getTime()) {
-        const fixed = dateSubtractDays(date, delta);
-        if (fixed.getTime() <= now.getTime()) return fixed;
-      }
+      if (date.getTime() <= start.getTime()) return dateAddDays(date, shift);
+    } else if (date.getTime() > now.getTime()) {
+      return dateSubtractDays(date, shift);
     }
   }
 
