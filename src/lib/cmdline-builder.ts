@@ -118,6 +118,13 @@ export interface BooleanOptions extends CommonOptions {
 
   /** Default value if not specified */
   default?: boolean;
+
+  /**
+   * Emit `--name=true` or `--name=false` whenever a value is given (or defaulted), instead of a
+   * bare `--name` for `true` only. Nothing is emitted without a value; {@link BooleanOptions.invert}
+   * is ignored.
+   */
+  equals?: boolean;
 }
 
 type ArgType = string | number | boolean | string[] | number[];
@@ -165,6 +172,10 @@ function emitArg(name: string, value: string, options?: CommonArgOptions): strin
 }
 
 function emitBool(name: string, value?: boolean, options?: BooleanOptions) {
+  if (options?.equals) {
+    const val = value ?? options.default;
+    return val === undefined ? [] : [`${emitName(name, options)}=${val}`];
+  }
   const prefix = options?.invert ? "no-" : "";
   const val = value ?? options?.default ?? false;
   const emitOnVal = options?.invert ?? false;
