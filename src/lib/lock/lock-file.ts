@@ -32,6 +32,19 @@ export class LockFile implements AsyncDisposable {
     return this.locked;
   }
 
+  /** Read the lock owner's PID, or `undefined` while the lock file is missing or incomplete. */
+  getOwnerPid() {
+    return LockFile.getOwnerPid(this.path);
+  }
+
+  /**
+   * Check that the lock file names this instance's PID, treating the lock as held only if so.
+   */
+  async checkLocked() {
+    this.locked = (await this.getOwnerPid()) === this.pid;
+    return this.locked;
+  }
+
   /** Lock and return disposable handle for unlocking */
   async lock(options?: LockFile.LockOptions): Promise<LockFile.Handle> {
     const start = Date.now();
@@ -39,10 +52,27 @@ export class LockFile implements AsyncDisposable {
       await LockFile.lockInternal(this.path, this.pid, start, options);
     } catch (err) {
       if (err instanceof LockFile.Error && err.path === this.path) throw err;
+      // another live process holds the takeover lock, so this lock times out too
+      if (err instanceof LockFile.Timeout)
+        throw new LockFile.Timeout(this.path, `Timeout while waiting for takeover lock`, {
+          cause: err,
+        });
       throw new LockFile.Error(this.path, `Failed to lock file`, { cause: err });
     }
     this.locked = true;
     return new LockFile.Handle(this);
+  }
+
+  /**
+   * Try to lock, returning `undefined` on timeout (default `0`) instead of throwing.
+   */
+  async tryLock(options?: LockFile.LockOptions): Promise<LockFile.Handle | undefined> {
+    try {
+      return await this.lock({ ...options, timeoutMs: options?.timeoutMs ?? 0 });
+    } catch (err) {
+      if (err instanceof LockFile.Timeout) return undefined;
+      throw err;
+    }
   }
 
   async unlock(options?: LockFile.UnlockOptions) {
@@ -70,7 +100,7 @@ export class LockFile implements AsyncDisposable {
    * Important invariant: function either returns success and lock file was created, or file is not
    * created.
    */
-  protected static async tryLock(path: string, pid: number): Promise<TryLockStatus> {
+  protected static async tryLockOnce(path: string, pid: number): Promise<TryLockStatus> {
     let file: FileHandle;
 
     try {
@@ -134,7 +164,7 @@ export class LockFile implements AsyncDisposable {
     let inProgressStart: number | undefined;
     try {
       for (;;) {
-        const status = await LockFile.tryLock(path, pid);
+        const status = await LockFile.tryLockOnce(path, pid);
         switch (status) {
           case TryLockStatus.LOCK_SUCCESS:
             return; // locked
