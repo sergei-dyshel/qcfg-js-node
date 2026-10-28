@@ -1,4 +1,4 @@
-import { group, merge, object, or } from "@optique/core/constructs";
+import { group, merge, object, or, seq } from "@optique/core/constructs";
 import { message, type Message, type MessageTerm } from "@optique/core/message";
 import { map, multiple, optional, withDefault } from "@optique/core/modifiers";
 import type { Parser } from "@optique/core/parser";
@@ -12,7 +12,7 @@ import {
   passThrough,
 } from "@optique/core/primitives";
 import type { Program, ProgramMetadata } from "@optique/core/program";
-import { choice, integer, string } from "@optique/core/valueparser";
+import { choice, integer, string, type NonEmptyString } from "@optique/core/valueparser";
 import { path, run, type RunOptions } from "@optique/run";
 import { dedent } from "@sergei-dyshel/typescript/string";
 import { basename } from "node:path";
@@ -45,9 +45,11 @@ export {
   or,
   passThrough,
   path,
+  seq,
   string,
   withDefault,
 };
+export type { NonEmptyString, Parser };
 
 /** Version reported by every CLI in the monorepo, none of them is versioned individually. */
 const PROGRAM_VERSION = "1.0.0";
