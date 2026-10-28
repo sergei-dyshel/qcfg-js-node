@@ -3,8 +3,9 @@
  *
  *   Auto-detects agent type (Claude Code or Codex) and event from input, shows an OS notification
  *   that the user can click to focus the window. Optionally holds a per-session lock from
- *   SessionStart to SessionEnd, terminating a second agent that resumes a locked session. Does
- *   nothing when Claude Code runs in the VS Code Copilot harness, which notifies on its own.
+ *   SessionStart to SessionEnd: a second agent that resumes a locked session is terminated, or
+ *   takes the session over from the first. Does nothing when Claude Code runs in the VS Code
+ *   Copilot harness, which notifies on its own.
  */
 
 import { assertNotNull, LoggableError } from "@sergei-dyshel/typescript/error";
@@ -13,7 +14,7 @@ import { spawn } from "node:child_process";
 import { mkdir } from "node:fs/promises";
 import { basename, dirname } from "node:path";
 import { text } from "node:stream/consumers";
-import { Cmd, Pushover, shlex, Ssh, StdioContext } from "../../lib";
+import { Cmd, Pushover, shlex, signalProcess, Ssh, StdioContext } from "../../lib";
 import { agentHookNotificationGroup } from "../../lib/agent-hook";
 import { initCliConfig } from "../../lib/cli";
 import { getConfig } from "../../lib/config";
@@ -32,7 +33,11 @@ import * as Alerter from "../../lib/macos/alerter";
 import { optique as opt } from "../../lib/optique-ns";
 import { untildify } from "../../lib/path";
 import { MultiClient } from "../../lib/vscode-remote";
-import { agentHookConfigSpec, SESSION_LOCK_SUFFIX } from "./common";
+import {
+  agentHookConfigSpec,
+  SESSION_LOCK_SUFFIX,
+  SESSION_LOCK_TAKEOVER_TIMEOUT_MS,
+} from "./common";
 
 /** Exit code used by a forwarded (`--remote`) run to signal that the user clicked the notification. */
 const CLICKED_EXIT_CODE = 3;
@@ -461,13 +466,11 @@ async function lockSession(
   logger.info(`Session lock file (agent PID ${agentPid})`, [lockFile.path]);
 
   if (hookName === "SessionEnd") {
-    // The lock file already records the agent PID, so locking succeeds at once.
-    try {
-      await lockFile.lock({ timeoutMs: 0 });
-    } catch (err) {
-      // An agent terminated on SessionStart still runs SessionEnd; the lock belongs to the other one.
-      if (!(err instanceof LockFile.Timeout)) throw err;
-      logger.warn("Session is locked by another agent, killing current one");
+    // the lock is taken on SessionStart, so here only check that this agent still holds it
+    if (!(await lockFile.checkLocked())) {
+      const ownerPid = await lockFile.getOwnerPid();
+      if (ownerPid === undefined) logger.info("Session is not locked, nothing to release");
+      else logger.warn(`Session is unexpectedly locked by another agent (PID ${ownerPid})`);
       return;
     }
     await lockFile.unlock();
@@ -475,13 +478,22 @@ async function lockSession(
     return;
   }
 
-  // The lock records the agent PID as its owner, so it stays held after this hook exits. A zero
-  // timeout fails at once when another live agent holds it.
-  try {
-    await lockFile.lock({ timeoutMs: 0 });
-  } catch (err) {
-    // Other failures (e.g. an unwritable directory) are not a sign of a concurrent agent.
-    if (!(err instanceof LockFile.Timeout)) throw err;
+  // The lock records the agent PID as its owner, so it stays held after this hook exits. The
+  // first attempt fails at once when another live agent holds it.
+  let handle = await lockFile.tryLock();
+  if (!handle && config.sessionLockTakeover) {
+    const ownerPid = await lockFile.getOwnerPid();
+    if (ownerPid !== undefined) {
+      logger.warn(
+        `Session is locked by another agent (PID ${ownerPid}), terminating it to take over`,
+      );
+      // XXX: verify that the PID still belongs to an agent, as a reused PID is terminated too
+      signalProcess(ownerPid, "SIGTERM");
+    }
+    // The lock is reclaimed once the terminated agent exits or its SessionEnd hook releases it.
+    handle = await lockFile.tryLock({ timeoutMs: SESSION_LOCK_TAKEOVER_TIMEOUT_MS });
+  }
+  if (!handle) {
     logger.error(`Session is locked by another agent, terminating agent (PID ${agentPid})`);
     process.kill(agentPid, "SIGTERM");
     process.exitCode = 1;

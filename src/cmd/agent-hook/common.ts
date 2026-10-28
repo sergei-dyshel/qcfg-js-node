@@ -5,6 +5,9 @@ import { logLevelSchema } from "../../lib/logging";
 /** Suffix appended to the session transcript path to name the session lock file. */
 export const SESSION_LOCK_SUFFIX = ".agent-hook.lock";
 
+/** How long a session lock takeover waits for the terminated agent to release the lock. */
+export const SESSION_LOCK_TAKEOVER_TIMEOUT_MS = 3000;
+
 /** Configuration consumed by the agent hook command. */
 export const agentHookConfigSpec = section({
   agentHook: section({
@@ -14,8 +17,7 @@ export const agentHookConfigSpec = section({
       description:
         "Skip the hook when the agent runs inside an orchestrator. " +
         "An orchestrator (detected via environment variables such as PASEO_AGENT_ID) injects its own hooks, " +
-        "so ours need not run. When false, the hook still runs and the orchestrator name is appended to the notification. " +
-        "Off by default.",
+        "so ours need not run. When false, the hook still runs and the orchestrator name is appended to the notification.",
     }),
     skipWithBgTasks: property({
       schema: zod.boolean(),
@@ -23,8 +25,7 @@ export const agentHookConfigSpec = section({
       description:
         "Skip the notification while the agent still has background tasks running (e.g. on a Stop hook). " +
         "The user is notified by the next hook that fires with no background tasks running. " +
-        'When false, the notification is shown with a "(have BG tasks)" suffix. ' +
-        "Off by default.",
+        'When false, the notification is shown with a "(have BG tasks)" suffix.',
     }),
     sessionLock: property({
       schema: zod.boolean(),
@@ -32,8 +33,18 @@ export const agentHookConfigSpec = section({
       description:
         "Lock the agent session from SessionStart until SessionEnd. " +
         `The lock file is the session transcript path with an ${SESSION_LOCK_SUFFIX} suffix and is owned by the agent process. ` +
-        "When another live agent process already holds the lock, the agent is terminated. " +
+        "When another live agent process already holds the lock, the newly started agent is terminated, " +
+        "unless sessionLockTakeover is enabled. " +
         "Not applied when Claude Code runs in the VS Code Copilot harness.",
+    }),
+    sessionLockTakeover: property({
+      schema: zod.boolean(),
+      default: false,
+      description:
+        "Take the session lock over from another live agent process instead of terminating the newly started agent. " +
+        "The agent holding the lock is terminated first. " +
+        `If it still holds the lock ${SESSION_LOCK_TAKEOVER_TIMEOUT_MS / 1000} seconds later, the newly started agent is terminated after all. ` +
+        "Applies only when sessionLock is enabled.",
     }),
     logFile: property({
       schema: zod.string().min(1),
