@@ -663,6 +663,8 @@ async function createEsbuildContext(
     target: "node22",
     // inline sourcemaps do not work well with remote debugging
     sourcemap: "linked",
+    // the sources are not embedded, so a map is about 3 times smaller and faster to load
+    sourcesContent: false,
     // needed for json-parser, see https://github.com/microsoft/node-jsonc-parser/issues/57#issuecomment-1634726605
     mainFields: ["module", "main"],
     external,
