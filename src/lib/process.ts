@@ -2,6 +2,7 @@ import { causedByReason } from "@sergei-dyshel/typescript/error";
 import { type Awaitable, type ElementType, extendsType } from "@sergei-dyshel/typescript/types";
 import { abortSignalContext, isAbortError, removeAbortSignalListenersLimit } from "./abort-signal";
 import { isErrnoException } from "./error";
+import type { confirmYesNo } from "./terminal";
 
 const SIGNALS = extendsType<NodeJS.Signals[]>()(["SIGTERM", "SIGINT"]);
 
@@ -27,6 +28,10 @@ export namespace OnTerminate {
    * Set it around an operation that should ask before giving up (e.g. a run that would leave a long
    * task unattended), and reset it with `undefined` afterwards. Without it every signal terminates.
    * A signal caught while the question is still open terminates right away.
+   *
+   * NOTE: a rejection of `fn` is not handled and crashes the process with exit code 1.
+   * {@link confirmYesNo} rejects when the user presses Ctrl-C or Ctrl-D at its question, because
+   * readline reads them as keys, not as signals.
    */
   export function setConfirm(fn: Confirm | undefined) {
     confirm = fn;
@@ -39,6 +44,10 @@ export namespace OnTerminate {
     // catching signal during confirmation should terminate immediately
     if (confirm !== undefined && !confirming) {
       confirming = true;
+      /*
+       * A rejected confirm is not handled, so it crashes the process with exit code 1. Pending
+       * `finally` blocks do not run, as with an uncaught exception.
+       */
       void confirm(signal)
         .then((answer) => {
           if (answer) terminate(signal);

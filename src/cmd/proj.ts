@@ -10,7 +10,7 @@ import { initCliConfig } from "../lib/cli";
 import { RootLogger } from "../lib/logging";
 import { optique as opt } from "../lib/optique-ns";
 import { Proj } from "../lib/proj";
-import { confirmYesNo } from "../lib/terminal";
+import { confirmYesNo, isTTY } from "../lib/terminal";
 
 const logger = RootLogger.get();
 
@@ -296,8 +296,8 @@ async function main() {
 
 /** Prompt the user for a yes/no answer on the terminal; refuse (false) when there is no TTY. */
 async function confirm(prompt: string) {
-  if (!process.stdout.isTTY) {
-    logger.info(`stdout is not a TTY, can not confirm on: ${prompt}`);
+  if (!isTTY()) {
+    logger.info(`Not in a terminal, cannot confirm on: ${prompt}`);
     return false;
   }
   return confirmYesNo(prompt);

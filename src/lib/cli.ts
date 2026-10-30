@@ -5,9 +5,12 @@ import { configPath, isConfigProviderSet, setConfigProvider } from "./config";
 /** Name of the local config file looked up in the current directory and its parents. */
 const LOCAL_CONFIG_FILENAME = ".qcfg.json";
 
+// REFACTOR: consolidate with prompt.ts
+
 export async function prompt(question: string) {
   const rl = createInterface(process.stdin, process.stdout);
   try {
+    // BUG: no isTTY() check, so without a terminal (e.g. stdin from /dev/null) this never settles
     return await rl.question(question);
   } finally {
     // need to close readline otherwise it hangs
