@@ -173,16 +173,11 @@ export interface LogFormatterOptions extends BaseLogFormatterOptions, SerializeO
  * Standard components, such as the log level, should be handled by the handler.
  */
 export class BaseLogFormatter implements LogFormatterType {
-  /** Can be changed in runtime */
-  template?: LogFormatTemplate<BaseLogFormatOptions>;
-
-  constructor(readonly options?: BaseLogFormatterOptions) {
-    this.template = options?.template;
-  }
+  constructor(readonly options?: BaseLogFormatterOptions) {}
 
   format(record: LogRecord) {
     const parts: string[] = [];
-    for (const component of this.template ?? LogFormat.SHORT_BASE) {
+    for (const component of this.options?.template ?? LogFormat.SHORT_BASE) {
       const part =
         typeof component === "string" ? component : component(record, this.options?.format);
       if (part !== "") parts.push(part);
@@ -197,7 +192,6 @@ export class BaseLogFormatter implements LogFormatterType {
 
 export class LogFormatter extends BaseLogFormatter {
   declare options?: LogFormatterOptions;
-  declare template?: LogFormatTemplate<LogFormatOptions>;
 
   private readonly serialize?: LogSerialize;
 

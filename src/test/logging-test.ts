@@ -13,7 +13,6 @@ import {
   InstanceLogger,
   LogFormat,
   LogFormatter,
-  type LogFormatterOptions,
   LogHandler,
   LogLevel,
   ModuleLogger,
@@ -139,30 +138,25 @@ function main() {
   msg = "Testing custom prefix";
   const handler = getLogHandlers()[0] as LogHandler;
   const formatter = asInstanceOf(handler.formatter, LogFormatter);
-  // the formatter takes the template from its options only when it is constructed
-  const setFormat = (options: LogFormatterOptions) => {
-    formatter.options = options;
-    formatter.template = options.template;
-  };
-  setFormat({ template: ["MyLogger", LogFormat.message] });
+  formatter.options = { template: ["MyLogger", LogFormat.message] };
   appender.verifyAppended(() => {
     logger.debug(msg);
   }, [`MyLogger ${msg}`]);
 
   msg = "Log level should be red";
-  setFormat({
+  formatter.options = {
     template: [LogFormat.level, LogFormat.message],
     format: { level: { error: { colorizeLevel: red } } },
-  });
+  };
   appender.verifyAppended(() => {
     logger.error(msg);
   }, [`${red("ERROR")} ${msg}`]);
 
   msg = "File should underlined and the whole line should be red";
-  setFormat({
+  formatter.options = {
     template: [LogFormat.location, LogFormat.message],
     format: { level: { error: { colorizeLine: red } }, location: { fileColor: underline } },
-  });
+  };
   appender.verifyAppended(() => {
     logger.error(msg);
   }, [red(`${underline(FILE)}:${getCallsite().line - 1} ${msg}`)]);
@@ -170,9 +164,9 @@ function main() {
   msg = "Sub-module logger";
   const submodule = "submodule";
   const subModuleLogger = new ModuleLogger({ parent: logger, name: submodule });
-  setFormat({
+  formatter.options = {
     template: [LogFormat.module, LogFormat.message],
-  });
+  };
   appender.verifyAppended(() => {
     subModuleLogger.info(msg);
   }, [`[${MODULE}.${submodule}] ${msg}`]);
@@ -192,14 +186,14 @@ function main() {
   msg = "Example of instance logger";
   const instance = "instance";
   const instanceLogger = new InstanceLogger(instance, { parent: logger, now: dateInjection });
-  setFormat({
+  formatter.options = {
     template: [LogFormat.instance, LogFormat.message],
-  });
+  };
   appender.verifyAppended(() => {
     instanceLogger.debug(msg);
   }, [`{${instance}} ${msg}`]);
 
-  setFormat({ template: [LogFormat.location, LogFormat.func, LogFormat.message] });
+  formatter.options = { template: [LogFormat.location, LogFormat.func, LogFormat.message] };
 
   msg = "Logged from a named function";
   appender.verifyAppendedFrom(
@@ -221,13 +215,16 @@ function main() {
   );
 
   msg = "Logged line and column point at the logging call in the source";
-  setFormat({ template: [LogFormat.location], format: { location: { showColumn: true } } });
+  formatter.options = {
+    template: [LogFormat.location],
+    format: { location: { showColumn: true } },
+  };
   appender.verifyAppendedAt(() => logger.debug(msg), "debug(msg)");
 
   msg = "Logged line and column point at a logging call inside a lambda";
   appender.verifyAppendedAt(() => [msg].forEach((m) => logger.debug(m)), "debug(m)");
 
-  setFormat({ template: [LogFormat.message] });
+  formatter.options = { template: [LogFormat.message] };
 
   msg = "The stack of a logged error starts where the error was created";
   appender.verifyAppendedAt(() => logger.logError(new Error(msg)), "new Error(msg)");
