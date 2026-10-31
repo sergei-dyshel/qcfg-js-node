@@ -18,7 +18,7 @@ const logger = RootLogger.get();
 const commonOptions = opt.group(
   "Common options",
   opt.merge(
-    opt.verbose,
+    opt.verbose(),
     opt.object({
       chdir: opt.optional(
         opt.option("-C", "--chdir", opt.string({ metavar: "CHDIR" }), {

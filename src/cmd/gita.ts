@@ -47,7 +47,7 @@ const rewordAppendCmd = opt.command(
 );
 
 const cli = opt.merge(
-  opt.verbose,
+  opt.verbose(),
   // each group labels the command list of its own help page: `gita --help` and `gita rebase --help`
   opt.group(
     "Commands",

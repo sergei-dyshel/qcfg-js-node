@@ -49,7 +49,7 @@ const AGENT_NAMES = ["claude", "codex"] as const;
 type AgentType = (typeof AGENT_NAMES)[number];
 
 const cli = opt.merge(
-  opt.verbose,
+  opt.verbose(),
   opt.object({
     title: opt.optional(
       opt.option("--title", opt.string(), {

@@ -124,19 +124,24 @@ export function runProgram<T>(
   });
 }
 
-/** Standard `-v`/`--verbose` integer level option, defaulting to 0. */
-// REFACTOR: turn this into a function, that accepts a default log level and/or custom description.
-// Update all users with default log level or text.
-export const verbose = object({
-  verbose: map(
-    multiple(
-      option("-v", "--verbose", {
-        description: message`Log verbosity level.`,
-      }),
+/**
+ * Build the standard `-v`/`--verbose` integer level option, defaulting to 0.
+ */
+// REFACTOR: accept a default log level and/or custom description. Update all users with default
+// log level or text.
+export function verbose() {
+  // built on call: a parser built at load time would keep optique in every bundle of this package
+  return object({
+    verbose: map(
+      multiple(
+        option("-v", "--verbose", {
+          description: message`Log verbosity level.`,
+        }),
+      ),
+      (v) => v.length,
     ),
-    (v) => v.length,
-  ),
-});
+  });
+}
 
 /**
  * Initialize logging based on the {@link verbose} option in parsed CLI options.
@@ -167,6 +172,7 @@ export function configureLogging(
  */
 export function handleError(err: unknown, options: { verbose: number }) {
   const hideVerbose = options.verbose < 2;
+  // TODO: handle NonCriticalError, which is logged like any other error: at ERROR, exit code 1
   logError(err, { hideName: hideVerbose, hideStack: hideVerbose, showData: !hideVerbose });
   process.exitCode = 1;
 }

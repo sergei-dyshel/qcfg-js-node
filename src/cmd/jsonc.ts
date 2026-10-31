@@ -243,7 +243,7 @@ const deleteCmd = opt.command(
 );
 
 const cli = opt.merge(
-  opt.verbose,
+  opt.verbose(),
   dryRunOption,
   opt.group("Commands", opt.or(parseCmd, formatCmd, stripCmd, getCmd, setCmd, deleteCmd)),
 );

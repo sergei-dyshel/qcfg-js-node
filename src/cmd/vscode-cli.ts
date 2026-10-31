@@ -10,7 +10,7 @@ import { existsSync } from "node:fs";
 import { optique as opt } from "../lib/optique-ns";
 import { IdentifiedClient, MultiClient } from "../lib/vscode-remote";
 
-const globalOptions = opt.merge(opt.verbose);
+const globalOptions = opt.merge(opt.verbose());
 
 const allOption = opt.object({
   type: opt.constant("all"),
