@@ -1,13 +1,37 @@
+/**
+ * @file Call sites of the running code and their positions in the original sources.
+ *
+ *   Error stack traces can also be parsed into frames and formatted back for display.
+ *
+ *   NOTE: after a non-trivial change to this file, run `src/test/logging-test.ts` and check that it
+ *   passes.
+ */
+
 import { assert, fail } from "@sergei-dyshel/typescript/error";
 import { removePrefix } from "@sergei-dyshel/typescript/string";
 import { join } from "node:path";
-import { install, mapSourcePosition, type Position } from "source-map-support";
 import { split } from "./path";
+import { findOriginalPosition, installStackTraceMapping, type Position } from "./source-map";
 
 const FILE_URI_PREFIX = "file://";
 
+/**
+ * Map the frames of the calling bundle in error stack traces to their original sources.
+ *
+ * NOTE: call it once at the top level of the entry point of each bundle that runs in a VSCode
+ * extension host, such as an extension's main module. Node's own source map support is off there,
+ * and the stack trace formatter maps only the bundles that called this function. CLIs and tests
+ * built by `qcfg-build` do not need it, since they run with `--enable-source-maps`. The locations
+ * of log records are mapped without it.
+ */
 export function installSourceMapSupport() {
-  install();
+  /*
+   * `getCallsite()` returns the frame of the function that calls it, this one, and 1 skips that
+   * frame to get the caller's, whose file is the bundle to map. In a bundle both frames are in the
+   * same file, but the caller's frame stays right when this module is not bundled with the caller.
+   */
+  const file = getCallsite(1).callsite.getFileName();
+  if (file) installStackTraceMapping(file);
 }
 
 /**
@@ -80,16 +104,12 @@ export class CallSite {
 
   get position() {
     // REFACTOR: use memoize decorator
-    this._position ??= mapSourcePosition({
-      source: this.callsite.getFileName()!,
-      line: this.callsite.getLineNumber()!,
-      column: this.callsite.getColumnNumber()!,
-    });
+    this._position ??= mapPosition(this.callsite);
     return this._position;
   }
 
   get file() {
-    return this.position.source;
+    return this.position.file;
   }
 
   get line() {
@@ -114,7 +134,8 @@ export class CallSite {
 /**
  * Callsite for the caller of this function.
  *
- * @param framesToSkip Number of top stack frames to skip
+ * @param framesToSkip Frames to skip above the function that calls `getCallsite`: 0 gives the
+ *   location of that call, 1 the location where that function itself was called.
  */
 export function getCallsite(framesToSkip = 0): CallSite {
   return new CallSite(getCallsites()[framesToSkip + 1]);
@@ -205,7 +226,7 @@ function parseStackFrame(line: string): ParsedErrorStackFrame {
 export function parseErrorStack(stack: string): ParsedErrorStackFrame[] {
   const match = /^\s+at .*/ms.exec(stack);
   assert(match !== null, "Could not find stacktrace start in error stack");
-  return match[0].split("\n").slice(1).map(parseStackFrame);
+  return match[0].split("\n").map(parseStackFrame);
 }
 
 /**
@@ -217,4 +238,16 @@ export function shortenSourcePath(path: string): string {
   const srcIndex = parts.lastIndexOf("src");
   if (srcIndex == -1) return path;
   return join(...parts.slice(srcIndex - 1));
+}
+
+// PRIVATE
+
+/**
+ * Map the position of a call site to its original source position, where a source map covers it.
+ */
+function mapPosition(callSite: NodeJS.CallSite): Position {
+  const file = callSite.getFileName()!;
+  const line = callSite.getLineNumber()!;
+  const column = callSite.getColumnNumber()!;
+  return findOriginalPosition(file, line, column) ?? { file, line, column };
 }
