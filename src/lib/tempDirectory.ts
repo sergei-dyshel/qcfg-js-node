@@ -14,7 +14,14 @@ export interface TempDirectoryOptions {
    * subdirectory of `base` that must already exist — otherwise creation fails with ENOENT.
    */
   prefix?: string;
-  /** Base directory, defaults to OS temp directory */
+
+  /**
+   * Base directory, defaults to the `baseTempDir` configuration property, then to the OS temp
+   * directory.
+   *
+   * NOTE: pass it in a process without a config provider, such as a VSCode extension host: without
+   * it, creation reads the configuration and fails with "Config provider not set".
+   */
   base?: string;
   /** Whether to keep the directory on dispose */
   keep?: boolean;
