@@ -407,6 +407,7 @@ export abstract class BaseCommandWithVerbosity extends BaseCommand {
     // this.flags may be not populated yet
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
     const hideVerbose = (this.flags ? this.verbose : 0) < 2;
+    // TODO: handle NonCriticalError, which is logged like any other error: at ERROR, exit code 1
     logError(err, {
       hideName: hideVerbose,
       hideStack: hideVerbose,
@@ -640,7 +641,9 @@ class MyCommandHelp extends CommandHelp {
     for (const [name, arg] of objectEntries(args)) {
       let str = name === REST_ARG_NAME ? this.getCommand().args[REST_ARG_NAME].name : name;
       str = str.toUpperCase();
-      if (name === REST_ARG_NAME || (arg === lastArg && !this.command.strict)) {
+      // DEP: oclif's cached command can lose a `strict` inherited from a base class (see
+      // `mergePrototype` in @oclif/core's cache-command.js), so only an explicit `false` counts
+      if (name === REST_ARG_NAME || (arg === lastArg && this.command.strict === false)) {
         str += "...";
       }
       if (name === REST_ARG_NAME) str = " [--] " + str;
@@ -650,13 +653,13 @@ class MyCommandHelp extends CommandHelp {
     return strs.join(" ");
   }
 
-  protected override usage() {
+  protected override defaultUsage() {
     // Oclif generates usage as "<args> <flags>" which is especially misleading when rest arg
     // is used. Therefore we generate usage string without args and then separately generate args
     // part and append.
     const savedArgs = this.command.args;
     this.command.args = {};
-    const usage = this.defaultUsage() + " " + this.argsUsage(savedArgs);
+    const usage = super.defaultUsage() + " " + this.argsUsage(savedArgs);
     this.command.args = savedArgs;
     return usage;
   }
