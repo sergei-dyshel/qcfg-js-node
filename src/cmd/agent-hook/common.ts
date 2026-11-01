@@ -1,6 +1,6 @@
 import { zod } from "@sergei-dyshel/typescript/zod";
 import { property, section } from "../../lib/config";
-import { logLevelSchema } from "../../lib/logging";
+import { logLevelSchema } from "../../lib/logging/schema";
 
 /** Suffix appended to the session transcript path to name the session lock file. */
 export const SESSION_LOCK_SUFFIX = ".agent-hook.lock";
