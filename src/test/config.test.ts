@@ -1,4 +1,4 @@
-import { Ajv } from "@sergei-dyshel/typescript";
+import { Ajv } from "@sergei-dyshel/typescript/ajv";
 import { normalizeArray } from "@sergei-dyshel/typescript/array";
 import { assert, assertDeepEqual, assertThrows } from "@sergei-dyshel/typescript/error";
 import { suite, test } from "@sergei-dyshel/typescript/testing";

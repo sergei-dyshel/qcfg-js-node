@@ -1,9 +1,12 @@
+/**
+ * NOTE: Don't reexport larger 3rd-party non-tree-shakeable modules here to avoid bundle size
+ * explosion. See `How to expose a module` in // packages/qcfg-js-typescript/AGENTS.md.
+ */
 export * from "./abort-signal";
 export * from "./agent-hook";
 export * from "./async-context";
 export * from "./clipboard";
 export { Cmd } from "./cmdline-builder-ns";
-export * from "./config-tools";
 export * from "./disposable";
 export * from "./error";
 export * from "./lock-fn";
@@ -22,4 +25,3 @@ export { Subprocess } from "./subprocess-ns";
 export * from "./tempDirectory";
 export * from "./timer";
 export * from "./viewer";
-export { Yargs } from "./yargs-ns";

@@ -21,7 +21,8 @@
  *       - Access the object for configuration.
  */
 
-import { jsoncParser, yamlParse } from "@sergei-dyshel/typescript";
+import { jsoncParser } from "@sergei-dyshel/typescript";
+import { yamlParse } from "@sergei-dyshel/typescript/yaml";
 import { normalizeArray } from "@sergei-dyshel/typescript/array";
 import { assertNotNull, LoggableError } from "@sergei-dyshel/typescript/error";
 import { mapValues } from "@sergei-dyshel/typescript/object";

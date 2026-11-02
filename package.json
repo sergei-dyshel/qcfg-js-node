@@ -36,7 +36,12 @@
     "./config": "./src/lib/config.ts",
     "./trpc": "./src/lib/trpc.ts",
     "./es-git": "./src/lib/es-git-ns.ts",
+    "./vscode-remote": "./src/lib/vscode-remote.ts",
+    "./config-tools": "./src/lib/config-tools.ts",
+    "./yargs": "./src/lib/yargs-ns.ts",
     "./glob": "./src/lib/glob.ts",
+    "./terminal/progress-bar": "./src/lib/terminal/progress-bar.ts",
+    "./terminal/table": "./src/lib/terminal/table.ts"
   },
   "prettier": "@sergei-dyshel/prettier-config",
   "scripts": {

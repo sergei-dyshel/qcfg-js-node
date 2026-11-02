@@ -8,7 +8,8 @@
  *   takeovers, in-progress detection etc.
  */
 
-import { OnTerminate, Yargs } from "@sergei-dyshel/node";
+import { OnTerminate } from "@sergei-dyshel/node";
+import { Yargs } from "@sergei-dyshel/node/yargs";
 import { Iterator } from "@sergei-dyshel/typescript";
 import { mapAsync } from "@sergei-dyshel/typescript/array";
 import { randomInt } from "node:crypto";

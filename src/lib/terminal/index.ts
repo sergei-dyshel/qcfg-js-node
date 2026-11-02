@@ -1,10 +1,10 @@
 /**
- * @file Interactive terminal helpers: progress bars, spinners, tables and user prompt widgets.
+ * @file Interactive terminal helpers: TTY detection and user prompt widgets.
+ *
+ *   Non-tree-shakeable modules are exported as subpaths to save on bundle size..
  */
 
 export * from "./clack";
 export * from "./common";
 export * from "./inquirer";
-export * from "./progress-bar";
 export * from "./prompt";
-export * as TTYTable from "./table";
