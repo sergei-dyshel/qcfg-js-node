@@ -1,5 +1,3 @@
-import "@sergei-dyshel/typescript/shims";
-
 import { AsyncLocalStorage } from "async_hooks";
 import type { LocksAsyncStore } from "./lock-fn";
 

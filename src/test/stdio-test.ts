@@ -5,8 +5,6 @@
  *   merged.
  */
 
-import "@sergei-dyshel/typescript/shims";
-
 import { mapAsync } from "@sergei-dyshel/typescript/array";
 import { randomInt } from "node:crypto";
 import { EOL } from "node:os";
