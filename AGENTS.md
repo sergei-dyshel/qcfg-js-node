@@ -75,3 +75,4 @@ This package owns two current CLI parsing frameworks; the choice applies to CLIs
 
 - **`npx qcfg-build` only resolves inside the workspace.** When running from an outside directory (e.g. a throwaway repo under `/tmp` during a smoke test), npm falls back to the public registry and fails with 404. To exercise a command out-of-tree, build it first from the package directory (`npx qcfg-build build src/cmd/<name>.ts`) and invoke the produced binary by absolute path.
 - Build output for `src/cmd/<name>.ts` lands in `dist/cmd/<name>` (mirroring the source tree), not `dist/<name>`.
+- **To find out what a bundle contains and why, or to shrink one, follow the [`bundle-size`](../../agents/skills/bundle-size/SKILL.md) skill.** It covers reading the metafiles `qcfg-build` writes next to its outputs, measuring a module's load-time cost, and which exposure change fixes which cause.
