@@ -36,7 +36,7 @@
     "./config": "./src/lib/config.ts",
     "./trpc": "./src/lib/trpc.ts",
     "./es-git": "./src/lib/es-git-ns.ts",
-    "./vscode-remote": "./src/lib/vscode-remote.ts"
+    "./glob": "./src/lib/glob.ts",
   },
   "prettier": "@sergei-dyshel/prettier-config",
   "scripts": {
