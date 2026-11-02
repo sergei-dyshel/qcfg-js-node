@@ -1,8 +1,9 @@
 import type NPMCliPackageJson from "@npmcli/package-json";
-import * as PackageJson from "@npmcli/package-json";
 import { assertNotNull } from "@sergei-dyshel/typescript/error";
 
-export { PackageJson };
+import type * as PackageJson from "@npmcli/package-json";
+
+export type { PackageJson };
 
 export const PACKAGE_JSON_PATH = "package.json";
 
