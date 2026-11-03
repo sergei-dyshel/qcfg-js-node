@@ -12,7 +12,7 @@ import {
   passThrough,
 } from "@optique/core/primitives";
 import type { Program, ProgramMetadata } from "@optique/core/program";
-import { choice, integer, string, type NonEmptyString } from "@optique/core/valueparser";
+import { choice, integer, regExp, string, type NonEmptyString } from "@optique/core/valueparser";
 import { path, run, type RunOptions } from "@optique/run";
 import { dedent } from "@sergei-dyshel/typescript/string";
 import { basename } from "node:path";
@@ -45,6 +45,7 @@ export {
   or,
   passThrough,
   path,
+  regExp,
   seq,
   string,
   withDefault,
