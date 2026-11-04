@@ -17,6 +17,22 @@ interface ParseDateOptions {
   roundEnd?: boolean;
 }
 
+/** Help text for a CLI flag that takes a timestamp: the forms {@link parseTimestamp} accepts. */
+export const TIMESTAMP_FORMATS_HELP =
+  "A timestamp takes one of these forms:\n" +
+  "- HH:MM or HH:MM:SS: that time of the day.\n" +
+  "- MM-DD or YYYY-MM-DD: midnight at the start of that date.\n" +
+  "- DD, MM-DD or YYYY-MM-DD, then a space or a '.' and HH:MM or HH:MM:SS: " +
+  "that time on that date.\n" +
+  "- A duration in weeks, days, hours and minutes, e.g. 30m or 1d12h: that long before now, " +
+  "or for the end of a range with a start, that long after the start.\n" +
+  "An omitted year, month or day is taken from now, " +
+  "or for the end of a range with a start, from the start. " +
+  "A timestamp later than now moves back by one unit of the most specific date part omitted, " +
+  "e.g. a time alone by one day. " +
+  "The end of a range with a start instead moves forward the same way " +
+  "when it is not after the start.";
+
 /**
  * Parse date/time range.
  *
