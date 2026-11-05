@@ -134,7 +134,13 @@ export class Output implements AsyncDisposable {
   }
 
   static async create(options: {
-    /** Output filename paramter as passed to CLI flags. Special value "-" forces output to stdout */
+    /**
+     * Output filename parameter as passed to CLI flags. Special value "-" forces output to stdout.
+     *
+     * A bare file name is created in a new temporary directory, and its path is logged as a
+     * warning. A name containing a `/` is used as is, and an existing directory receives
+     * `defaultFilename`.
+     */
     output?: string;
     /** Default output filename when flag is not given to CLI */
     defaultFilename: string;
