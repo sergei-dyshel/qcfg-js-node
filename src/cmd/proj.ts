@@ -7,12 +7,9 @@
 
 import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
 import { initCliConfig } from "../lib/cli";
-import { RootLogger } from "../lib/logging";
 import { optique as opt } from "../lib/optique-ns";
 import { Proj } from "../lib/proj";
-import { confirmYesNo, isTTY } from "../lib/terminal";
-
-const logger = RootLogger.get();
+import { confirm } from "../lib/terminal";
 
 /** Shared by all commands. */
 const commonOptions = opt.group(
@@ -294,15 +291,6 @@ async function main() {
 
 // PRIVATE
 
-/** Prompt the user for a yes/no answer on the terminal; refuse (false) when there is no TTY. */
-async function confirm(prompt: string) {
-  if (!isTTY()) {
-    logger.info(`Not in a terminal, cannot confirm on: ${prompt}`);
-    return false;
-  }
-  return confirmYesNo(prompt);
-}
-
 /**
  * Fallback decisions used when the corresponding flag was not given.
  *
@@ -310,9 +298,9 @@ async function confirm(prompt: string) {
  * decision.
  */
 const decisionConfirms: Proj.ConfirmOptions & Proj.GuiOptions & Proj.ExcludeOptions = {
-  proceed: confirm,
-  gui: confirm,
-  exclude: confirm,
+  proceed: (prompt) => confirm(prompt, { whenNoTTY: false }),
+  gui: (prompt) => confirm(prompt, { whenNoTTY: false }),
+  exclude: (prompt) => confirm(prompt, { whenNoTTY: false }),
 };
 
 /**
