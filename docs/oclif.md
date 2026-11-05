@@ -41,6 +41,7 @@ Commands are declared with the `@command()` class decorator (not oclif's file-ba
 
 - **Use `flagsInput({...})` / `argsInput({...})` wrappers** for every `static flags` / `static args` / `static baseFlags` definition — they pin the correct input type so `CommandFlags`/`CommandArgs` inference works.
 - **Use the local `Flags` namespace, not raw oclif flags.** It re-exports oclif's flags plus fixes and helpers: `Flags.boolean` (correctly infers `boolean` vs `boolean | undefined`, auto-`allowNo` for default-true flags), `Flags.count` (repeatable `-vvv`; **`undefined` when not given at all**, not 0), and prepackaged common flags, spread into flag definitions (e.g. `...Flags.yes()`).
+- **`Flags.string` accepts any option key.** oclif types its custom options as `Record<string, unknown>`, so a key oclif does not know compiles and is ignored at runtime. Keys left over from a yargs CLI are the usual case: `desc` leaves the flag's line in `--help` empty and `conflicts` enforces nothing. Use `summary` for the flag list, `description` for longer text (which `--help` prints under `FLAG DESCRIPTIONS`) and `exclusive` for flags that cannot be combined.
 - **camelCase in code, kebab-case on the CLI — automatic.** Declare `dryRun` in `flags`; the parser exposes `--dry-run` to users and `this.flags.dryRun` in code. Never write kebab-case keys in flag/arg definitions.
 - **Variadic positional input has two mechanisms:**
   - `static override strict = false` — everything lands in `this.argv` (typical for "list of names" commands). The declared args still document usage/help; iterate `this.argv` in `run()`.
@@ -89,7 +90,7 @@ export class GetByReviewerCommand extends ListReviewsCommand {
 Rules:
 
 - **Always spread the parent's `baseFlags`** (`...RootCommand.baseFlags`) when overriding — otherwise inherited flags such as `--verbose` disappear from parsing and from `--help`.
-- **Check `baseFlags` up the whole class chain before assigning a `char`.** oclif does not detect a short flag defined both in an inherited `baseFlags` and a subclass's `flags` — the inherited one wins silently, so the new flag can not be reached by its short form and the argument is fed to the wrong option. Grep for `char: "x"` across the CLI's files before picking one; when every letter is taken, leave the flag long-only.
+- **Check `baseFlags` up the whole class chain before assigning a `char`.** oclif does not detect a short flag defined both in an inherited `baseFlags` and a subclass's `flags` — the inherited one wins silently, so the new flag can not be reached by its short form and the argument is fed to the wrong option. Two flag groups spread into the same `flags` collide the same way: oclif reports no error and `--help` lists the letter for both flags. Grep for `char: "x"` across the CLI's files before picking one; when every letter is taken, leave the flag long-only.
 - **A flag-level `exclusive` or `dependsOn` names only flags that every command inheriting it also has.** In a command without the named flag, oclif renders an `exclusive` with an empty slot (`[--flag | ]` in the usage line). A `dependsOn` naming a missing flag makes the parser reject every use of the flag that declares it, with `All of the following must be provided`. When the two flags sit at different levels of the class chain, declare `exclusive` only on the one declared in the subclass: one side is enough to reject the pair in either order.
 - **Re-declare `flags` at every level** that adds flags: `declare protected flags: CommandFlags<typeof ThisClass>`. Without it the property keeps the parent's narrower type and the new flags are not visible to the type checker.
 - Prefer putting the shared `run()` in the base class and exposing an **abstract method** for the per-subcommand part (fetching, computing), so output formatting and flag interpretation live in exactly one place.
@@ -109,7 +110,7 @@ Note that `init()` overrides must call `await super.init()` first; that is what 
 
 The CLI-facing subcommand name comes solely from the `@command("...")` decorator argument — class names are invisible to users. Keep the class name aligned with the subcommand name anyway (`get-by-author` → `GetByAuthorCommand`) so the source stays greppable from `--help` output.
 
-For help text, `static override summary` is the short one-liner (shown in command lists) and `static override description` is the longer text; setting only `description` is fine for simple commands.
+For help text, `static override summary` is the short one-liner (shown in command lists) and `static override description` is the longer text; setting only `description` is fine for simple commands. oclif's `Command` also declares a `static help`, so `static override help` compiles, but `--help` never prints it: put that text in `description`.
 
 ## Validating flag combinations
 
