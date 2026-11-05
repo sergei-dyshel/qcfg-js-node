@@ -13,6 +13,12 @@ import Table, {
   type Width,
 } from "tty-table";
 
+/**
+ * DEP: a table wider than the width it is fitted to has every column shrunk in proportion, down to
+ * two characters, a fixed `width` included. A column squeezed that far makes {@link Table.render}
+ * throw `RangeError: Invalid count value: -1` when it is left- or right-aligned with the default
+ * padding.
+ */
 export {
   Table,
   type Alignment,

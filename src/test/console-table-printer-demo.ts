@@ -7,7 +7,7 @@
  *   Limitations: the library is not aware of the terminal width, so a table with long values is
  *   printed wider than the terminal and gets broken by the terminal's own line wrapping. Cell
  *   values are never truncated. Wrapping happens only in columns with an explicit `maxLen`, and
- *   only at spaces — a longer word widens the column instead. `maxLen` also acts as the column's
+ *   only at spaces, and a longer word widens the column instead. `maxLen` also acts as the column's
  *   minimum width.
  */
 

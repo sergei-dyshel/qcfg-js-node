@@ -5,9 +5,14 @@
  *   footer rows, formatters, colors, border styles, padding, missing values, wide characters and
  *   fitting tables into the terminal width by wrapping or truncating cell values.
  *
- *   The terminal width is taken from `process.stdout.columns`; when stdout is not a TTY, the
+ *   The terminal width is taken from `process.stdout.columns`. When stdout is not a TTY, the
  *   `COLUMNS` environment variable is used instead, falling back to 80 columns. In the fallback
  *   case the table `width` option is ignored.
+ *
+ *   Limitations: a table wider than the width it is fitted to has every column shrunk in proportion,
+ *   fixed column widths included. A short column can shrink to a single character, which breaks its
+ *   text into one character per line. Such a column makes rendering throw `RangeError: Invalid
+ *   count value: -1` when it is left- or right-aligned with the default padding.
  */
 
 import Table, { type FormatterContext } from "tty-table";
