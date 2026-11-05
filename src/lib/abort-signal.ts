@@ -44,8 +44,11 @@ export class AbortSignalContext extends AsyncLocalStore<AbortSignal | undefined>
   }
 
   /**
-   * Replacement for callback version of {@link setTimeout} that clears the timer when current
-   * context's {@link AbortSignal} is aborted.
+   * Run the callback after the delay like {@link setTimeout}, unless the context's signal aborts.
+   *
+   * Unlike {@link setTimeout}, it returns a handle with only `close()`, not a `NodeJS.Timeout`:
+   * closing the handle also removes the abort listener, which {@link clearTimeout} on the timer
+   * itself would leave attached to the signal.
    */
   setTimeout<TArgs extends unknown[]>(
     callback: (...args: TArgs) => void,
@@ -53,14 +56,18 @@ export class AbortSignalContext extends AsyncLocalStore<AbortSignal | undefined>
     ...args: TArgs
   ) {
     const signal = this.get();
-    const onAbort = () => clearTimeout(timeout);
+    // also stops listening for the abort, so a timer closed before it fires leaves no listener
+    const close = () => {
+      clearTimeout(timeout);
+      signal?.removeEventListener("abort", close);
+    };
     const timeout = setTimeout(() => {
-      signal?.removeEventListener("abort", onAbort);
+      signal?.removeEventListener("abort", close);
       callback(...args);
     }, delay);
     if (signal?.aborted) clearTimeout(timeout);
-    else signal?.addEventListener("abort", onAbort, { once: true });
-    return timeout;
+    else signal?.addEventListener("abort", close, { once: true });
+    return { close };
   }
 
   /** Current signal merged with the given one, or the current signal as is if none is given. */
