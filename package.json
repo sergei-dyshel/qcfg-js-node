@@ -97,6 +97,7 @@
     "resolve-package-path": "^4.0.3",
     "semver": "^7.7.1",
     "shlex": "^2.1.2",
+    "string-width": "^8.3.0",
     "tty-table": "^7.0.1",
     "typanion": "^3.14.0",
     "which": "^5.0.0",
