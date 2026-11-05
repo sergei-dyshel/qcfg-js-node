@@ -413,7 +413,8 @@ export abstract class BaseCommandWithVerbosity extends BaseCommand {
       hideStack: hideVerbose,
       showData: !hideVerbose,
     });
-    process.exitCode = err.exitCode ?? 1;
+    // a CLIError, such as a parse error, keeps its exit code in `oclif.exit`, not in `exitCode`
+    process.exitCode = (err instanceof CLIError ? err.oclif.exit : err.exitCode) ?? 1;
     return Promise.resolve();
   }
 }
