@@ -159,17 +159,6 @@ export namespace Flags {
       yes: boolean({ char: "y", summary: "Assume yes for all confirmations", ...options }),
     });
   }
-
-  export function chdir(options?: { summary?: string; description?: string }) {
-    return flagsInput({
-      chdir: string({
-        char: "C",
-        helpValue: "<directory>",
-        summary: "Change directory before running",
-        ...options,
-      }),
-    });
-  }
 }
 
 /** Automatically sets `exclusive` for all other flags */

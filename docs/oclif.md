@@ -99,7 +99,7 @@ Rules:
 
 A typical multi-subcommand CLI has two or three class layers:
 
-1. **`RootCommand`** (abstract, extends `BaseCommandWithVerbosity`) — per-invocation setup shared by _every_ subcommand: creating service clients in `init()`, calling `initCliConfig*()`, installing terminate handlers. Also the place for globally applicable flags (e.g. `Flags.chdir()`).
+1. **`RootCommand`** (abstract, extends `BaseCommandWithVerbosity`) — per-invocation setup shared by _every_ subcommand: creating service clients in `init()`, calling `initCliConfig*()`, installing terminate handlers. Also the place for globally applicable flags (e.g. `Flags.yes()`).
 2. **Optional intermediate abstract class(es)** — shared flags plus shared `run()` for a _family_ of subcommands (see above).
 3. **Concrete `@command("...")` classes** — one per subcommand.
 
