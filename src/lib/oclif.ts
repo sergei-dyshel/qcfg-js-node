@@ -50,7 +50,7 @@ import { mapEntries, mapKeys, objectEntries } from "@sergei-dyshel/typescript/ob
 import { camelCase, kebabCase } from "@sergei-dyshel/typescript/string";
 import { type Arrayable, canBeUndefined, extendsType } from "@sergei-dyshel/typescript/types";
 import {
-  logError,
+  logCliError,
   LogHandler,
   type LogHandlerOptions,
   LogLevel,
@@ -392,16 +392,9 @@ export abstract class BaseCommandWithVerbosity extends BaseCommand {
     // we can not use super.catch because oclif's handle function will
     // print help using default Help which doesn't include our hacks for dash/underscore replacement.
 
-    // Show verbose error only DEBUG loglevel
     // this.flags may be not populated yet
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-    const hideVerbose = (this.flags ? this.verbose : 0) < 2;
-    // TODO: handle NonCriticalError, which is logged like any other error: at ERROR, exit code 1
-    logError(err, {
-      hideName: hideVerbose,
-      hideStack: hideVerbose,
-      showData: !hideVerbose,
-    });
+    logCliError(err, this.flags ? this.verbose : 0);
     // a CLIError, such as a parse error, keeps its exit code in `oclif.exit`, not in `exitCode`
     process.exitCode = (err instanceof CLIError ? err.oclif.exit : err.exitCode) ?? 1;
     return Promise.resolve();

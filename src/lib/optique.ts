@@ -14,13 +14,14 @@ import {
 import type { Program, ProgramMetadata } from "@optique/core/program";
 import { choice, integer, regExp, string, type NonEmptyString } from "@optique/core/valueparser";
 import { path, run, type RunOptions } from "@optique/run";
+import type { NonCriticalError } from "@sergei-dyshel/typescript/error";
 import { dedent } from "@sergei-dyshel/typescript/string";
 import { basename } from "node:path";
 import {
   LogHandler,
   LogLevel,
   LogLevels,
-  logError,
+  logCliError,
   registerLogHandlers,
   type LogHandlerOptions,
 } from "./logging";
@@ -168,12 +169,11 @@ export function configureLogging(
  * Report an error that escaped a CLI's main function and mark the process as failed.
  *
  * Expected errors (missing file, wrong directory) are shown as a bare message; the error name, its
- * stack and any attached data are added only from the second `-v` on. Call it from the `catch` in
- * `main()` — never exit the process directly.
+ * stack and any attached data are added only from the second `-v` on. A {@link NonCriticalError} is
+ * always a bare message, logged at its severity. Call it from the `catch` in `main()` and never
+ * exit the process directly.
  */
 export function handleError(err: unknown, options: { verbose: number }) {
-  const hideVerbose = options.verbose < 2;
-  // TODO: handle NonCriticalError, which is logged like any other error: at ERROR, exit code 1
-  logError(err, { hideName: hideVerbose, hideStack: hideVerbose, showData: !hideVerbose });
+  logCliError(err, options.verbose);
   process.exitCode = 1;
 }
