@@ -17,13 +17,13 @@ For monorepo-wide instructions (build system, architecture, conventions), see th
 
 ## Key responsibilities
 
-This package bootstraps the monorepo's build system. The `build-prerequisites` task compiles `qcfg-build`, which all other packages depend on. When modifying `src/tools/qcfg-build.ts` or `src/tools/config.ts`, be aware that breaking changes affect every package's build.
+This package bootstraps the monorepo's build system. The `build-prerequisites` task compiles `qcfg-build`, which all other packages depend on. When modifying `src/tools/qcfg-build.ts`, be aware that breaking changes affect every package's build.
 
 ## `config.schema.json` is auto-generated
 
-The checked-in `config.schema.json` at the package root is regenerated from the zod-based config specs (e.g. `projConfigSpec`, all aggregated in [src/lib/config-tools.ts](src/lib/config-tools.ts)) by the `gen-config-schema` mise task, which runs as part of `build` (and therefore `release`). When adding or modifying properties in these specs, **do not edit `config.schema.json` by hand** — run `release` (or `release-all`) and commit the regenerated file alongside your source changes.
+The checked-in `config.schema.json` at the package root is regenerated from the zod-based config specs (e.g. `projConfigSpec`, all aggregated in [src/tools/config.ts](src/tools/config.ts)) by the `gen-config-schema` mise task, which runs as part of `build` (and therefore `release`). When adding or modifying properties in these specs, **do not edit `config.schema.json` by hand** — run `release` (or `release-all`) and commit the regenerated file alongside your source changes.
 
-A config spec defined in a new `src/lib/` module reaches the schema only once it is spread into `allConfigSpec` in [src/lib/config-tools.ts](src/lib/config-tools.ts); a spec left out compiles, lints, and works at runtime but never appears in `config.schema.json`.
+A config spec defined in a new `src/lib/` module reaches the schema only once it is spread into `allConfigSpec` in [src/tools/config.ts](src/tools/config.ts). A spec left out compiles, lints, and works at runtime but never appears in `config.schema.json`.
 
 ## Adding new code
 
