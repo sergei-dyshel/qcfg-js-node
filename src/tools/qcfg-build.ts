@@ -56,7 +56,6 @@ abstract class RootCommand extends BaseCommandWithVerbosity {
       vscodeMock: Flags.boolean({
         description: "Build executable with VSCode mock module",
         default: false,
-        exclusive: ["vscode-ext"],
       }),
     }),
   });
@@ -70,6 +69,7 @@ abstract class BaseBuildCommand extends RootCommand {
 
   static override baseFlags = flagsInput({
     ...super.baseFlags,
+    // BUG: never read, so artifacts are written even with -n, which is also the default
     dry: Flags.boolean({
       description: "Do not overwrite build artifacts",
       char: "n",
@@ -78,6 +78,7 @@ abstract class BaseBuildCommand extends RootCommand {
     ...helpGroup("BUILD", {
       vscodeExt: Flags.boolean({
         description: "Build VSCode extension",
+        // declared on this side only, since commands without this flag also have --vscode-mock
         default: false,
         exclusive: ["vscode-mock"],
       }),
