@@ -1,14 +1,22 @@
+import { normalizeArray } from "@sergei-dyshel/typescript/array";
 import { causedByReason } from "@sergei-dyshel/typescript/error";
-import { type Awaitable, type ElementType, extendsType } from "@sergei-dyshel/typescript/types";
+import {
+  type Arrayable,
+  type Awaitable,
+  type ElementType,
+  extendsType,
+} from "@sergei-dyshel/typescript/types";
 import { abortSignalContext, isAbortError, removeAbortSignalListenersLimit } from "./abort-signal";
 import { isErrnoException } from "./error";
-import type { confirmYesNo } from "./terminal";
+import type * as Terminal from "./terminal";
 
-const SIGNALS = extendsType<NodeJS.Signals[]>()(["SIGTERM", "SIGINT"]);
+type SignalsType = ElementType<typeof OnTerminate.SIGNALS>;
 
-type SignalsType = ElementType<typeof SIGNALS>;
-
+// REFACTOR: rename to Terminate and move to separate file (export as namespace)
 export namespace OnTerminate {
+  /** Signals that {@link OnTerminate} handles. */
+  export const SIGNALS = extendsType<NodeJS.Signals[]>()(["SIGTERM", "SIGINT"]);
+
   const controller = new AbortController();
   let installed = false;
   let enabled = true;
@@ -27,11 +35,12 @@ export namespace OnTerminate {
    *
    * Set it around an operation that should ask before giving up (e.g. a run that would leave a long
    * task unattended), and reset it with `undefined` afterwards. Without it every signal terminates.
-   * A signal caught while the question is still open terminates right away.
+   * A signal caught while the question is still open terminates right away, unless `fn` handles
+   * signals itself as {@link Terminal.confirm} does.
    *
    * NOTE: a rejection of `fn` is not handled and crashes the process with exit code 1.
-   * {@link confirmYesNo} rejects when the user presses Ctrl-C or Ctrl-D at its question, because
-   * readline reads them as keys, not as signals.
+   * {@link Terminal.confirm} rejects when the user presses Ctrl-C at its question or a signal
+   * arrives while it is open, since it disables this handler while it asks.
    */
   export function setConfirm(fn: Confirm | undefined) {
     confirm = fn;
@@ -70,7 +79,8 @@ export namespace OnTerminate {
    */
   export function install() {
     if (installed) return;
-    for (const signal of SIGNALS) process.on(signal, handler);
+    // stays installed: termination removes the handler with all other listeners of the signals
+    listenOnSignals(SIGNALS, handler);
     removeAbortSignalListenersLimit(signal());
     addSignal();
     installed = true;
@@ -82,10 +92,17 @@ export namespace OnTerminate {
   }
 
   /**
-   * Make the installed signal handler ignore signals, e.g. while a child process handles Ctrl-C.
+   * Make the installed signal handler ignore signals (e.g. while a child process handles Ctrl-C),
+   * until disposing the result restores its previous state.
    */
-  export function disable() {
+  export function disable(): Disposable {
+    const wasEnabled = enabled;
     enabled = false;
+    return {
+      [Symbol.dispose]: () => {
+        if (wasEnabled) enable();
+      },
+    };
   }
 
   /**
@@ -129,6 +146,22 @@ export namespace OnTerminate {
     // XXX: not sure return value is needed
     return false;
   }
+}
+
+/**
+ * Listen to the signals with the handler, until the returned object is disposed.
+ */
+export function listenOnSignals<S extends NodeJS.Signals>(
+  signals: Arrayable<S>,
+  handler: (signal: S) => void,
+): Disposable {
+  const list = normalizeArray(signals);
+  for (const signal of list) process.on(signal, handler);
+  return {
+    [Symbol.dispose]: () => {
+      for (const signal of list) process.off(signal, handler);
+    },
+  };
 }
 
 /**
