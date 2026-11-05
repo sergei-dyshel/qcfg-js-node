@@ -20,7 +20,6 @@ export { allOclifCommands, OclifHelp }; // MANDATORY — oclif resolves commands
 
 void runCli(import.meta.filename, import.meta.dirname, {
   description: "mycli - what it does",
-  topics: {}, // required key even when empty; add entries when using multi-component command names
 });
 ```
 
@@ -33,7 +32,7 @@ void runCli(import.meta.filename, import.meta.dirname, {
 Commands are declared with the `@command()` class decorator (not oclif's file-based discovery):
 
 - `@command("name")` — plain subcommand.
-- `@command(["remote", "add"])` — multi-component name; renders as `mycli remote add` (topic separator is a space). Add the topic (`remote`) to `runCli`'s `topics` with a description. **Known bug (see decorator JSDoc): multi-component names don't work with `aliases`.**
+- `@command(["remote", "add"])` — multi-component name; renders as `mycli remote add` (topic separator is a space). oclif creates the topic (`remote`) itself and describes it with the summary of the first command under it, so give it a description of its own in `runCli`'s `topics`. **Known bug (see decorator JSDoc): multi-component names don't work with `aliases`.**
 - `@command("oclif", { parent: GenCommand })` — nests under another command class as parent.
 - `static override aliases = ["remote:remove"]` — alias components separated by `:`. Aliases are hidden from root help.
 - **Export every `@command` class.** The decorator registers the class in `allOclifCommands` when the module is evaluated, so the class is in use without anything importing it, but the type checker does not count that registration as a use: under `noUnusedLocals`, a module-private command class that nothing else in its module refers to fails `compile` with `TS6196` (and `lint` with `@typescript-eslint/no-unused-vars`). A class another declaration in the module refers to, as a base class or a `parent`, may stay module-private (e.g. `GenCommand` in `shcomp.ts`).
@@ -91,6 +90,7 @@ Rules:
 
 - **Always spread the parent's `baseFlags`** (`...RootCommand.baseFlags`) when overriding — otherwise inherited flags such as `--verbose` disappear from parsing and from `--help`.
 - **Check `baseFlags` up the whole class chain before assigning a `char`.** oclif does not detect a short flag defined both in an inherited `baseFlags` and a subclass's `flags` — the inherited one wins silently, so the new flag can not be reached by its short form and the argument is fed to the wrong option. Grep for `char: "x"` across the CLI's files before picking one; when every letter is taken, leave the flag long-only.
+- **A flag-level `exclusive` or `dependsOn` names only flags that every command inheriting it also has.** In a command without the named flag, oclif renders an `exclusive` with an empty slot (`[--flag | ]` in the usage line). A `dependsOn` naming a missing flag makes the parser reject every use of the flag that declares it, with `All of the following must be provided`. When the two flags sit at different levels of the class chain, declare `exclusive` only on the one declared in the subclass: one side is enough to reject the pair in either order.
 - **Re-declare `flags` at every level** that adds flags: `declare protected flags: CommandFlags<typeof ThisClass>`. Without it the property keeps the parent's narrower type and the new flags are not visible to the type checker.
 - Prefer putting the shared `run()` in the base class and exposing an **abstract method** for the per-subcommand part (fetching, computing), so output formatting and flag interpretation live in exactly one place.
 - Derive flag-dependent values in the base class too (e.g. a `protected get active() { return !this.flags.all; }`) rather than repeating the inversion at each call site.
@@ -141,13 +141,14 @@ Check that every expected subcommand is listed at the top level, that inherited 
 Where [oclif-official.md](oclif-official.md) and monorepo practice disagree, monorepo practice wins. Concrete divergences, with direction:
 
 - **Bundling.** The official guide states bundling is unsupported and a CLI cannot be shipped as a single file. This monorepo does exactly that: `qcfg-build` bundles every CLI into a single executable with esbuild, and `runCli` exists specifically to make that work (it feeds oclif a mocked `package.json`). Ignore all official advice premised on an unbundled `bin/run.js` + `package.json` layout (bin scripts, `oclif generate`/`oclif init` scaffolding, `oclif.manifest.json`).
-- **Command discovery and topics.** Official default is the `pattern` strategy — commands found by file globs, topics implied by subdirectories under `src/commands/`. Here `runCli` configures the `explicit` strategy wired through the `@command` decorator and `allOclifCommands`; the directory layout has no effect on command naming, and topics are declared in `runCli`'s `topics` option.
+- **Command discovery and topics.** Official default is the `pattern` strategy — commands found by file globs, topics implied by subdirectories under `src/commands/`. Here `runCli` configures the `explicit` strategy wired through the `@command` decorator and `allOclifCommands`; the directory layout has no effect on command naming, and topics follow the components of multi-component command names, with descriptions from `runCli`'s `topics` option.
 - **stdin default is flipped.** Officially, positional args can be piped via stdin by default and `ignoreStdin: true` opts out. The wrapper sets `ignoreStdin` to `true` by default — stdin piping is **off** unless an arg explicitly sets `ignoreStdin: false`.
 - **Flag key casing.** The official guide has no case conversion — a flag is exposed exactly as its key is spelled. The wrapper converts camelCase keys to kebab-case CLI flags automatically (see [Flags and args essentials](#flags-and-args-essentials)); official examples with kebab-case keys must not be copied verbatim.
 - **JSON output and logging.** Official recommendation is `enableJsonFlag` plus `this.log()` (auto-suppressed under `--json`). Monorepo convention is an explicit `json: Flags.boolean(...)` flag plus `console.log`; `enableJsonFlag` is unused.
 - **Error handling.** Official guide centers on `this.error()` and custom `catch`/`bin/run.js` handlers. Here `BaseCommandWithVerbosity.catch` already formats errors (verbosity-aware), and user-input validation goes through `check()` — see [Validating flag combinations](#validating-flag-combinations).
 - **Base-class typing.** The official custom-base-class recipe uses a generic class (`BaseCommand<T extends typeof Command>`) with flags assigned in `init()`. The monorepo pattern is non-generic `declare protected flags: CommandFlags<typeof ThisClass>` at each level (see [Sharing flags across subcommands](#sharing-flags-across-subcommands)); do not mix the two styles.
 - **Variadic args.** The official guide's primary mechanism is `multiple: true` on an arg. Unused in this monorepo — use `strict = false` or `restArgs()` instead (see [Flags and args essentials](#flags-and-args-essentials)).
-- **Command-level `Constraints` API** (`Constraints.flags(...).are.mutuallyExclusive()`): documented officially but unused here; the wrapper's `mutuallyExclusive()` / `exactlyOne()` helpers cover the same ground.
+- **Command-level `Constraints` API** (`Constraints.flags(...).are.mutuallyExclusive()`): documented officially but not wired into the wrapper. It parses with an options object of its own, so a `static constraints` declared on a command compiles but is never enforced. Use the wrapper's `mutuallyExclusive()` / `exactlyOne()` helpers, which cover the same ground.
+- **No post-`run` timeout.** The official guide says oclif terminates the process 10 seconds after `run()` resolves. The installed `@oclif/core` only starts a flush of stdout at that point, without awaiting it, so a timer or other handle that `run()` leaves pending keeps the CLI running until the handle closes.
 
-Still applicable from the official guide: the flag-level `exclusive` / `dependsOn` / `exactlyOne` properties, the 10-second post-`run` timeout (un-awaited promises in `run()` get killed), `this.config` properties, and hooks mechanics (though hooks are currently unused here).
+Still applicable from the official guide: the flag-level `exclusive` / `dependsOn` / `exactlyOne` properties, `this.config` properties, and hooks mechanics (though hooks are currently unused here).
