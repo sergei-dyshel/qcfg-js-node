@@ -1,4 +1,4 @@
-// XXX: `tty-table` types declare a named `Table` export, but its ESM build exports only `default`,
+// DEP: `tty-table` types declare a named `Table` export, but its ESM build exports only `default`,
 // so the factory must be imported as the default export
 import Table, {
   type Alignment,
