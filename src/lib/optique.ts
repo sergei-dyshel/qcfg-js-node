@@ -12,11 +12,20 @@ import {
   passThrough,
 } from "@optique/core/primitives";
 import type { Program, ProgramMetadata } from "@optique/core/program";
-import { choice, integer, regExp, string, type NonEmptyString } from "@optique/core/valueparser";
+import {
+  choice,
+  integer,
+  regExp,
+  string,
+  type NonEmptyString,
+  type ValueParser,
+} from "@optique/core/valueparser";
 import { path, run, type RunOptions } from "@optique/run";
-import type { NonCriticalError } from "@sergei-dyshel/typescript/error";
+import { DateFormat, formatDate } from "@sergei-dyshel/typescript/datetime";
+import { NonCriticalError } from "@sergei-dyshel/typescript/error";
 import { dedent } from "@sergei-dyshel/typescript/string";
 import { basename } from "node:path";
+import { parseTimestamp } from "./command-line/date";
 import {
   LogHandler,
   LogLevel,
@@ -92,6 +101,9 @@ export interface RunProgramOptions {
    * subcommand's `--help`, see https://github.com/dahlia/optique/issues/1020
    */
   showUsage?: boolean;
+
+  /** Show the default value of each option in help output, see {@link RunOptions.showDefault}. */
+  showDefault?: boolean;
 }
 
 /**
@@ -119,10 +131,12 @@ export function runProgram<T>(
     // IMPROVE: fix the colors for option names, and enable globally
     colors: false,
     aboveError: "usage",
-    // REFACTOR: enable showDefault and showChoices and remove custom default/choices from help strings
+    // REFACTOR: turn showDefault on for every CLI, enable showChoices, and remove custom
+    // default/choices from help strings
     /** `shcomp` relies on option to create the completion script */
     completion: { option: { names: ["--completion"], hidden: true } },
     showUsage: options?.showUsage,
+    showDefault: options?.showDefault ? { prefix: " [default: ", suffix: "]" } : undefined,
   });
 }
 
@@ -143,6 +157,26 @@ export function verbose() {
       (v) => v.length,
     ),
   });
+}
+
+/**
+ * Build a value parser for a timestamp in one of the forms {@link parseTimestamp} accepts.
+ */
+export function timestamp(options?: { metavar?: NonEmptyString }): ValueParser<"sync", Date> {
+  return {
+    mode: "sync",
+    metavar: options?.metavar ?? "TIMESTAMP",
+    placeholder: new Date(0),
+    parse(input) {
+      try {
+        return { success: true, value: parseTimestamp(input) };
+      } catch (err) {
+        if (!(err instanceof NonCriticalError)) throw err;
+        return { success: false, error: message`Expected a valid timestamp, but got ${input}.` };
+      }
+    },
+    format: (value) => formatDate(value, DateFormat.WITH_SECONDS),
+  };
 }
 
 /**
