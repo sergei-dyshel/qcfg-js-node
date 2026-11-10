@@ -91,6 +91,8 @@ export interface RunProgramOptions {
    */
   group?: string;
 
+  // REFACTOR: just union with RunOptions to avoid duplication of fields
+
   /**
    * Omit the usage synopsis from `--help` output, see {@link RunOptions.showUsage}.
    *
@@ -104,6 +106,9 @@ export interface RunProgramOptions {
 
   /** Show the default value of each option in help output, see {@link RunOptions.showDefault}. */
   showDefault?: boolean;
+
+  /** Show the valid values of each option in help output, see {@link RunOptions.showChoices}. */
+  showChoices?: boolean;
 }
 
 /**
@@ -131,12 +136,13 @@ export function runProgram<T>(
     // IMPROVE: fix the colors for option names, and enable globally
     colors: false,
     aboveError: "usage",
-    // REFACTOR: turn showDefault on for every CLI, enable showChoices, and remove custom
+    // REFACTOR: turn showDefault and showChoices on for every CLI, and remove custom
     // default/choices from help strings
     /** `shcomp` relies on option to create the completion script */
     completion: { option: { names: ["--completion"], hidden: true } },
     showUsage: options?.showUsage,
     showDefault: options?.showDefault ? { prefix: " [default: ", suffix: "]" } : undefined,
+    showChoices: options?.showChoices,
   });
 }
 
