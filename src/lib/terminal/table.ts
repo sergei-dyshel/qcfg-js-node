@@ -37,10 +37,7 @@ export type ColumnSpec<T> = (
       };
     }[CellKey<T>]
 ) & {
-  /**
-   * Width of the column in terminal columns, the gap after it included, used instead of the one
-   * auto-sizing computes.
-   */
+  /** Width of the column values in terminal columns, used instead of the one auto-sizing computes. */
   width?: number;
 
   /**
@@ -111,14 +108,15 @@ export function formatTable<T>(
   const gap = options?.gap ?? DEFAULT_GAP;
   const width = options?.columns ?? (process.stderr.isTTY ? process.stderr.columns : Infinity);
 
-  let widths = specs.map((spec) => spec.width);
+  // `tty-table` counts the gap after the values in the width of a column
+  let widths = specs.map((spec) => (spec.width === undefined ? undefined : spec.width + gap));
   if (options?.autoSize && specs.length > 0) {
     // the gap after the longest value separates the column from the next one
-    const fitted = specs
+    const fitted = widths
       .slice(0, -1)
       .map(
-        (spec, column) =>
-          spec.width ??
+        (fixed, column) =>
+          fixed ??
           Math.max(
             showHeader ? stringWidth(headers[column]) : 0,
             ...values.map((row) => stringWidth(row[column])),
@@ -130,10 +128,7 @@ export function formatTable<T>(
      * truncate, every column (see the DEP note on `COLUMNS` below).
      */
     const rest = width - arraySum(fitted) - specs.length;
-    widths = [
-      ...fitted,
-      specs.at(-1)!.width ?? (Number.isFinite(rest) ? Math.max(rest, 1) : undefined),
-    ];
+    widths = [...fitted, widths.at(-1) ?? (Number.isFinite(rest) ? Math.max(rest, 1) : undefined)];
   }
 
   return (
