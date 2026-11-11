@@ -4,6 +4,8 @@ import type { FileHandle } from "node:fs/promises";
 import type { InspectOptions } from "node:util";
 import { StdioContext } from "../stdio";
 import { LineBufferedWritable } from "../stream";
+// not the terminal barrel, which would bring its prompt libraries into every bundle that logs
+import { isTTY } from "../terminal/common";
 
 export interface LogAppender {
   append: (logLine: string, args?: unknown[]) => void;
@@ -63,9 +65,8 @@ export class ConsoleAppender implements LogAppender {
       // may be overriden by StdioContext;
       // if `out` is given we consider it a fail by default
       const colorMode =
-        (options?.colorMode ?? this.out)
-          ? false
-          : (options?.allowStdout ? process.stdout : process.stderr).isTTY;
+        options?.colorMode ??
+        (this.out ? false : isTTY(options?.allowStdout ? process.stdout : process.stderr));
 
       this.console = new Console({
         stdout: this.out ?? (options?.allowStdout ? StdioContext.stdout : StdioContext.stderr),
