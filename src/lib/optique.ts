@@ -12,6 +12,7 @@ import {
   passThrough,
 } from "@optique/core/primitives";
 import type { Program, ProgramMetadata } from "@optique/core/program";
+import type { OptionName } from "@optique/core/usage";
 import {
   choice,
   integer,
@@ -60,7 +61,7 @@ export {
   string,
   withDefault,
 };
-export type { NonEmptyString, Parser };
+export type { Message, NonEmptyString, OptionName, Parser };
 
 /** Version reported by every CLI in the monorepo, none of them is versioned individually. */
 const PROGRAM_VERSION = "1.0.0";
