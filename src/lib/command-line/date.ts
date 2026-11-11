@@ -7,6 +7,7 @@ const TIMESTAMP_REGEX = new RegExpWithNamedGroups(
   "^(((((?<year>\\d+)-)?(?<month>\\d+)-)?(?<day>\\d+))[. ])?((?<hour>\\d+)(:(?<minute>\\d+)(:(?<second>\\d+))?)?)?$",
 );
 
+// IMPROVE: support months (capital M)
 const DURATION_REGEX = new RegExpWithNamedGroups(
   "^((?<weeks>\\d+)w)?((?<days>\\d+)d)?((?<hours>\\d+)h)?((?<minutes>\\d+)m)?$",
 );
