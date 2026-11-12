@@ -15,6 +15,7 @@ import type { Program, ProgramMetadata } from "@optique/core/program";
 import type { OptionName } from "@optique/core/usage";
 import {
   choice,
+  float,
   integer,
   regExp,
   string,
@@ -43,6 +44,7 @@ export {
   command,
   constant,
   flag,
+  float,
   group,
   integer,
   map,
