@@ -21,11 +21,13 @@ export async function waitForever() {
  *
  * Inspired by https://github.com/sindresorhus/p-retry and https://github.com/tim-kos/node-retry.
  *
+ * `func` gets the number of the attempt, starting at 1.
+ *
  * REFACTOR: consolidate with {@link asyncWait}, which loops over a predicate instead of a throwing
  * function (see the REFACTOR note there).
  */
 export async function asyncRetry<R>(
-  func: () => Awaitable<R>,
+  func: (attempt: number) => Awaitable<R>,
   options?: {
     /** Starting delay between retries, in milliseconds, by default 1 second. */
     delayMs?: number;
@@ -46,9 +48,9 @@ export async function asyncRetry<R>(
   },
 ) {
   let delayMs = options?.delayMs ?? DEFAULT_RETRY_DELAY_MS;
-  for (;;) {
+  for (let attempt = 1; ; attempt++) {
     try {
-      return await func();
+      return await func(attempt);
     } catch (err) {
       await options?.onError?.(err);
       await abortSignalContext.setTimeoutPromise(
