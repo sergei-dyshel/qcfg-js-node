@@ -132,6 +132,15 @@ export class Logger {
       message,
       level: logLevel,
       date: this.options?.now?.() ?? new Date(),
+      /**
+       * OPTIMIZE: a stack trace is captured even for a record every handler drops by level.
+       *
+       * One way to solve: add
+       *
+       *     handler.shouldLog(logLevel) => { needsCallsite?: boolean }
+       *
+       * That tell if handler logs this record and whether it requires callsite information.
+       */
       callSite: getCallsite(1 + callDepth),
       args,
     };

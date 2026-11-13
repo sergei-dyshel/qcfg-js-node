@@ -40,6 +40,10 @@ A config spec defined in a new `src/lib/` module reaches the schema only once it
 
 **File logging** goes through `FileLogHandler.create(path, options)` from `@sergei-dyshel/node/logging` — it opens the file and wires the appender. Do not hand-assemble `new ConsoleAppender({ filehandle: await open(...) })`.
 
+## Log calls
+
+**Interpolate a scalar or a short string into the log message, and pass a combination of several values in the log call's `args`**, e.g. ``logger.trace(`getChildren cached=${cached}`, { label, id, resourceUri })`` for the fields of a tree item.
+
 ## CLI commands
 
 Rules for executable commands in `src/cmd/` (see the repo-layout section in the root AGENTS.md for the single-file vs folder structure):
