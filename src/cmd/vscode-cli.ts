@@ -3,12 +3,14 @@
  */
 
 import { mapAsync } from "@sergei-dyshel/typescript/array";
-import { assert } from "@sergei-dyshel/typescript/error";
+import { check } from "@sergei-dyshel/typescript/error";
 import { parseNumber } from "@sergei-dyshel/typescript/string";
 import type { ElementType } from "@sergei-dyshel/typescript/types";
 import { existsSync } from "node:fs";
+import { resolve as resolvePath } from "node:path";
 import { optique as opt } from "../lib/optique-ns";
-import { IdentifiedClient, MultiClient } from "../lib/vscode-remote";
+import { isSubPath, split } from "../lib/path";
+import { IdentifiedClient, MultiClient, type FileLocation } from "../lib/vscode-remote";
 
 const globalOptions = opt.merge(opt.verbose());
 
@@ -107,21 +109,15 @@ const openFileCommand = opt.command(
   opt.object({
     action: opt.constant("openFile"),
     instance: specificInstanceWithFallback,
-    file: opt.argument(opt.string({ metavar: "FILE_NAME" }), {
+    file: opt.argument(fileLocation(), {
       description: opt.dedentMessage`
-        File path, absolute or relative to --folder,
-        may be in format of location FILE_NAME:LINE[:COL]`,
+        File path, absolute or relative to the current directory.
+        A path that does not exist is looked up as ${"FOLDER/PATH"},
+        a path inside a workspace folder whose directory is named FOLDER.
+        Append a location to put the cursor on, ${"FILE_NAME:LINE[:COL]"},
+        or a range of lines to select, ${"FILE_NAME:START-END"},
+        ${"FILE_NAME#START-END"} or ${"FILE_NAME#LSTART-LEND"}.`,
     }),
-    line: opt.optional(
-      opt.option("-l", "--line", opt.integer({ metavar: "LINE" }), {
-        description: opt.message`Line number`,
-      }),
-    ),
-    column: opt.optional(
-      opt.option("-c", "--column", opt.integer({ metavar: "COLUMN" }), {
-        description: opt.message`Column number`,
-      }),
-    ),
   }),
   {
     brief: opt.message`Open file`,
@@ -170,6 +166,62 @@ const allCommands = [
 ] as const;
 
 const cliParser = opt.merge(globalOptions, opt.group("Commands", opt.or(...allCommands)));
+
+/**
+ * Build a value parser for a file path with an optional location.
+ *
+ * The location is a cursor position, `FILE:LINE[:COL]`, or a range of lines, in the forms
+ * `FILE:START-END`, `FILE#START-END` and `FILE#LSTART-LEND`. The path may contain any character,
+ * including spaces: the shortest path for which the rest is a valid location is taken.
+ */
+function fileLocation(): opt.ValueParser<"sync", FileLocation> {
+  return {
+    mode: "sync",
+    metavar: "FILE_NAME",
+    placeholder: { path: "" },
+    parse(input) {
+      // The path group is lazy, so the shortest path for which the rest is a location is taken.
+      // A group of an alternative that did not match is `undefined`, although indexing types it
+      // as `string`, so such groups are read with `at`, which admits `undefined`.
+      const rangeMatch = /^(.+?)(?::(\d+)-(\d+)|#L?(\d+)-L?(\d+))$/.exec(input);
+      if (rangeMatch) {
+        const path = rangeMatch[1];
+        const startLine = parseNumber(rangeMatch.at(2) ?? rangeMatch[4]);
+        const endLine = parseNumber(rangeMatch.at(3) ?? rangeMatch[5]);
+        if (startLine === 0 || endLine === 0)
+          return {
+            success: false,
+            error: opt.message`Expected line numbers to start from 1, but got ${input}.`,
+          };
+        if (endLine < startLine)
+          return {
+            success: false,
+            error: opt.message`Expected END to be no less than START, but got ${input}.`,
+          };
+        return { success: true, value: { path, startLine, endLine } };
+      }
+      const positionMatch = /^(.+?):(\d+)(?::(\d+))?$/.exec(input);
+      if (positionMatch) {
+        const path = positionMatch[1];
+        const line = parseNumber(positionMatch[2]);
+        const column = parseNumber(positionMatch.at(3));
+        if (line === 0 || column === 0)
+          return {
+            success: false,
+            error: opt.message`Expected line and column numbers to start from 1, but got ${input}.`,
+          };
+        return { success: true, value: { path, line, column } };
+      }
+      return { success: true, value: { path: input } };
+    },
+    format: (value) =>
+      "startLine" in value
+        ? `${value.path}:${value.startLine}-${value.endLine}`
+        : "line" in value
+          ? `${value.path}:${value.line}` + (value.column === undefined ? "" : `:${value.column}`)
+          : value.path,
+  };
+}
 
 class CliApp {
   constructor(readonly args: opt.InferValue<typeof cliParser>) {}
@@ -254,14 +306,58 @@ class CliApp {
   }
 
   async openFile(args: opt.InferValue<typeof openFileCommand>) {
-    const [path, line, col] = args.file.split(":");
-    const client = await this.getClient(args.instance, path);
-    assert(existsSync(path), `File "${path}" does not exist`);
-    return client.trpc.openFile.mutate({
-      path,
-      line: args.line ?? parseNumber(line),
-      column: args.column ?? parseNumber(col),
+    if (existsSync(args.file.path)) {
+      const client = await this.getClient(args.instance, args.file.path);
+      // the extension builds a file URI from the path, which treats a relative path as absolute
+      return client.trpc.openFile.mutate({ ...args.file, path: resolvePath(args.file.path) });
+    }
+    const parts = split(args.file.path, 1 /* maxSplit */);
+    const [folderName, filePath] = parts;
+    // a path starting with `.` or `..` is relative to the current directory, not a workspace folder
+    check(
+      parts.length === 2 && !["", ".", ".."].includes(folderName) && filePath !== "",
+      `File "${args.file.path}" does not exist`,
+    );
+    // XXX: a `..` after the folder name (`a/../b/c.ts`) opens a file outside the workspace folder
+    const { client, path } = await this.findWorkspaceFolderFile(
+      args.instance,
+      folderName,
+      filePath,
+    );
+    return client.trpc.openFile.mutate({ ...args.file, path });
+  }
+
+  /**
+   * Find the instance and the file for a file path inside the workspace folder with the given name.
+   *
+   * Look in the instance given by the options, or in every instance when none is. When several
+   * instances have the file, take the one with a workspace folder that contains the current
+   * directory.
+   */
+  async findWorkspaceFolderFile(
+    instance: opt.InferValue<typeof specificInstanceWithFallback>,
+    folderName: string,
+    filePath: string,
+  ): Promise<{ client: IdentifiedClient; path: string }> {
+    const clients =
+      instance.type === undefined
+        ? (await MultiClient.connect()).clients
+        : [await this.getClient(instance)];
+    const found = clients.flatMap((client) => {
+      const resolved = client.resolveWorkspaceFolderPath(folderName, filePath);
+      return resolved === undefined ? [] : [{ client, path: resolved }];
     });
+    check(found.length > 0, `No workspace folder "${folderName}" has file "${filePath}"`);
+    if (found.length === 1) return found[0];
+    const inCwd = found.filter(({ client }) =>
+      client.info.workspaceFolders?.some((folder) => isSubPath(folder, process.cwd())),
+    );
+    check(
+      inCwd.length === 1,
+      `File "${filePath}" is in workspace folders "${folderName}" of several instances, ` +
+        "choose one with --port or --path",
+    );
+    return inCwd[0];
   }
 
   async openFolder(args: opt.InferValue<typeof openFolderCommand>) {

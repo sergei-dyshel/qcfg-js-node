@@ -63,7 +63,7 @@ export {
   string,
   withDefault,
 };
-export type { Message, NonEmptyString, OptionName, Parser };
+export type { Message, NonEmptyString, OptionName, Parser, ValueParser };
 
 /** Version reported by every CLI in the monorepo, none of them is versioned individually. */
 const PROGRAM_VERSION = "1.0.0";

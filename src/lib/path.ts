@@ -1,11 +1,15 @@
+import { split as splitString } from "@sergei-dyshel/typescript/string";
 import { homedir } from "node:os";
 import * as p from "node:path";
 import { default as which } from "which";
 
 export { which };
 
-export function split(path: string): string[] {
-  return path.split(Path.sep);
+/**
+ * Split a path at its separators, at most `maxSplit` times, see {@link splitString}.
+ */
+export function split(path: string, maxSplit?: number): string[] {
+  return splitString(path, Path.sep, maxSplit);
 }
 
 export class Path {
@@ -42,11 +46,6 @@ export function pathResolve(initialPath?: string, ...paths: string[]) {
     return p.resolve(initialPath, ...paths);
   }
   return p.resolve(...paths);
-}
-
-export function splitOnce(path: string): [start: string, rest: string] {
-  const parts = split(path);
-  return [parts[0], parts.slice(1).join(Path.sep)];
 }
 
 export function stripExt(path: string) {

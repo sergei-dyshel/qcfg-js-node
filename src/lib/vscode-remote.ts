@@ -10,7 +10,8 @@
 import { str } from "@sergei-dyshel/typescript";
 import { filterNonNull, max } from "@sergei-dyshel/typescript/array";
 import { zod } from "@sergei-dyshel/typescript/zod";
-import { resolve as resolvePath } from "node:path";
+import { existsSync } from "node:fs";
+import { basename, join, resolve as resolvePath } from "node:path";
 import { inspect, type InspectOptions } from "node:util";
 import { InstanceLogger, LogLevel, ModuleLogger } from "./logging";
 import { isSubPath } from "./path";
@@ -31,6 +32,26 @@ export interface IdentifyResult {
 }
 
 /**
+ * Location in a file to open, with 1-based line and column numbers.
+ *
+ * Either a range of whole lines to select, with the end line inclusive, a cursor position (a line
+ * and optionally a column), or the file alone. `path` is absolute: the extension builds a file URI
+ * from it, which reads a relative path as one from the root.
+ *
+ * NOTE: the branches go from the most to the least specific: an input of one branch also satisfies
+ * every branch with fewer required fields, and `zod.union` keeps the first branch that matches,
+ * stripping the keys it does not declare.
+ */
+export const fileLocationSchema = zod.union([
+  zod.object({ path: zod.string(), startLine: zod.number(), endLine: zod.number() }),
+  zod.object({ path: zod.string(), line: zod.number(), column: zod.number().optional() }),
+  zod.object({ path: zod.string() }),
+]);
+
+/** Location in a file to open, see {@link fileLocationSchema}. */
+export type FileLocation = zod.infer<typeof fileLocationSchema>;
+
+/**
  * Server-side implementation of each remote procedure.
  *
  * The extension supplies an object implementing this interface to {@link createRemoteRouter}; the
@@ -39,7 +60,7 @@ export interface IdentifyResult {
  */
 export interface RemoteHandler {
   identify(): Promise<IdentifyResult>;
-  openFile(input: { path: string; line?: number; column?: number }): Promise<void>;
+  openFile(input: FileLocation): Promise<void>;
   openSsh(path: string): Promise<void>;
   executeCommand(name: string): Promise<unknown>;
   openFolder(path: string): Promise<void>;
@@ -73,15 +94,7 @@ export function createRemoteRouter(handler: RemoteHandler) {
   return trpc.router({
     identify: procedure.query(() => handler.identify()),
 
-    openFile: procedure
-      .input(
-        zod.object({
-          path: zod.string(),
-          line: zod.number().optional(),
-          column: zod.number().optional(),
-        }),
-      )
-      .mutation(({ input }) => handler.openFile(input)),
+    openFile: procedure.input(fileLocationSchema).mutation(({ input }) => handler.openFile(input)),
 
     openSsh: procedure.input(zod.string()).mutation(({ input: path }) => handler.openSsh(path)),
 
@@ -156,6 +169,20 @@ export class IdentifiedClient extends RemoteClient {
 
   [inspect.custom](_depth: unknown, options: InspectOptions) {
     return inspect({ port: this.port, ...this.info }, options);
+  }
+
+  /**
+   * Find a file in the workspace folder of this instance with the given name.
+   *
+   * A workspace folder is named after the base name of its directory. Return the absolute path of
+   * the file in the first such folder that has it, or `undefined` when none has.
+   */
+  resolveWorkspaceFolderPath(folderName: string, filePath: string): string | undefined {
+    for (const folder of this.info.workspaceFolders ?? []) {
+      const resolved = join(folder, filePath);
+      if (basename(folder) === folderName && existsSync(resolved)) return resolved;
+    }
+    return undefined;
   }
 
   static async connect(port: number, ignoreErrors = false): Promise<IdentifiedClient> {
