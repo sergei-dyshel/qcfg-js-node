@@ -6,6 +6,7 @@ import * as Fs from "node:fs/promises";
 import { normalize } from "node:path";
 import { Cmd } from "./cmdline-builder-ns";
 import { joinCommand, logRun, type Command, type RunLogOptions } from "./runner";
+import { shlex } from "./shlex";
 import { Subprocess } from "./subprocess-ns";
 
 export const LOCALHOST = "localhost";
@@ -64,6 +65,9 @@ export interface Config {
   /** https://www.mankier.com/5/ssh_config#BatchMode */
   BatchMode?: boolean;
 
+  /** https://www.mankier.com/5/ssh_config#ConnectTimeout */
+  ConnectTimeout?: number;
+
   /**
    * Same as `-f` flag.
    *
@@ -120,17 +124,18 @@ export type RunCommandOptions = {
 
 /**
  * Wraps over {@link run} and supports more options.
+ *
+ * The command is run through the remote login shell as one shell-quoted line, so its arguments
+ * survive the trip whole. The setup steps are chained with `&&`, so the command does not run when
+ * sourcing the file or changing the directory fails.
  */
 export function runCommand(host: string, command: Command, options?: RunCommandOptions) {
   logRun(command, options?.log);
-  if (!!options?.cwd || options?.source) {
-    let cmd = "";
-    if (options.source) cmd += `source ${options.source}; `;
-    if (options.cwd) cmd += `set -e; cd ${options.cwd}; `;
-    cmd += joinCommand(command, false /* shell */);
-    return run(host, cmd, omit(options, "log"));
-  }
-  return run(host, command, omit(options, "log"));
+  const steps: string[] = [];
+  if (options?.source) steps.push(`source ${quotePath(options.source)}`);
+  if (options?.cwd) steps.push(`cd ${quotePath(options.cwd)}`);
+  steps.push(joinCommand(command, false /* shell */));
+  return run(host, steps.join(" && "), omit(options, "log"));
 }
 
 /**
@@ -211,7 +216,7 @@ export async function ping(
     config: { BatchMode: true },
     run: { stdin: "ignore", stdout: "ignore", stderr: "ignore", check: options?.check },
   });
-  return result.exitCode != 0;
+  return result.exitCode === 0;
 }
 
 const sshSchema = Cmd.schema({
@@ -237,4 +242,14 @@ function sshConfigToParams(config?: Config) {
     "-o",
     `${key}=${configValueToString(value)}`,
   ]);
+}
+
+/**
+ * Quote a path for the remote shell, leaving a leading `~` unquoted so the shell still expands it.
+ */
+function quotePath(path: string) {
+  const match = /^(~[^/]*)(\/.*)?$/.exec(path);
+  if (!match) return shlex.quote(path);
+  const rest = match.at(2);
+  return match[1] + (rest ? shlex.quote(rest) : "");
 }
