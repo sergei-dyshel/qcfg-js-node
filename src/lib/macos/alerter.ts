@@ -1,24 +1,15 @@
 import { assert, fail } from "@sergei-dyshel/typescript/error";
+import { once } from "node:events";
 import { Cmd } from "../cmdline-builder-ns";
 import { Subprocess } from "../subprocess-ns";
 
-export interface MessageOptions {
-  /** Display the notification as a reply type alert, using this value as the placeholder. */
-  reply?: string;
-  /** Notification actions; multiple values render as a dropdown. */
-  actions?: readonly string[];
-
-  /** Title of the actions dropdown (only when multiple actions are provided). */
-  dropdownLabel?: string;
-
+/** Options shaping the notification itself, whichever way it is sent. */
+export interface SendOptions {
   /** Notification title. Defaults to `Terminal`. */
   title?: string;
 
   /** Notification subtitle. */
   subtitle?: string;
-
-  /** Label of the notification close button. */
-  closeLabel?: string;
 
   /** Name of a sound from Sound Preferences, or `default` for the default notification sound. */
   sound?: string;
@@ -51,6 +42,24 @@ export interface MessageOptions {
   /** Send the notification even if Do Not Disturb is enabled. */
   ignoreDnd?: boolean;
 }
+
+/** Options for how the user answers the notification: its actions, reply field and close button. */
+export interface ReplyOptions {
+  /** Display the notification as a reply type alert, using this value as the placeholder. */
+  reply?: string;
+
+  /** Notification actions; multiple values render as a dropdown. */
+  actions?: readonly string[];
+
+  /** Title of the actions dropdown (only when multiple actions are provided). */
+  dropdownLabel?: string;
+
+  /** Label of the notification close button. */
+  closeLabel?: string;
+}
+
+/** Options for {@link rawMessage}. */
+export type MessageOptions = SendOptions & ReplyOptions;
 
 /**
  * How the user activated/dismissed the notification, as reported by `alerter`.
@@ -90,10 +99,7 @@ export interface MessageResult {
 }
 
 /** Options for {@link simpleMessage}, without interaction-shaping fields. */
-export type SimpleMessageOptions = Omit<
-  MessageOptions,
-  "actions" | "closeLabel" | "dropdownLabel" | "reply"
-> & {
+export type SimpleMessageOptions = SendOptions & {
   /** Override single button label inside notification. Defaults to "Show" */
   action?: string;
 };
@@ -144,6 +150,21 @@ export async function simpleMessage(
     case "replied":
   }
   fail(`Unexpected alerter response`, result);
+}
+
+/**
+ * Post a notification without waiting for the user to react to it.
+ */
+export async function oneWayMessage(text: string, options?: SendOptions) {
+  // Detached with its stdio ignored, so the caller (and an SSH session it runs in) can exit while
+  // the notification is still up. The detached alerter still honors a timeout and closes the
+  // notification itself. A failed spawn (e.g. alerter not installed) rejects the `once`.
+  const proc = Subprocess.spawn(
+    [ALERTER, "--message", text, ...Cmd.build(messageSchema, options)],
+    { detached: true, stdin: "ignore", stdout: "ignore", stderr: "ignore", signal: null },
+  );
+  await once(proc, "spawn");
+  proc.unref();
 }
 
 /** Remove a notification with the specified group ID. */
