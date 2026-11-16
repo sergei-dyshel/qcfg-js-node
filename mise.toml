@@ -23,7 +23,11 @@ run = [
 
 [tasks.build]
 depends = ['build-prerequisites', 'gen-config-schema']
-run = 'qcfg-build build src/tools/* src/cmd/*'
+run = [
+    'qcfg-build build src/tools/* src/cmd/*',
+    # tree-sitter-cli loads the language pack's addon from its own directory
+    'mise run copy-tree-sitter dist/cmd'
+]
 
 [tasks.copy-es-git]
 usage = '''
@@ -33,4 +37,16 @@ dir = '{{cwd}}'
 run = '''
     rsync --info=name -a {{config_root}}/napi/es-git* {{usage.dst}}
     rm -rf {{usage.dst}}/es-git*.rpath_patched
+'''
+
+[tasks.copy-tree-sitter]
+usage = '''
+    arg <dst> help="Destination dir"
+'''
+dir = '{{cwd}}'
+wait_for = 'build-prerequisites'
+run = '''
+    src=$(cd {{config_root}} && qcfg-resolve-package @xberg-io/tree-sitter-language-pack)
+    rsync --info=name -a $src/ts-pack-core-node.darwin-*.node $src/ts-pack-core-node.linux-*.node {{usage.dst}}
+    rm -rf {{usage.dst}}/ts-pack-core-node*.rpath_patched
 '''
