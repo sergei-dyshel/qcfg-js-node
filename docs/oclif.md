@@ -8,7 +8,7 @@ This file documents conventions and non-obvious mechanics only — it is not a s
 
 **Never modify [oclif-official.md](oclif-official.md)** (unless explicitly asked to) — it is a verbatim snapshot of upstream documentation, not a place for monorepo knowledge. Any oclif insight gained during a session (new gotchas, verified behaviors, divergences from the official guide) belongs in **this file** instead — proposed for it, not written into it unasked, like any other instruction file (see the [`update-instructions`](../../../agents/skills/update-instructions/SKILL.md) skill).
 
-Reference CLIs to copy from: [src/cmd/syg.ts](../src/cmd/syg.ts) (largest single-file CLI: topics, aliases, `restArgs`, default command), [src/tools/qcfg-build.ts](../src/tools/qcfg-build.ts) (root `baseFlags`, `strict = false`).
+Reference CLIs to copy from: [src/cmd/syg.ts](../src/cmd/syg.ts) (largest single-file CLI: topics, aliases, `restArgs`, default command), [src/tools/qcfg-build/main.ts](../src/tools/qcfg-build/main.ts) (root `baseFlags`, `strict = false`).
 
 ## Entry-point boilerplate
 

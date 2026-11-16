@@ -1,3 +1,10 @@
+/**
+ * @file Build tool of the monorepo, which bundles TypeScript entry points with esbuild.
+ *
+ *   Builds and watches CLIs and VSCode extensions, and runs scripts and tests. By default it rebuilds
+ *   only the bundles that are out of date.
+ */
+
 import { jsoncParser } from "@sergei-dyshel/typescript";
 import { filterAsync, mapAsync } from "@sergei-dyshel/typescript/array";
 import { assert, assertNotNull } from "@sergei-dyshel/typescript/error";
@@ -6,28 +13,29 @@ import { writeFileSync } from "node:fs";
 import { chmod, mkdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative } from "node:path";
 import resolvePackagePath from "resolve-package-path";
-import { waitForever } from "../lib/async";
-import { exists, isDirectorySync, isFileSync } from "../lib/filesystem";
-import { LogLevel, RootLogger } from "../lib/logging";
+import { waitForever } from "../../lib/async";
+import { exists, isDirectorySync, isFileSync } from "../../lib/filesystem";
+import { LogLevel, RootLogger } from "../../lib/logging";
 import {
   allOclifCommands,
   Args,
   argsInput,
   BaseCommandWithVerbosity,
   command,
-  type CommandArgs,
-  type CommandFlags,
   Flags,
   flagsInput,
   helpGroup,
   OclifHelp,
   restArgs,
   runCli,
-} from "../lib/oclif";
-import { absPath, pathJoin, relPath, stripExt } from "../lib/path";
-import { NODE_FLAGS_ENV } from "../lib/process";
-import { shlex } from "../lib/shlex";
-import { Subprocess } from "../lib/subprocess-ns";
+  type CommandArgs,
+  type CommandFlags,
+} from "../../lib/oclif";
+import { absPath, pathJoin, relPath, stripExt } from "../../lib/path";
+import { NODE_FLAGS_ENV } from "../../lib/process";
+import { shlex } from "../../lib/shlex";
+import { Subprocess } from "../../lib/subprocess-ns";
+import { copyNapiModules, findNapiModules, napiModuleStale, type NapiModule } from "./napi";
 export { allOclifCommands, OclifHelp };
 
 const SRC_DIR = "src";
@@ -480,9 +488,7 @@ class Target {
     }
 
     // searching by key in 'outputs' in unreliable, as esbuild adds .js extension even if not asked to
-    const metaOut = Object.values(metafile.outputs).find(
-      (output) => output.entryPoint && absPath(output.entryPoint) === absPath(this.entrypoint),
-    );
+    const metaOut = this.metafileOutput(metafile);
 
     if (!metaOut) {
       logger.debug(`Entry point ${this.entrypoint} not found in metafile, rebuilding`);
@@ -511,8 +517,32 @@ class Target {
     });
     if (shouldRebuild) return true;
 
+    // binaries are copied after a build, so a rebuild is what restores a missing or stale copy
+    for (const module of await this.napiModules(metafile)) {
+      if (await napiModuleStale(module, dirname(this.out))) {
+        logger.debug(
+          `Addon binary ${module.name} is missing or stale next to ${this.out}, rebuilding`,
+        );
+        return true;
+      }
+    }
+
     logger.debug(`${this.out} is up to date`);
     return false;
+  }
+
+  /** Addon binaries of the napi-rs packages bundled into this target, to be copied next to it. */
+  async napiModules(metafile: esbuild.Metafile): Promise<NapiModule[]> {
+    const metaOut = this.metafileOutput(metafile);
+    assertNotNull(metaOut, `Entry point ${this.entrypoint} not found in metafile`);
+    return findNapiModules(Object.keys(metaOut.inputs), this.options.cwd);
+  }
+
+  /** Metafile entry of this target's bundle, `undefined` when the metafile is of another build. */
+  private metafileOutput(metafile: esbuild.Metafile) {
+    return Object.values(metafile.outputs).find(
+      (output) => output.entryPoint && absPath(output.entryPoint) === absPath(this.entrypoint),
+    );
   }
 
   async write(
@@ -670,10 +700,6 @@ async function createEsbuildContext(
     mainFields: ["module", "main"],
     external,
     tsconfig,
-    loader: {
-      // make esbuild do not touch imports of *.node files, i.e. leave them as is
-      ".node": "file",
-    },
     tsconfigRaw,
     // preserve function and classes names so not to break reflection
     keepNames: true,
@@ -709,6 +735,9 @@ async function createEsbuildContext(
                 options.rebuildLogLevel,
               ),
             );
+            // in turn, so that a binary copied for one target is up to date for the next in its dir
+            for (const target of targets)
+              await copyNapiModules(await target.napiModules(result.metafile), dirname(target.out));
 
             if (options.analyze) {
               const analysis = await esbuild.analyzeMetafile(result.metafile, { color: true });

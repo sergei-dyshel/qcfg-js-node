@@ -17,7 +17,7 @@ For monorepo-wide instructions (build system, architecture, conventions), see th
 
 ## Key responsibilities
 
-This package bootstraps the monorepo's build system. The `build-prerequisites` task compiles `qcfg-build`, which all other packages depend on. When modifying `src/tools/qcfg-build.ts`, be aware that breaking changes affect every package's build.
+This package bootstraps the monorepo's build system. The `build-prerequisites` task compiles `qcfg-build`, which all other packages depend on. When modifying `src/tools/qcfg-build/`, be aware that breaking changes affect every package's build.
 
 ## `config.schema.json` is auto-generated
 
