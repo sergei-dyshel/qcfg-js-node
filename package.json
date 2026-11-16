@@ -40,6 +40,7 @@
     "./config-tools": "./src/lib/config-tools.ts",
     "./yargs": "./src/lib/yargs-ns.ts",
     "./glob": "./src/lib/glob.ts",
+    "./performance": "./src/lib/performance.ts",
     "./terminal/progress-bar": "./src/lib/terminal/progress-bar.ts",
     "./terminal/table": "./src/lib/terminal/table.ts"
   },
