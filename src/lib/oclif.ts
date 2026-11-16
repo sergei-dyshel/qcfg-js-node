@@ -453,6 +453,11 @@ export function runCli(
     autocompCmd.hidden = true;
   }
 
+  /**
+   * BUG: `filename` is an absolute path, so neither check matches, and a CLI run from its `main.ts`
+   * or `index.ts` source is named after that file instead of its folder. The fix is to test
+   * `basename(filename)` in both checks.
+   */
   const binName =
     filename.startsWith("index.") || filename.startsWith("main.")
       ? basename(dirname)
