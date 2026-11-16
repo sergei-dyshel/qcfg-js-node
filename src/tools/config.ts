@@ -1,4 +1,5 @@
 import { agentHookConfigSpec } from "../cmd/agent-hook/common";
+import { Alert } from "../lib/alert-ns";
 import { initCliConfig } from "../lib/cli";
 import { section } from "../lib/config";
 import { runConfigTool } from "../lib/config-tools";
@@ -17,6 +18,7 @@ const allConfigSpec = section({
   ...sygConfigSpec,
   ...projConfigSpec,
   ...agentHookConfigSpec,
+  ...Alert.configSpec,
 });
 
 void runConfigTool(allConfigSpec, initCliConfig);

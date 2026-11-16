@@ -55,20 +55,11 @@ export const agentHookConfigSpec = section({
       schema: logLevelSchema,
       description: "Default base log level. Verbose flags (-v) add on top of this level.",
     }),
-    sshHost: property({
-      schema: zod.string(),
-      description:
-        "Reverse SSH tunnel host to forward the hook to when running inside an SSH session",
-    }),
-    sshSource: property({
-      schema: zod.string(),
-      description:
-        "File to source on the reverse SSH host before invoking the forwarded command (e.g. to set up PATH or environment variables).",
-    }),
     sshCommand: property({
       schema: zod.array(zod.string()),
       description:
-        "Command to run on the reverse SSH host when forwarding the hook. Overridable via --ssh-command. " +
+        "Command to run on the reverse SSH host (alert.sshHost) when forwarding the hook. " +
+        "Overridable via --ssh-command. " +
         "Defaults to invoking the hook binary's own path (base name) on the remote side. " +
         "Agent-specific overrides (agentHook.claude.sshCommand, agentHook.codex.sshCommand) take precedence over this.",
     }),

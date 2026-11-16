@@ -8,13 +8,13 @@
  *   Copilot harness, which notifies on its own.
  */
 
-import { assertNotNull, LoggableError } from "@sergei-dyshel/typescript/error";
+import { assertNotNull, checkNotNull, LoggableError } from "@sergei-dyshel/typescript/error";
 import { sortObjectKeys } from "@sergei-dyshel/typescript/object";
 import { spawn } from "node:child_process";
 import { mkdir } from "node:fs/promises";
 import { basename, dirname } from "node:path";
 import { text } from "node:stream/consumers";
-import { Cmd, Pushover, shlex, signalProcess, Ssh, StdioContext } from "../../lib";
+import { Alert, Cmd, Pushover, shlex, signalProcess, Ssh, StdioContext } from "../../lib";
 import { agentHookNotificationGroup } from "../../lib/agent-hook";
 import { initCliConfig } from "../../lib/cli";
 import { getConfig } from "../../lib/config";
@@ -143,6 +143,9 @@ type Options = opt.InferValue<typeof cli>;
 const logger = RootLogger.get();
 
 const config = getConfig(agentHookConfigSpec).agentHook;
+
+/** Notification forwarding settings shared with the `alert` command. */
+const alertConfig = getConfig(Alert.configSpec).alert;
 
 async function main() {
   const options = opt.runProgram(cli, {
@@ -356,8 +359,12 @@ async function mainImpl(options: Options) {
 
     // Forward the hook to the reverse SSH host so the notification is shown on the Mac. The
     // forwarded run reports a click via its exit code; on transport failure fall back to Pushover.
-    const sshHost = config.sshHost;
-    assertNotNull(sshHost, "SSH reverse tunnel host is not configured");
+    /**
+     * IMPROVE: rebuild this block and {@link showNotification} on {@link Alert.send} once it can
+     * report clicks; Alert is one-way for now and agent-hook focuses the window on click.
+     */
+    const sshHost = alertConfig.sshHost;
+    checkNotNull(sshHost, "SSH reverse tunnel host (alert.sshHost) is not configured");
     const agentSshCommand =
       agent === "claude"
         ? config.claude.sshCommand
@@ -384,7 +391,7 @@ async function mainImpl(options: Options) {
     const result = await StdioContext.runWithPrefix("{remote} ", () =>
       Ssh.runCommand(sshHost, command, {
         log: { shouldLog: true, logLevel: LogLevel.DEBUG },
-        source: config.sshSource,
+        source: alertConfig.sshSource,
       }),
     );
     let clicked = false;

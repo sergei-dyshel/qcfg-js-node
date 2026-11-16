@@ -4,6 +4,7 @@
  */
 export * from "./abort-signal";
 export * from "./agent-hook";
+export { Alert } from "./alert-ns";
 export * from "./async-context";
 export * from "./clipboard";
 export { Cmd } from "./cmdline-builder-ns";
