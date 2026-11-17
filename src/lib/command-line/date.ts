@@ -1,5 +1,6 @@
 import { RegExpWithNamedGroups, type RegExpWithNamedGroupsType } from "@sergei-dyshel/typescript";
 import { assertNotNull, check, checkNotNull } from "@sergei-dyshel/typescript/error";
+import type { timestampFormatsHelp } from "../optique";
 
 const DATE_REGEX = new RegExpWithNamedGroups("^((?<year>\\d+)-)?(?<month>\\d+)-(?<day>\\d+)$");
 
@@ -18,7 +19,12 @@ interface ParseDateOptions {
   roundEnd?: boolean;
 }
 
-/** Help text for a CLI flag that takes a timestamp: the forms {@link parseTimestamp} accepts. */
+/**
+ * Help text for a CLI flag that takes a timestamp: the forms {@link parseTimestamp} accepts.
+ *
+ * REFACTOR: optique CLIs show the same text with {@link timestampFormatsHelp}. Drop this copy once
+ * every CLI that shows it uses optique.
+ */
 export const TIMESTAMP_FORMATS_HELP =
   "A timestamp takes one of these forms:\n" +
   "- HH:MM or HH:MM:SS: that time of the day.\n" +

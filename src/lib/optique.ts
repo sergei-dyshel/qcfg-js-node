@@ -33,7 +33,7 @@ import { DateFormat, formatDate } from "@sergei-dyshel/typescript/datetime";
 import { NonCriticalError } from "@sergei-dyshel/typescript/error";
 import { dedent } from "@sergei-dyshel/typescript/string";
 import { basename } from "node:path";
-import { parseTimestamp } from "./command-line/date";
+import { parseTimestamp, type TIMESTAMP_FORMATS_HELP } from "./command-line/date";
 import {
   LogHandler,
   LogLevel,
@@ -194,6 +194,29 @@ export function timestamp(options?: { metavar?: NonEmptyString }): ValueParser<"
     },
     format: (value) => formatDate(value, DateFormat.WITH_SECONDS),
   };
+}
+
+/**
+ * Build the help text for a timestamp option: the forms {@link parseTimestamp} accepts.
+ *
+ * NOTE: {@link TIMESTAMP_FORMATS_HELP} holds the same text for oclif CLIs, so change both together.
+ */
+export function timestampFormatsHelp(): Message {
+  return dedentMessage`
+    A timestamp takes one of these forms:${lineBreak()}
+    - HH:MM or HH:MM:SS: that time of the day.${lineBreak()}
+    - MM-DD or YYYY-MM-DD: midnight at the start of that date.${lineBreak()}
+    - DD, MM-DD or YYYY-MM-DD, then a space or a ${"."} and HH:MM or HH:MM:SS:
+    that time on that date.${lineBreak()}
+    - A duration in weeks, days, hours and minutes, e.g. ${"30m"} or ${"1d12h"}:
+    that long before now,
+    or for the end of a range with a start, that long after the start.${lineBreak()}
+    An omitted year, month or day is taken from now,
+    or for the end of a range with a start, from the start.
+    A timestamp later than now moves back by one unit of the most specific date part omitted,
+    e.g. a time alone by one day.
+    The end of a range with a start instead moves forward the same way
+    when it is not after the start.`;
 }
 
 /**
