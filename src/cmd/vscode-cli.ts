@@ -8,11 +8,14 @@ import { parseNumber } from "@sergei-dyshel/typescript/string";
 import type { ElementType } from "@sergei-dyshel/typescript/types";
 import { existsSync } from "node:fs";
 import { resolve as resolvePath } from "node:path";
+import { RootLogger } from "../lib/logging";
 import { optique as opt } from "../lib/optique-ns";
 import { isSubPath, split } from "../lib/path";
 import { IdentifiedClient, MultiClient, type FileLocation } from "../lib/vscode-remote";
 
 const globalOptions = opt.merge(opt.verbose());
+
+const logger = RootLogger.get();
 
 const allOption = opt.object({
   type: opt.constant("all"),
@@ -114,7 +117,7 @@ const openFileCommand = opt.command(
         File path, absolute or relative to the current directory.
         A path that does not exist is looked up as ${"FOLDER/PATH"},
         a path inside a workspace folder whose directory is named FOLDER.
-        Append a location to put the cursor on, ${"FILE_NAME:LINE[:COL]"},
+        Append a location to put the cursor on, ${"FILE_NAME:LINE[:COL]"} or ${"FILE_NAME#LLINE"},
         or a range of lines to select, ${"FILE_NAME:START-END"},
         ${"FILE_NAME#START-END"} or ${"FILE_NAME#LSTART-LEND"}.`,
     }),
@@ -170,9 +173,10 @@ const cliParser = opt.merge(globalOptions, opt.group("Commands", opt.or(...allCo
 /**
  * Build a value parser for a file path with an optional location.
  *
- * The location is a cursor position, `FILE:LINE[:COL]`, or a range of lines, in the forms
- * `FILE:START-END`, `FILE#START-END` and `FILE#LSTART-LEND`. The path may contain any character,
- * including spaces: the shortest path for which the rest is a valid location is taken.
+ * The location is a cursor position, `FILE:LINE[:COL]` or `FILE#LLINE`, or a range of lines, in the
+ * forms `FILE:START-END`, `FILE#START-END` and `FILE#LSTART-LEND`. The `L` of a `#` form may be
+ * left out. The path may contain any character, including spaces: the shortest path for which the
+ * rest is a valid location is taken.
  */
 function fileLocation(): opt.ValueParser<"sync", FileLocation> {
   return {
@@ -180,14 +184,14 @@ function fileLocation(): opt.ValueParser<"sync", FileLocation> {
     metavar: "FILE_NAME",
     placeholder: { path: "" },
     parse(input) {
-      // The path group is lazy, so the shortest path for which the rest is a location is taken.
-      // A group of an alternative that did not match is `undefined`, although indexing types it
-      // as `string`, so such groups are read with `at`, which admits `undefined`.
-      const rangeMatch = /^(.+?)(?::(\d+)-(\d+)|#L?(\d+)-L?(\d+))$/.exec(input);
+      // Each form has its own regex, and the forms of a range, or of a position, put their groups
+      // in the same order. The path group is lazy, so the shortest path for which the rest is a
+      // location is taken.
+      const rangeMatch = /^(.+?):(\d+)-(\d+)$/.exec(input) ?? /^(.+?)#L?(\d+)-L?(\d+)$/.exec(input);
       if (rangeMatch) {
         const path = rangeMatch[1];
-        const startLine = parseNumber(rangeMatch.at(2) ?? rangeMatch[4]);
-        const endLine = parseNumber(rangeMatch.at(3) ?? rangeMatch[5]);
+        const startLine = parseNumber(rangeMatch[2]);
+        const endLine = parseNumber(rangeMatch[3]);
         if (startLine === 0 || endLine === 0)
           return {
             success: false,
@@ -200,10 +204,11 @@ function fileLocation(): opt.ValueParser<"sync", FileLocation> {
           };
         return { success: true, value: { path, startLine, endLine } };
       }
-      const positionMatch = /^(.+?):(\d+)(?::(\d+))?$/.exec(input);
+      const positionMatch = /^(.+?):(\d+)(?::(\d+))?$/.exec(input) ?? /^(.+?)#L?(\d+)$/.exec(input);
       if (positionMatch) {
         const path = positionMatch[1];
         const line = parseNumber(positionMatch[2]);
+        // the column group is optional, and the `#` form has none
         const column = parseNumber(positionMatch.at(3));
         if (line === 0 || column === 0)
           return {
@@ -316,7 +321,8 @@ class CliApp {
     // a path starting with `.` or `..` is relative to the current directory, not a workspace folder
     check(
       parts.length === 2 && !["", ".", ".."].includes(folderName) && filePath !== "",
-      `File "${args.file.path}" does not exist`,
+      `File "${args.file.path}" does not exist ` +
+        "and is not a path inside a workspace folder of the form FOLDER/PATH",
     );
     // XXX: a `..` after the folder name (`a/../b/c.ts`) opens a file outside the workspace folder
     const { client, path } = await this.findWorkspaceFolderFile(
@@ -378,6 +384,8 @@ async function main() {
 
   const cli = new CliApp(config);
   cli.setup();
+
+  logger.debug("CLI options", config);
 
   try {
     await cli.run();
