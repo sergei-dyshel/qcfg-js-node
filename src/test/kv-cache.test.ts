@@ -97,9 +97,26 @@ for (const backend of backends) {
         assert(!(await cache.has("b")));
         assertDeepEqual((await cache.keys()).sort(), ["a", "c"]);
 
-        await cache.clear();
+        assertDeepEqual(await cache.clear(), 2);
         assertDeepEqual(await cache.keys(), []);
         assert(!(await cache.has("a")));
+      }),
+    );
+
+    void test(
+      "clear with a date removes only older records",
+      testInDir(async () => {
+        using stack = new DisposableStack();
+        const cache = backend.open(stack);
+        // whole seconds, filesystem mtime has limited precision
+        const cutoff = new Date(2026, 5, 1);
+        await cache.write("older", new Uint8Array([1]), { time: new Date(2026, 0, 1) });
+        await cache.write("at-cutoff", new Uint8Array([2]), { time: cutoff });
+        await cache.write("newer", new Uint8Array([3]), { time: new Date(2026, 9, 1) });
+
+        assertDeepEqual(await cache.clear(cutoff), 1);
+        assertDeepEqual((await cache.keys()).sort(), ["at-cutoff", "newer"]);
+        assert(!(await cache.has("older")));
       }),
     );
 

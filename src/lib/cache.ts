@@ -76,8 +76,9 @@ export class GlobalCache<S extends KVCache = KVCache> {
     return cached;
   }
 
-  async wipe() {
-    await this.store.clear();
+  /** Remove the values stamped before `before`, or all of them, and return how many. */
+  async wipe(before?: Date) {
+    return await this.store.clear(before);
   }
 }
 

@@ -5,12 +5,13 @@
  *   the filesystem's precision only. Keys must be file names.
  */
 
+import { mapAsync } from "@sergei-dyshel/typescript/array";
 import { assert } from "@sergei-dyshel/typescript/error";
 import type { Abortable } from "node:events";
 import { open, readdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { isErrnoException } from "./lib/error";
-import { emptyDir, writeFileAtomic } from "./lib/filesystem";
+import { writeFileAtomic } from "./lib/filesystem";
 import { KVCache } from "./lib/kv-cache";
 import { isValidFileName } from "./lib/path";
 
@@ -79,9 +80,26 @@ export class FileCache implements KVCache {
     }
   }
 
-  async clear() {
+  async clear(before?: Date) {
     try {
-      await emptyDir(this.directory);
+      const entries = await readdir(this.directory, { withFileTypes: true });
+      const removed = await mapAsync(
+        entries.filter((entry) => entry.isFile()),
+        async (entry) => {
+          const path = join(this.directory, entry.name);
+          try {
+            if (before !== undefined && (await stat(path)).mtimeMs >= before.getTime())
+              return false;
+            await rm(path);
+            return true;
+          } catch (err) {
+            // another process may have removed the file meanwhile
+            if (isErrnoException(err) && err.code === "ENOENT") return false;
+            throw err;
+          }
+        },
+      );
+      return removed.filter(Boolean).length;
     } catch (err) {
       throw new KVCache.WriteError(`Failed to clear: ${this.directory}`, { cause: err });
     }

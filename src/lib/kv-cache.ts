@@ -32,8 +32,8 @@ export interface KVCache {
   /** List the keys of all records. */
   keys(): Awaitable<string[]>;
 
-  /** Remove every record. */
-  clear(): Awaitable<void>;
+  /** Remove the records stamped before `before`, or all of them, and return how many. */
+  clear(before?: Date): Awaitable<number>;
 }
 
 export namespace KVCache {

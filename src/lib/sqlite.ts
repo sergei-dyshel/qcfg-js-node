@@ -59,6 +59,7 @@ export class SqliteCache implements KVCache {
   private readonly existsStmt: StatementSync;
   private readonly keysStmt: StatementSync;
   private readonly clearStmt: StatementSync;
+  private readonly clearBeforeStmt: StatementSync;
 
   constructor(
     /** Database holding the table. */
@@ -84,6 +85,7 @@ export class SqliteCache implements KVCache {
       this.existsStmt = db.prepare(`SELECT 1 FROM "${table}" WHERE key = ?`);
       this.keysStmt = db.prepare(`SELECT key FROM "${table}"`);
       this.clearStmt = db.prepare(`DELETE FROM "${table}"`);
+      this.clearBeforeStmt = db.prepare(`DELETE FROM "${table}" WHERE time < ?`);
     } catch (err) {
       throw new KVCache.Error(`Failed to set up table: ${table}`, { cause: err });
     }
@@ -142,9 +144,11 @@ export class SqliteCache implements KVCache {
     }
   }
 
-  clear() {
+  clear(before?: Date) {
     try {
-      this.clearStmt.run();
+      const result =
+        before === undefined ? this.clearStmt.run() : this.clearBeforeStmt.run(before.getTime());
+      return Number(result.changes);
     } catch (err) {
       throw new KVCache.WriteError(`Failed to clear table: ${this.table}`, { cause: err });
     }
