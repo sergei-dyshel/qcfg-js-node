@@ -2,9 +2,49 @@
  * @file SQLite utilities over the built-in `node:sqlite` module, such as a key-value cache.
  */
 
+import { LoggableError } from "@sergei-dyshel/typescript/error";
 // DEP: switch to `Database` and `Statement`, their names since Node 26.11 (DEP0210, DEP0211)
 import type { DatabaseSync, SQLOutputValue, StatementSync } from "node:sqlite";
 import { KVCache } from "./kv-cache";
+
+/** Connection settings for {@link setPragmas}, each left as SQLite has it when not given. */
+export interface PragmaOptions {
+  /** How the database journals its transactions, `wal` letting reads run during a write. */
+  journalMode?: "delete" | "truncate" | "persist" | "memory" | "wal" | "off";
+
+  /** How often SQLite waits for writes to reach the disk. */
+  synchronous?: "off" | "normal" | "full" | "extra";
+
+  /** Size of the page cache, in megabytes. */
+  cacheSizeMb?: number;
+
+  /** Size of the memory map of the database file, in megabytes. */
+  mmapSizeMb?: number;
+}
+
+/**
+ * Apply the given settings to a database connection, leaving the others as they are.
+ *
+ * NOTE: call it for every connection. Only the `wal` journal mode is kept in the database file.
+ * Every other setting lasts as long as the connection.
+ */
+export function setPragmas(db: DatabaseSync, options: PragmaOptions) {
+  if (options.journalMode !== undefined) {
+    // SQLite keeps the current mode when it cannot switch, e.g. an in-memory database to `wal`
+    const row = db.prepare(`PRAGMA journal_mode = ${options.journalMode}`).get();
+    const mode = row?.["journal_mode"];
+    if (mode !== options.journalMode)
+      throw new LoggableError(
+        `Journal mode stayed ${String(mode)} instead of switching to ${options.journalMode}`,
+      );
+  }
+  if (options.synchronous !== undefined) db.exec(`PRAGMA synchronous = ${options.synchronous}`);
+  // a negative cache size is in KiB, a positive one in pages
+  if (options.cacheSizeMb !== undefined)
+    db.exec(`PRAGMA cache_size = ${-Math.ceil(options.cacheSizeMb * 1024)}`);
+  if (options.mmapSizeMb !== undefined)
+    db.exec(`PRAGMA mmap_size = ${Math.ceil(options.mmapSizeMb * 1024 * 1024)}`);
+}
 
 /**
  * SQLite-backed implementation of {@link KVCache}, with one table per cache.
