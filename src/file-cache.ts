@@ -1,76 +1,97 @@
 /**
- * @file
+ * @file File-based implementation of {@link KVCache}, with one file per key.
  *
- *   File-based key value store for arbitrary data with key being file names.
+ *   A record's data is the file's content and its time is the file's mtime, so timestamps are kept to
+ *   the filesystem's precision only. Keys must be file names.
  */
 
-import { LoggableError } from "@sergei-dyshel/typescript/error";
+import { assert } from "@sergei-dyshel/typescript/error";
 import type { Abortable } from "node:events";
-import { open, rename } from "node:fs/promises";
+import { open, readdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { randomAlphaNumChars } from "./lib";
 import { isErrnoException } from "./lib/error";
+import { emptyDir, writeFileAtomic } from "./lib/filesystem";
+import { KVCache } from "./lib/kv-cache";
+import { isValidFileName } from "./lib/path";
 
-export interface ReadOptions extends Abortable {
-  encoding?: BufferEncoding;
-}
+export interface WriteOptions extends KVCache.WriteOptions, Abortable {}
 
-export interface WriteOptions extends ReadOptions {
-  time?: Date;
-}
-
-export class FileCache {
+/**
+ * File-based implementation of {@link KVCache}, with one file per key.
+ *
+ * NOTE: create the directory before using the cache. While it is missing, `read` reports a missing
+ * key and `has` returns `false`, so the problem shows up only when `write` or `keys` fails.
+ */
+export class FileCache implements KVCache {
   constructor(readonly directory: string) {}
 
-  async read<O extends ReadOptions>(
-    key: string,
-    options?: O,
-  ): Promise<FileCache.Entry<DataType<O>>> {
-    const path = join(this.directory, key);
+  async read(key: string, options?: Abortable): Promise<KVCache.Entry> {
+    const path = this.keyPath(key);
     try {
       await using file = await open(path, "r");
       const [data, stat] = await Promise.all([file.readFile(options), file.stat()]);
-      return { data: data as DataType<O>, time: new Date(stat.mtimeMs) };
+      return { data, time: new Date(stat.mtimeMs) };
     } catch (err) {
       if (isErrnoException(err) && err.code === "ENOENT")
-        throw new FileCache.KeyDoesNotExistError(`Key does not exist: ${key}`, { cause: err });
-      throw new FileCache.ReadError(`Failed to read: ${path}`, { cause: err });
+        throw new KVCache.KeyDoesNotExistError(`Key does not exist: ${key}`, { cause: err });
+      throw new KVCache.ReadError(`Failed to read: ${path}`, { cause: err });
     }
   }
 
-  async write<D extends string | Uint8Array>(key: string, data: D, options?: WriteOptionsType<D>) {
-    if (data instanceof Uint8Array && options?.encoding)
-      throw new FileCache.WriteError("Cannot specify encoding when writing Uint8Array");
-    const path = join(this.directory, key);
-    const tempPath = path + randomAlphaNumChars(8);
+  async write(key: string, data: Uint8Array, options?: WriteOptions) {
+    const path = this.keyPath(key);
     try {
-      await using file = await open(tempPath, "wx"); // fail if exists, though it shouldn't happen
-      await file.writeFile(data, options);
-      if (options?.time) await file.utimes(options.time, options.time);
-      await rename(tempPath, path);
+      await writeFileAtomic(path, data, { mtime: options?.time, signal: options?.signal });
     } catch (err) {
-      throw new FileCache.WriteError(`Failed to write: ${path}`, { cause: err });
+      throw new KVCache.WriteError(`Failed to write: ${path}`, { cause: err });
     }
   }
-}
 
-export namespace FileCache {
-  export interface Entry<D> {
-    data: D;
-    time: Date;
+  async delete(key: string) {
+    const path = this.keyPath(key);
+    try {
+      await rm(path);
+      return true;
+    } catch (err) {
+      if (isErrnoException(err) && err.code === "ENOENT") return false;
+      throw new KVCache.WriteError(`Failed to delete: ${path}`, { cause: err });
+    }
   }
 
-  export class Error extends LoggableError {}
+  async has(key: string) {
+    const path = this.keyPath(key);
+    try {
+      return (await stat(path)).isFile();
+    } catch (err) {
+      if (isErrnoException(err) && err.code === "ENOENT") return false;
+      throw new KVCache.ReadError(`Failed to stat: ${path}`, { cause: err });
+    }
+  }
 
-  export class ReadError extends Error {}
+  async keys() {
+    // NOTE: the temporary file of a write in progress, or of a process killed in the middle of one,
+    // is listed too, as its key followed by `.tmp.` and 8 random characters
+    try {
+      const entries = await readdir(this.directory, { withFileTypes: true });
+      return entries.filter((entry) => entry.isFile()).map((entry) => entry.name);
+    } catch (err) {
+      throw new KVCache.ReadError(`Failed to list: ${this.directory}`, { cause: err });
+    }
+  }
 
-  export class WriteError extends Error {}
+  async clear() {
+    try {
+      await emptyDir(this.directory);
+    } catch (err) {
+      throw new KVCache.WriteError(`Failed to clear: ${this.directory}`, { cause: err });
+    }
+  }
 
-  export class KeyDoesNotExistError extends ReadError {}
+  /**
+   * Check that a key is a file name and return the path of the file holding its record.
+   */
+  private keyPath(key: string) {
+    assert(isValidFileName(key), `Key is not a file name: ${key}`);
+    return join(this.directory, key);
+  }
 }
-
-type DataType<O extends ReadOptions> = O extends { encoding?: undefined } ? Buffer : string;
-
-type WriteOptionsType<D extends string | Uint8Array> = D extends string
-  ? WriteOptions
-  : WriteOptions & { encoding?: undefined };

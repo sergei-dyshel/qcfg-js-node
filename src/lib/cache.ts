@@ -1,6 +1,9 @@
-import { mkdirSync } from "node:fs";
+/**
+ * @file Cache of JSON-serializable values over any {@link KVCache} store.
+ */
+
 import { FileCache } from "../file-cache";
-import { emptyDir } from "./filesystem";
+import { KVCache } from "./kv-cache";
 
 export { FileCache };
 
@@ -10,7 +13,7 @@ export interface CacheRetrievalOptions<V> {
    *
    * @param entry Can be used to determine staleness of the entry
    */
-  condition?: (entry: FileCache.Entry<V>) => boolean;
+  condition?: (entry: KVCache.Entry<V>) => boolean;
 
   /** Ignore cache and force retrieval */
   force?: boolean;
@@ -21,33 +24,31 @@ export interface CacheRetrievalOptions<V> {
    * If function return only part of the new value, e.g. new records since last retrieval, this
    * callback can be used to merge data
    */
-  combine?: (cached: FileCache.Entry<V>, retrieved: GlobalCache.Value<V>) => GlobalCache.Value<V>;
+  combine?: (cached: KVCache.Entry<V>, retrieved: GlobalCache.Value<V>) => GlobalCache.Value<V>;
 }
 
-export class GlobalCache extends FileCache {
+export class GlobalCache<S extends KVCache = KVCache> {
   bypass = false;
 
   constructor(
-    /** Directory to store cache in */
-    directory: string,
-  ) {
-    super(directory);
-    mkdirSync(directory, { recursive: true });
-  }
+    /** Store holding the serialized values. */
+    readonly store: S,
+  ) {}
 
-  protected async get<V>(key: string): Promise<FileCache.Entry<V> | undefined> {
+  protected async get<V>(key: string): Promise<KVCache.Entry<V> | undefined> {
     if (this.bypass) return undefined;
     try {
-      const result = await this.read(key, { encoding: "utf8" });
-      return { data: JSON.parse(result.data) as V, time: result.time };
+      const result = await this.store.read(key);
+      return { data: JSON.parse(new TextDecoder().decode(result.data)) as V, time: result.time };
     } catch (err) {
-      if (err instanceof FileCache.KeyDoesNotExistError) return undefined;
+      if (err instanceof KVCache.KeyDoesNotExistError) return undefined;
       throw err;
     }
   }
 
   protected async set(key: string, value: unknown, options?: { time?: Date }) {
-    await this.write(key, JSON.stringify(value), { time: options?.time });
+    const data = new TextEncoder().encode(JSON.stringify(value));
+    await this.store.write(key, data, { time: options?.time });
   }
 
   async retrieve<V>(
@@ -58,9 +59,9 @@ export class GlobalCache extends FileCache {
      * @param cached Current value in the cache, its timestamp can be used to augment value with new
      *   data, e.g. return new records added after previous timestamp
      */
-    func: (cached?: FileCache.Entry<V>) => Promise<GlobalCache.Value<V>>,
+    func: (cached?: KVCache.Entry<V>) => Promise<GlobalCache.Value<V>>,
     options?: CacheRetrievalOptions<V>,
-  ): Promise<FileCache.Entry<V>> {
+  ): Promise<KVCache.Entry<V>> {
     const cached = await this.get<V>(key);
     if (!cached || options?.force || options?.condition?.(cached)) {
       let result = await func(cached);
@@ -76,7 +77,7 @@ export class GlobalCache extends FileCache {
   }
 
   async wipe() {
-    await emptyDir(this.directory);
+    await this.store.clear();
   }
 }
 

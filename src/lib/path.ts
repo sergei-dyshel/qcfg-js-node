@@ -72,6 +72,12 @@ export function isSubPath(parent: string, path: string) {
   return !rel.startsWith("..") && !p.isAbsolute(rel);
 }
 
+/** Test whether a string is one path component that can name a file, so not `.` or `..`. */
+export function isValidFileName(name: string) {
+  // XXX: consider using sanitize-filename package for this
+  return name !== "." && name !== ".." && /^[^/\0]+$/.test(name) && !name.includes(p.sep);
+}
+
 /**
  * Replace leading tilde (~) with home directory
  *

@@ -19,7 +19,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { dirname } from "node:path";
-import { abortSignalContext } from "./abort-signal";
+import { abortSignalContext, anyAbortSignal } from "./abort-signal";
 import { randomAlphaNumChars } from "./random";
 
 export { emptyDir, pathExists as exists, move };
@@ -76,6 +76,8 @@ export async function writeFileAtomic(
   data: string | Uint8Array,
   options?: {
     mtime?: Date;
+    /** Signal that aborts the write, in addition to the one in {@link abortSignalContext}. */
+    signal?: AbortSignal;
   },
 ) {
   const tempPath = path + ".tmp." + randomAlphaNumChars(8);
@@ -85,7 +87,9 @@ export async function writeFileAtomic(
       constants.O_EXCL | constants.O_CREAT | constants.O_WRONLY | constants.O_TRUNC,
     );
     try {
-      await file.writeFile(data, { signal: abortSignalContext.get() });
+      await file.writeFile(data, {
+        signal: anyAbortSignal(abortSignalContext.get(), options?.signal),
+      });
       await file.sync();
       if (options?.mtime) {
         await file.utimes(options.mtime, options.mtime);
