@@ -157,21 +157,21 @@ void suite("kv-cache file-cache only", () => {
 });
 
 void suite("kv-cache sqlite only", () => {
-  void test("time keeps milliseconds", () => {
+  void test("time keeps milliseconds", async () => {
     using db = new DatabaseSync(":memory:");
     const cache = new SqliteCache(db, "test" /* table */);
     const time = new Date(2026, 3, 12, 14, 30, 0, 123);
-    cache.write("key", new Uint8Array([1]), { time });
-    assertDeepEqual(cache.read("key").time, time);
+    await cache.write("key", new Uint8Array([1]), { time });
+    assertDeepEqual((await cache.read("key")).time, time);
   });
 
-  void test("write without time uses current time", () => {
+  void test("write without time uses current time", async () => {
     using db = new DatabaseSync(":memory:");
     const cache = new SqliteCache(db, "test" /* table */);
     const before = Date.now();
-    cache.write("key", new Uint8Array([1]));
+    await cache.write("key", new Uint8Array([1]));
     const after = Date.now();
-    const time = cache.read("key").time.getTime();
+    const time = (await cache.read("key")).time.getTime();
     assert(before <= time && time <= after, `time ${time} is outside [${before}, ${after}]`);
   });
 });

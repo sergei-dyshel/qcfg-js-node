@@ -25,8 +25,8 @@ import { TempDirectory } from "../lib/tempDirectory";
 // no upper case, which a case-insensitive filesystem would fold into the same file name
 const KEY_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789";
 
-/** How long a SQLite write waits for another connection's lock before failing. */
-const SQLITE_BUSY_TIMEOUT_MS = 10_000;
+/** How long a statement waits inside SQLite for another connection's lock before retrying. */
+const SQLITE_BUSY_TIMEOUT_MS = 1;
 
 /** Settings of the SQLite connection. */
 const SQLITE_PRAGMAS: PragmaOptions = {
