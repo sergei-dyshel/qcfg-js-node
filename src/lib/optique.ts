@@ -1,5 +1,11 @@
 import { group, merge, object, or, seq } from "@optique/core/constructs";
-import { message, type Message, type MessageTerm } from "@optique/core/message";
+import {
+  commandLine,
+  lineBreak,
+  message,
+  type Message,
+  type MessageTerm,
+} from "@optique/core/message";
 import { map, multiple, optional, withDefault } from "@optique/core/modifiers";
 import type { Parser } from "@optique/core/parser";
 import {
@@ -42,11 +48,13 @@ export {
   argument,
   choice,
   command,
+  commandLine,
   constant,
   flag,
   float,
   group,
   integer,
+  lineBreak,
   map,
   merge,
   message,
