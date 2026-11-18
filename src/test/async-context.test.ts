@@ -6,19 +6,18 @@ import { AsyncLocalStore, type AsyncLocalStoreScope } from "../lib";
 
 const CONTEXT = "in-context";
 
-/** Creates a store defaulting to `undefined`, like unset {@link AsyncLocalStorage.getStore}. */
-function newLocalStore() {
-  return new AsyncLocalStore<string | undefined>(undefined);
-}
+/**
+ * Store defaulting to `undefined`, like unset {@link AsyncLocalStorage.getStore}, with assertions.
+ */
+class TestStore extends AsyncLocalStore<string | undefined> {
+  constructor() {
+    super(undefined);
+  }
 
-/** Asserts that the store holds given value ({@link CONTEXT} by default). */
-function assertContextDefined(asc: AsyncLocalStore<string | undefined>, store = CONTEXT) {
-  assertDeepEqual(asc.get(), store);
-}
-
-/** Asserts that the store holds its `undefined` default. */
-function assertContextNotDefined(asc: AsyncLocalStore<string | undefined>) {
-  assertDeepEqual(asc.get(), undefined);
+  /** Assert that the current store is the given one. */
+  assert(store: string | undefined) {
+    assertDeepEqual(this.get(), store);
+  }
 }
 
 /**
@@ -33,32 +32,32 @@ void suite("async-context", () => {
      * Store set by {@link AsyncLocalStorage.enterWith} persists across awaits and forked flows.
      */
     void test("enter-with", async () => {
-      const asc = newLocalStore();
+      const asc = new TestStore();
       asc.enterWith(CONTEXT);
-      assertContextDefined(asc);
+      asc.assert(CONTEXT);
       const promise = setTimeout(100).then(() => {
         // flow forked after `enterWith()` inherits its store
-        assertContextDefined(asc);
+        asc.assert(CONTEXT);
       });
-      assertContextDefined(asc);
+      asc.assert(CONTEXT);
       await promise;
       // `enterWith()` store survives awaiting within the same flow
-      assertContextDefined(asc);
+      asc.assert(CONTEXT);
     });
 
     /**
      * Store set by non-awaited {@link AsyncLocalStorage.run} is visible only inside the callback.
      */
     void test("run-sync", async () => {
-      const asc = newLocalStore();
+      const asc = new TestStore();
       const promise = asc.run(CONTEXT, async () => {
-        assertContextDefined(asc);
+        asc.assert(CONTEXT);
         await setTimeout(100);
         // store is preserved across awaits inside the callback
-        assertContextDefined(asc);
+        asc.assert(CONTEXT);
       });
       // callback is still pending, but `run()` already restored the previous store on return
-      assertContextNotDefined(asc);
+      asc.assert(undefined);
       await promise;
       /**
        * Awaiting the callback's promise does not leak its store to the caller.
@@ -68,22 +67,22 @@ void suite("async-context", () => {
        * `CONTEXT`, but this `await` was scheduled by the caller after `run()` had already returned
        * and restored the previous store, so the caller resumes with the previous store.
        */
-      assertContextNotDefined(asc);
+      asc.assert(undefined);
     });
 
     /**
      * Store set by awaited {@link AsyncLocalStorage.run} is not visible after it completes.
      */
     void test("run-await", async () => {
-      const asc = newLocalStore();
+      const asc = new TestStore();
       await asc.run(CONTEXT, async () => {
-        assertContextDefined(asc);
+        asc.assert(CONTEXT);
         await setTimeout(100);
         // store is preserved across awaits inside the callback
-        assertContextDefined(asc);
+        asc.assert(CONTEXT);
       });
       // previous store is back once the awaited callback completes
-      assertContextNotDefined(asc);
+      asc.assert(undefined);
     });
   });
 
@@ -95,23 +94,23 @@ void suite("async-context", () => {
      * Flow forked inside {@link AsyncLocalStore.with} restores the previous store it receives.
      */
     void test("with-saved-restore", async () => {
-      const asc = newLocalStore();
+      const asc = new TestStore();
       let forked: Promise<void> | undefined;
       await asc.with(CONTEXT, async (saved) => {
         forked = setTimeout(100).then(async () => {
           // runs after `with()` settled, yet still sees the store it was forked with
-          assertContextDefined(asc);
+          asc.assert(CONTEXT);
           asc.enterWith(saved);
           // `saved` is the store that was current before `with()`, so the override is gone
-          assertContextNotDefined(asc);
+          asc.assert(undefined);
           await setTimeout(10);
           // restored store persists across awaits for the rest of the forked flow
-          assertContextNotDefined(asc);
+          asc.assert(undefined);
         });
         await setTimeout(10);
       });
       // the caller's flow sees the previous store while the forked flow is still pending
-      assertContextNotDefined(asc);
+      asc.assert(undefined);
       await forked;
     });
   });
@@ -124,57 +123,57 @@ void suite("async-context", () => {
      * Store entered by {@link AsyncLocalStore.scope} persists across awaits until disposal.
      */
     void test("scope-await", async () => {
-      const asc = newLocalStore();
+      const asc = new TestStore();
       {
         using _scope = await asc.scope(CONTEXT);
-        assertContextDefined(asc);
+        asc.assert(CONTEXT);
         await setTimeout(10);
         // store is preserved across awaits inside the block
-        assertContextDefined(asc);
+        asc.assert(CONTEXT);
       }
       // disposal at the end of the block restores the previous store
-      assertContextNotDefined(asc);
+      asc.assert(undefined);
     });
 
     /**
      * Disposing a nested scope restores the store of the outer scope, not the default.
      */
     void test("scope-nested", async () => {
-      const asc = newLocalStore();
+      const asc = new TestStore();
       {
         using _outer = await asc.scope("outer");
         {
-          using _inner = await asc.scope(CONTEXT);
+          using _inner = await asc.scope("inner");
           await setTimeout(10);
-          assertContextDefined(asc);
+          asc.assert("inner");
         }
-        assertContextDefined(asc, "outer");
+        asc.assert("outer");
       }
-      assertContextNotDefined(asc);
+      asc.assert(undefined);
     });
 
     /**
      * Flow forked inside a scope outlives it and restores {@link AsyncLocalStoreScope.saved} itself.
      */
     void test("scope-saved-restore", async () => {
-      const asc = newLocalStore();
+      const asc = new TestStore();
       let forked: Promise<void> | undefined;
       {
         using scope = await asc.scope(CONTEXT);
         forked = setTimeout(100).then(async () => {
           // runs after the scope was disposed, yet still sees the store it was forked with
-          assertContextDefined(asc);
+          asc.assert(CONTEXT);
           asc.enterWith(scope.saved);
           // `saved` is the store that was current before entering the scope
-          assertContextNotDefined(asc);
+          asc.assert(undefined);
           await setTimeout(10);
           // restored store persists across awaits for the rest of the forked flow
-          assertContextNotDefined(asc);
+          asc.assert(undefined);
         });
         await setTimeout(10);
       }
       // the main flow sees the previous store while the forked flow is still pending
-      assertContextNotDefined(asc);
+      asc.assert(undefined);
       await forked;
     });
 
@@ -185,27 +184,27 @@ void suite("async-context", () => {
      * store, so the store is entered in the function's own flow rather than in the caller's.
      */
     void test("scope-caller", async () => {
-      const asc = newLocalStore();
+      const asc = new TestStore();
       const callee = async () => {
         using _scope = await asc.scope(CONTEXT);
-        assertContextDefined(asc);
+        asc.assert(CONTEXT);
         await setTimeout(10);
-        assertContextDefined(asc);
+        asc.assert(CONTEXT);
       };
       const promise = callee();
       // the callee is suspended at the `await` on the scope, before entering its store
-      assertContextNotDefined(asc);
+      asc.assert(undefined);
       await promise;
-      assertContextNotDefined(asc);
+      asc.assert(undefined);
     });
 
     /**
      * Awaited scope enters its store only when a `using` declaration binds it.
      */
     void test("scope-unbound", async () => {
-      const asc = newLocalStore();
+      const asc = new TestStore();
       const scope = await asc.scope(CONTEXT);
-      assertContextNotDefined(asc);
+      asc.assert(undefined);
       assertThrows(() => scope.saved, /not entered/);
     });
 
@@ -213,47 +212,47 @@ void suite("async-context", () => {
      * Scope bound without `await` fails to compile, and the `using` declaration throws at runtime.
      */
     void test("scope-without-await", () => {
-      const asc = newLocalStore();
+      const asc = new TestStore();
       assertThrows(() => {
         // @ts-expect-error a promise of a scope is not disposable
         using _scope = asc.scope(CONTEXT);
       }, TypeError);
-      assertContextNotDefined(asc);
+      asc.assert(undefined);
     });
 
     /**
      * Scope inside {@link AsyncLocalStore.with} restores the store of `with()` on disposal.
      */
     void test("scope-in-with", async () => {
-      const asc = newLocalStore();
+      const asc = new TestStore();
       await asc.with("outer", async () => {
         {
-          using _scope = await asc.scope(CONTEXT);
+          using _scope = await asc.scope("inner");
           await setTimeout(10);
-          assertContextDefined(asc);
+          asc.assert("inner");
         }
-        assertContextDefined(asc, "outer");
+        asc.assert("outer");
       });
       // `with()` restores the previous store once its callback finishes
-      assertContextNotDefined(asc);
+      asc.assert(undefined);
     });
 
     /**
      * Calling {@link AsyncLocalStore.with} inside a scope restores the scope's store afterwards.
      */
     void test("with-in-scope", async () => {
-      const asc = newLocalStore();
+      const asc = new TestStore();
       {
         using _scope = await asc.scope("outer");
-        await asc.with(CONTEXT, async (saved) => {
+        await asc.with("inner", async (saved) => {
           // the store saved by `with()` is the scope's
           assertDeepEqual(saved, "outer");
           await setTimeout(10);
-          assertContextDefined(asc);
+          asc.assert("inner");
         });
-        assertContextDefined(asc, "outer");
+        asc.assert("outer");
       }
-      assertContextNotDefined(asc);
+      asc.assert(undefined);
     });
   });
 });
