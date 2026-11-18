@@ -109,8 +109,14 @@ export class Logger {
     const data = error instanceof LoggableError ? (error.data ?? []) : [];
     if (data.length > 0) msg += "\nError data: ";
     this.logImpl(options?.level ?? LogLevel.ERROR, 1, msg, data);
-    if (error instanceof Error && error.cause)
-      this.logError(error.cause, { ...options, prefix: "Caused by: " });
+    const cause = error instanceof Error ? error.cause : undefined;
+    // got gives each of its HTTP errors an empty object as cause, which adds nothing to the message
+    const isEmptyObject =
+      typeof cause === "object" &&
+      cause !== null &&
+      !(cause instanceof Error) &&
+      Reflect.ownKeys(cause).length === 0;
+    if (cause && !isEmptyObject) this.logError(cause, { ...options, prefix: "Caused by: " });
   }
 
   // protected
