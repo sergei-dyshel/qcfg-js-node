@@ -691,7 +691,13 @@ async function createEsbuildContext(
     bundle: true,
     format: "esm",
     platform: "node",
-    target: "node22",
+    target: "node24",
+    /**
+     * Keep `using` declarations native: esbuild lowers them into helper functions for every Node
+     * before 25, because Node 24's V8 rejects a bound function as `[Symbol.dispose]` with
+     * `TypeError: Symbol(Symbol.dispose) is not a function`. No disposable here binds one.
+     */
+    supported: { using: true },
     // inline sourcemaps do not work well with remote debugging
     sourcemap: "linked",
     // the sources are not embedded, so a map is about 3 times smaller and faster to load
