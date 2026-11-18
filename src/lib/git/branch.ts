@@ -1,9 +1,20 @@
 /** @file `git branch` and derivatives */
 
 import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
+import { removePrefix } from "@sergei-dyshel/typescript/string";
 import type { Arrayable } from "@sergei-dyshel/typescript/types";
 import { Cmd } from "../cmdline-builder-ns";
 import { logByDefault, runCommand, splitOutput, withOutErr, type RunOptions } from "./common";
+import * as Config from "./config";
+import type { upstreamBranch } from "./rev-parse";
+
+/** Branch of a remote that a local branch tracks, see {@link upstream}. */
+export interface Upstream {
+  remote: string;
+
+  /** Name of the branch on the remote, e.g. `mainline` for its `refs/heads/mainline`. */
+  branch: string;
+}
 
 /**
  * `git branch`
@@ -54,6 +65,23 @@ export async function currentBranch(options?: RunOptions) {
 export async function commitExistsOnRemote(commit: string, options?: RunOptions): Promise<boolean> {
   const branches = await branchList({ ...options, remotes: true, contains: commit });
   return branches.length > 0;
+}
+
+/**
+ * Get the branch of a remote that a local branch tracks, or `undefined` when it tracks none.
+ *
+ * Unlike {@link upstreamBranch}, it reads the `branch.<name>.remote` and `branch.<name>.merge`
+ * configs rather than the remote-tracking branch, so it also answers for a remote branch that was
+ * never fetched.
+ */
+export async function upstream(
+  branch: string,
+  options?: RunOptions,
+): Promise<Upstream | undefined> {
+  const remote = await Config.getCustom(`branch.${branch}.remote`, options);
+  const merge = await Config.getCustom(`branch.${branch}.merge`, options);
+  if (remote === undefined || merge === undefined) return undefined;
+  return { remote, branch: removePrefix(merge, "refs/heads/") };
 }
 
 const branchSchema = Cmd.schema({

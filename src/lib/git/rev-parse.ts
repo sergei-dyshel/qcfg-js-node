@@ -1,5 +1,6 @@
 import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
 import { Cmd } from "../cmdline-builder-ns";
+import type { upstream } from "./branch";
 import {
   Error,
   HEAD,
@@ -125,6 +126,11 @@ export async function head(options?: RunOptions) {
  * `git rev-parse --abbrev-ref --symbolic @{upstream}`
  *
  * Remote-tracking branch or `undefined`
+ *
+ * Throws when the current branch tracks a remote branch that was never fetched, for which git fails
+ * with `upstream branch '<ref>' not stored as a remote-tracking branch`, and when HEAD is detached.
+ * {@link upstream} reads the remote and the branch on it from the config instead, which needs no
+ * fetch.
  */
 export async function upstreamBranch(options?: RunOptions) {
   const result = await raw(

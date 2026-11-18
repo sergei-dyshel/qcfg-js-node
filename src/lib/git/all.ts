@@ -101,6 +101,7 @@ export class Instance {
   branch = this.wrap(Branch.branch);
   branchList = this.wrap(Branch.branchList);
   currentBranch = this.wrap(Branch.currentBranch);
+  upstream = this.wrap(Branch.upstream);
   commitExistsOnRemote = this.wrap(Branch.commitExistsOnRemote);
 
   lsFilesRaw = this.wrap(lsFilesRaw);
