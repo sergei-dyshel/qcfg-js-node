@@ -1,7 +1,7 @@
 import { LoggableError } from "@sergei-dyshel/typescript/error";
 import { randomInt } from "node:crypto";
 import { constants, type FileHandle, open, readFile, rename, unlink } from "node:fs/promises";
-import { setTimeout } from "node:timers/promises";
+import { abortSignalContext } from "../abort-signal";
 import { isErrnoException } from "../error";
 
 const MIN_BACKOFF_MS = 1;
@@ -214,7 +214,8 @@ export class LockFile implements AsyncDisposable {
             path,
             `Timeout of ${options.timeoutMs}ms while waiting for lock`,
           );
-        await setTimeout(backoffMs);
+        // aborted by a termination signal, so that Ctrl-C stops the wait for a lock
+        await abortSignalContext.setTimeoutPromise(backoffMs);
         // must add jitter otherwise equal backoff will may lead to race and timeout
         backoffMs = randomInt(MIN_BACKOFF_MS, Math.min(backoffMs * 2, MAX_BACKOFF_MS));
       }
