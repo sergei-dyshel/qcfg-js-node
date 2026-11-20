@@ -121,13 +121,19 @@ async function sendLocal(message: string, options?: SendOptions) {
       abortSignalContext.get()?.throwIfAborted();
       logger.warn(`Could not read the idle time, assuming the user is not idle: ${String(err)}`);
     }
-    if (idle !== undefined && idle > threshold) {
-      logger.info(`User is idle for ${idle} seconds (threshold ${threshold})`);
-      if (Pushover.configured()) {
-        await sendPushover(message, options);
-        return;
+    if (idle !== undefined) {
+      const exceeded = idle > threshold;
+      logger.log(
+        exceeded ? LogLevel.INFO : LogLevel.DEBUG,
+        `User is idle for ${idle} seconds (threshold ${threshold})`,
+      );
+      if (exceeded) {
+        if (Pushover.configured()) {
+          await sendPushover(message, options);
+          return;
+        }
+        logger.warn("Pushover is not configured, showing the OS notification instead");
       }
-      logger.warn("Pushover is not configured, showing the OS notification instead");
     }
   }
 
