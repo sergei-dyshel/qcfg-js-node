@@ -66,11 +66,12 @@ export function startPerfObserver() {
 }
 
 /**
- * Log the call count and the duration percentiles of every histogram.
+ * Log the call count and the duration percentiles of every histogram that has recorded a call.
  */
 export function dumpPerfHistograms() {
   for (const name in histograms) {
     const histogram = histograms[name];
+    if (histogram.count === 0) continue;
     const data = Object.entries({
       count: histogram.count,
       avg: histogram.mean,

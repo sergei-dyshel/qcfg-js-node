@@ -16,8 +16,8 @@ import type {
   ProcessConfig,
 } from "@xberg-io/tree-sitter-language-pack";
 import pack from "@xberg-io/tree-sitter-language-pack";
-import { RootLogger } from "./logging";
-import { perfTimerifyMethod } from "./performance";
+import { ModuleLogger } from "./logging";
+import { perfTimerify, perfTimerifyMethod } from "./performance";
 
 const DEFAULT_PARSE_TIMEOUT_MS = 5000;
 
@@ -37,7 +37,12 @@ export const {
   manifestLanguages,
 } = pack;
 /** Parse the source and extract the file intelligence the config asks for, e.g. its imports. */
-export const processSource = pack.process;
+export const processSource = perfTimerify(function processSource(
+  source: string,
+  config?: ProcessConfig,
+) {
+  return pack.process(source, config);
+});
 
 /**
  * Whether two nodes are the same node, or both absent.
@@ -129,7 +134,7 @@ export class Language {
       });
       throw this.error;
     }
-    logger.info(`Loading language "${this.name}" took ${(Date.now() - start) / 1000} seconds`);
+    logger.debug(`Loading language "${this.name}" took ${(Date.now() - start) / 1000} seconds`);
   }
 
   /**
@@ -152,7 +157,7 @@ export class Language {
 
 // PRIVATE
 
-const logger = RootLogger.get();
+const logger = new ModuleLogger();
 
 const languages = new Map<string, Language>();
 

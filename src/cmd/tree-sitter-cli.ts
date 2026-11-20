@@ -1,13 +1,20 @@
 /**
  * @file Command-line tool for parsing source files with the tree-sitter language pack.
  *
- *   Prints the syntax tree or the extracted file intelligence of a file, detects the language of a
- *   file from its name and manages the cache of downloaded languages.
+ *   Prints the syntax tree or the extracted file intelligence of a file, times the parsing of every
+ *   file of a directory, detects the language of a file from its name and manages the cache of
+ *   downloaded languages.
  */
 
-import { checkNotNull } from "@sergei-dyshel/typescript/error";
+import { checkNotNull, formatError } from "@sergei-dyshel/typescript/error";
 import { readFile } from "node:fs/promises";
+import { LogLevel, RootLogger } from "../lib/logging";
 import { optique as opt } from "../lib/optique-ns";
+import { dumpPerfHistograms } from "../lib/performance";
+import { rgFiles } from "../lib/shell";
+import { isTTY } from "../lib/terminal";
+import { BarPresets, MultiBar, withProgressBar } from "../lib/terminal/progress-bar";
+import { formatTable } from "../lib/terminal/table";
 import {
   cacheDir,
   cleanCache,
@@ -22,6 +29,22 @@ import {
   type Node,
   type ProcessConfig,
 } from "../lib/tree-sitter";
+
+/** Extractions of {@link processSource}, as the options of the process command name them. */
+type Extraction =
+  | "structure"
+  | "imports"
+  | "exports"
+  | "comments"
+  | "docstrings"
+  | "symbols"
+  | "diagnostics"
+  | "data";
+
+/** Row of the table of the walk counting the files no language was detected for. */
+const UNKNOWN_LANGUAGE = "UNKNOWN";
+
+const logger = RootLogger.get();
 
 /** Shared by the commands that parse a source file: the file, its language and the parse timeout. */
 const sourceOptions = opt.object({
@@ -111,6 +134,41 @@ const processCmd = opt.command(
   },
 );
 
+const walkCmd = opt.command(
+  "walk",
+  opt.object({
+    action: opt.constant("walk"),
+    directory: opt.argument(opt.path({ metavar: "DIR", mustExist: true, type: "directory" }), {
+      description: opt.message`Directory whose files to parse.`,
+    }),
+    process: opt.multiple(
+      opt.option("--process", opt.choice(["symbols", "structure"], { metavar: "EXTRACTION" }), {
+        description: opt.dedentMessage`
+          Instead of only parsing each file, extract this from it, as the ${"process"} command does.
+          May be given several times.`,
+      }),
+    ),
+    noIgnore: opt.option("--no-ignore", {
+      description: opt.message`Include the files that ignore files such as .gitignore exclude.`,
+    }),
+    glob: opt.multiple(
+      opt.option("--glob", opt.string({ metavar: "GLOB" }), {
+        description: opt.dedentMessage`
+          Include only the files matching the glob, or exclude them with a leading ${"!"}.
+          May be given several times.`,
+      }),
+    ),
+  }),
+  {
+    brief: opt.message`Parse every file of a directory and report the parse times`,
+    description: opt.dedentMessage`
+      List the files of the directory with ripgrep, so that ignore files such as .gitignore apply,
+      and parse each one whose language is detected from its name.
+      With ${"--process"}, run the extractions it names on each file instead.
+      Report the duration histogram of the parses and the number of files of each language.`,
+  },
+);
+
 const languagesCmd = opt.command(
   "languages",
   opt.object({
@@ -188,7 +246,7 @@ const cli = opt.merge(
   opt.verbose(),
   opt.group(
     "Commands",
-    opt.or(parseCmd, processCmd, languagesCmd, detectCmd, downloadCmd, cacheCmd),
+    opt.or(parseCmd, processCmd, walkCmd, languagesCmd, detectCmd, downloadCmd, cacheCmd),
   ),
 );
 
@@ -200,7 +258,10 @@ async function main() {
     { brief: opt.message`Parse source files with the tree-sitter language pack` },
     { showDefault: true, showChoices: true },
   );
-  opt.configureLogging(options);
+  // the walk reports its results in log lines
+  opt.configureLogging(options, {
+    baseLogLevel: options.action === "walk" ? LogLevel.INFO : LogLevel.WARN,
+  });
 
   try {
     await runCommand(options);
@@ -226,19 +287,11 @@ async function runCommand(options: Options) {
       return;
     }
     case "process": {
-      const config: ProcessConfig = {
-        language: languageOf(options),
-        // an absent flag is false, which turns off the extractions the pack enables by default
-        structure: options.all || options.structure,
-        imports: options.all || options.imports,
-        exports: options.all || options.exports,
-        comments: options.all || options.comments,
-        docstrings: options.all || options.docstrings,
-        symbols: options.all || options.symbols,
-        diagnostics: options.all || options.diagnostics,
-        dataExtraction: options.all || options.data,
-        parseTimeoutMs: options.timeout,
-      };
+      const config = processConfig(
+        languageOf(options),
+        (extraction) => options.all || options[extraction],
+        options.timeout,
+      );
       const result = processSource(await readFile(options.file, "utf-8"), config);
       // a disabled extraction is an empty array in the result, so print only the enabled ones
       const output: Record<string, unknown> = {
@@ -259,6 +312,9 @@ async function runCommand(options: Options) {
       printLine(JSON.stringify(output, undefined, 2));
       return;
     }
+    case "walk":
+      await walk(options);
+      return;
     case "languages":
       for (const name of options.downloaded ? downloadedLanguages() : manifestLanguages())
         printLine(name);
@@ -282,12 +338,110 @@ async function runCommand(options: Options) {
 }
 
 /**
+ * Parse or process every file of the directory under a progress bar, then report the results.
+ *
+ * Logs the duration histogram of the parses, or of the processing with {@link processSource}, and
+ * prints the number of files of each language.
+ */
+async function walk(options: opt.InferValue<typeof walkCmd>) {
+  const files = await Array.fromAsync(
+    rgFiles(options.directory, { noIgnore: options.noIgnore, glob: [...options.glob] }),
+  );
+  if (files.length === 0) {
+    logger.info(`No files in ${options.directory}`);
+    return;
+  }
+
+  const processing = options.process.length > 0;
+  const extractions = new Set<Extraction>(options.process);
+  const extracted = (extraction: Extraction) => extractions.has(extraction);
+  const counts = new Map<string, number>();
+  let succeeded = 0;
+  let failed = 0;
+  let skipped = 0;
+  const multiBar = isTTY()
+    ? new MultiBar<{ file: string }>(
+        { format: "{bar} {value}/{total} files | {file}" },
+        BarPresets.shades_grey,
+      )
+    : undefined;
+  const bar = multiBar?.create(files.length, 0 /* startValue */, { file: "" });
+  await withProgressBar(multiBar, async () => {
+    for (const [index, file] of files.entries()) {
+      bar?.update(index, { file });
+      const name = detectLanguageFromPath(file) ?? UNKNOWN_LANGUAGE;
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+      if (name === UNKNOWN_LANGUAGE) continue;
+      const language = Language.get(name);
+      // a load that failed was reported then, and fails the same way again
+      if (language.loadError) {
+        skipped++;
+        continue;
+      }
+      // loading also before processing keeps the download of a language out of the timing
+      try {
+        language.load();
+      } catch (err) {
+        logger.warn(`Skipping the files of ${name}: ${formatError(err, { showCause: true })}`);
+        skipped++;
+        continue;
+      }
+      const text = await readFile(file, "utf-8");
+      try {
+        if (processing) processSource(text, processConfig(name, extracted));
+        else language.parse(text);
+        succeeded++;
+      } catch (err) {
+        logger.warn(`${processing ? "Processing" : "Parsing"} ${file} failed: ${formatError(err)}`);
+        failed++;
+      }
+    }
+    bar?.update(files.length);
+  });
+
+  dumpPerfHistograms();
+  logger.info(
+    `${files.length} files: ${succeeded} ${processing ? "processed" : "parsed"}, ` +
+      `${failed} failed, ` +
+      `${skipped} skipped for a language that failed to load, ` +
+      `${counts.get(UNKNOWN_LANGUAGE) ?? 0} without a detected language`,
+  );
+  const rows = [...counts]
+    .map(([language, files]) => ({ language, files }))
+    .sort((a, b) => b.files - a.files);
+  printLine(formatTable(rows, ["language", "files"]));
+}
+
+/**
  * Language of the source file: the one given with the language option, or detected from the name.
  */
 function languageOf(options: { file: string; language: string | undefined }): string {
   const name = options.language ?? detectLanguageFromPath(options.file);
   checkNotNull(name, `Can not detect the language of ${options.file}, give it with --language`);
   return name;
+}
+
+/**
+ * Config of {@link processSource} that runs only the extractions the predicate accepts.
+ */
+function processConfig(
+  language: string,
+  enabled: (extraction: Extraction) => boolean,
+  parseTimeoutMs?: number,
+): ProcessConfig {
+  // a disabled extraction is false, which turns off the extractions the pack enables by default
+  return {
+    language,
+    structure: enabled("structure"),
+    imports: enabled("imports"),
+    exports: enabled("exports"),
+    comments: enabled("comments"),
+    docstrings: enabled("docstrings"),
+    symbols: enabled("symbols"),
+    diagnostics: enabled("diagnostics"),
+    dataExtraction: enabled("data"),
+    parseTimeoutMs,
+  };
 }
 
 /**

@@ -40,6 +40,30 @@ export function endStream(stream: NodeJS.WritableStream) {
   });
 }
 
+/**
+ * Split the text of the stream at the delimiter, yielding each piece as soon as it is complete.
+ *
+ * Buffer chunks are decoded as UTF-8. The text after the last delimiter is the last piece, unless
+ * it is empty.
+ *
+ * REFACTOR: can be moved to iterator.ts
+ */
+export async function* splitStream(
+  stream: AsyncIterable<string | Uint8Array>,
+  delimiter: string,
+): AsyncGenerator<string> {
+  const decoder = new TextDecoder();
+  let rest = "";
+  for await (const chunk of stream) {
+    const text = typeof chunk === "string" ? chunk : decoder.decode(chunk, { stream: true });
+    const pieces = (rest + text).split(delimiter);
+    rest = pieces.pop()!;
+    yield* pieces;
+  }
+  rest += decoder.decode();
+  if (rest !== "") yield rest;
+}
+
 export type LineTransformFunc = (line: string) => string;
 
 /**
