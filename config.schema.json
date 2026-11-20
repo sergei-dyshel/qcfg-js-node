@@ -115,7 +115,7 @@
     "alert.idleThreshold": {
       "type": "number",
       "minimum": 0,
-      "description": "Seconds of keyboard and mouse inactivity on the Mac after which a notification is sent through Pushover instead of being shown on screen. When unset, the idle time is never checked."
+      "description": "Minutes of keyboard and mouse inactivity on the Mac after which a notification is sent through Pushover instead of being shown on screen. When unset, the idle time is never checked."
     }
   }
 }

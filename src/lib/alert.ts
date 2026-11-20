@@ -56,7 +56,7 @@ export const configSpec = section({
     idleThreshold: property({
       schema: zod.number().nonnegative(),
       description:
-        "Seconds of keyboard and mouse inactivity on the Mac after which a notification is sent " +
+        "Minutes of keyboard and mouse inactivity on the Mac after which a notification is sent " +
         "through Pushover instead of being shown on screen. " +
         "When unset, the idle time is never checked.",
     }),
@@ -125,7 +125,7 @@ async function sendLocal(message: string, options?: SendOptions) {
       const exceeded = idle > threshold;
       logger.log(
         exceeded ? LogLevel.INFO : LogLevel.DEBUG,
-        `User is idle for ${idle} seconds (threshold ${threshold})`,
+        `User is idle for ${Math.round(idle)} minutes (threshold ${threshold})`,
       );
       if (exceeded) {
         if (Pushover.configured()) {
@@ -135,6 +135,8 @@ async function sendLocal(message: string, options?: SendOptions) {
         logger.warn("Pushover is not configured, showing the OS notification instead");
       }
     }
+  } else {
+    logger.debug("No idle threshold configured");
   }
 
   logger.info("Showing OS notification");
