@@ -210,6 +210,11 @@ const gitCmd = opt.command(
   "git",
   opt.object({
     action: opt.constant("git"),
+    /**
+     * BUG: `proj git --help` passes `--help` to git instead of showing the help of this command,
+     * since the capture takes a leading `--help` too. See `Wrapper subcommands` in
+     * docs/optique.md.
+     */
     // captures all remaining tokens, so global options must precede the subcommand
     args: opt.passThrough({ format: "greedy" }),
   }),
@@ -224,6 +229,11 @@ const runCmd = opt.command(
   "run",
   opt.object({
     action: opt.constant("run"),
+    /**
+     * BUG: `proj run --help` runs `--help` as the tool instead of showing the help of this command,
+     * since the capture takes a leading `--help` too. See `Wrapper subcommands` in
+     * docs/optique.md.
+     */
     // captures all remaining tokens, so global options must precede the subcommand
     args: opt.passThrough({ format: "greedy" }),
   }),

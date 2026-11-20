@@ -61,6 +61,8 @@ export interface Property<S extends zod.ZodTypeAny = zod.ZodTypeAny> {
 
   /**
    * Merge behaviour when multiple sources provide a value;
+   *
+   * BUG: not implemented, {@link getValue} uses the value of the first source that has the key.
    */
   merge?: boolean;
 }
