@@ -4,4 +4,5 @@
 
 export * from "./du";
 export * from "./ps";
+export * from "./ripgrep";
 export * from "./rm";
