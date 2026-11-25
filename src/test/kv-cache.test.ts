@@ -59,7 +59,8 @@ for (const backend of backends) {
 
         await cache.write(key, data, { time });
         const result = await cache.read(key);
-        assertDeepEqual(result.data, data);
+        // the backends return different `Uint8Array` subclasses, which a strict comparison tells apart
+        assertDeepEqual(Buffer.from(result.data), Buffer.from(data));
         assertDeepEqual(result.time, time);
       }),
     );
@@ -74,7 +75,7 @@ for (const backend of backends) {
         const time = new Date(2026, 5, 1);
         await cache.write("key", data, { time });
         const result = await cache.read("key");
-        assertDeepEqual(result.data, data);
+        assertDeepEqual(Buffer.from(result.data), Buffer.from(data));
         assertDeepEqual(result.time, time);
         assertDeepEqual(await cache.keys(), ["key"]);
       }),
@@ -131,7 +132,7 @@ for (const backend of backends) {
         }
         using stack = new DisposableStack();
         const result = await backend.open(stack, true /* persistent */).read("key");
-        assertDeepEqual(result.data, data);
+        assertDeepEqual(Buffer.from(result.data), Buffer.from(data));
         assertDeepEqual(result.time, time);
       }),
     );
