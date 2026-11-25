@@ -36,7 +36,11 @@ export async function asyncRetry<R>(
     /** Maximum delay between retries, in milliseconds, by default unbound */
     maxDelayMs?: number;
 
-    /** Whether each wait lasts a random time between zero and the delay ("full jitter"). */
+    /**
+     * Whether each wait lasts a random time between zero and the delay ("full jitter").
+     *
+     * It has no effect for a `delayMs` of 1: Node runs a shorter wait after 1 ms.
+     */
     jitter?: boolean;
 
     /**
