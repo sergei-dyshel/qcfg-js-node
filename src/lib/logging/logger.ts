@@ -106,7 +106,7 @@ export class Logger {
         msg += `\n(Couldn not parse error stack trace: ${String(err)})\n${error.stack}`;
       }
     }
-    const data = error instanceof LoggableError ? (error.data ?? []) : [];
+    const data = options?.showData && error instanceof LoggableError ? (error.data ?? []) : [];
     if (data.length > 0) msg += "\nError data: ";
     this.logImpl(options?.level ?? LogLevel.ERROR, 1, msg, data);
     const cause = error instanceof Error ? error.cause : undefined;
