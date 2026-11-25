@@ -141,8 +141,13 @@ export class BuildCommand extends BaseBuildCommand {
       /** Log level of the message about target being rebuilt */
       rebuildLogLevel: this.flags.force ? LogLevel.INFO : LogLevel.WARN,
     });
-    await context.rebuild();
-    await context.dispose();
+    // REFACTOR: reuse this block in all commands
+    try {
+      await context.rebuild();
+    } finally {
+      // a context left undisposed keeps the esbuild service, and so the process, running
+      await context.dispose();
+    }
   }
 }
 
@@ -249,8 +254,11 @@ export class RunCommand extends BaseRunCommand {
         dry: false,
         vscodeExt: false,
       });
-      await context.rebuild();
-      await context.dispose();
+      try {
+        await context.rebuild();
+      } finally {
+        await context.dispose();
+      }
     } else if (this.flags.ifBuilt) {
       logger.warn(`'${target.out}' is up to date, not running`);
       return;
@@ -355,8 +363,11 @@ export class TestCommand extends BaseRunCommand {
         dry: false,
         vscodeExt: false,
       });
-      await context.rebuild();
-      await context.dispose();
+      try {
+        await context.rebuild();
+      } finally {
+        await context.dispose();
+      }
     } else {
       logger.info("No tests to build");
     }
