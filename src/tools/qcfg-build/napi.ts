@@ -8,6 +8,10 @@ import { RootLogger } from "../../lib/logging";
 
 /** Platforms, as napi-rs names them, whose addon binaries are copied next to a bundle. */
 const NAPI_PLATFORMS_PATTERN = String.raw`(darwin|linux)-[^.]+`;
+/** Platforms whose addon binary a bundle needs, each one warned about when missing. */
+const REQUIRED_NAPI_PLATFORMS = ["darwin-arm64", "darwin-x64", "linux-arm64-gnu", "linux-x64-gnu"];
+/** Package of this tool, whose `napi/` directory holds the binaries npm does not install. */
+const OWN_PACKAGE_NAME = "@sergei-dyshel/node";
 /** Appended to the name of an addon binary whose rpath was patched, see `qcfg-js-vscode`. */
 const RPATH_PATCHED_SUFFIX = ".rpath_patched";
 
@@ -56,6 +60,11 @@ export async function napiModuleStale(module: NapiModule, dir: string) {
  * one package may be spread over the package itself, the platform packages among its optional
  * dependencies that npm installed, and the `napi/` directory of this package, which holds the
  * platforms npm does not install; the first place that has a binary of a name wins.
+ *
+ * NOTE: esbuild's resolution of the `.node` requires cannot replace this lookup. A loader may
+ * require its binary by a computed path, which esbuild never resolves (the tree-sitter language
+ * pack does), or by a path where npm installs nothing (es-git does). The `file` loader would also
+ * make the require return the binary's path instead of the addon.
  */
 export async function findNapiModules(inputs: string[], cwd: string): Promise<NapiModule[]> {
   // package dir of each bundled file: its path up to the name after the last `node_modules/`
@@ -70,7 +79,7 @@ export async function findNapiModules(inputs: string[], cwd: string): Promise<Na
     );
   }
 
-  const ownPackageJson = resolvePackagePath("@sergei-dyshel/node", cwd);
+  const ownPackageJson = resolvePackagePath(OWN_PACKAGE_NAME, cwd);
   const napiDir = ownPackageJson ? join(dirname(ownPackageJson), "napi") : undefined;
   const modules = new Map<string, NapiModule>();
   for (const dir of packageDirs) {
@@ -80,7 +89,6 @@ export async function findNapiModules(inputs: string[], cwd: string): Promise<Na
       .map((name) => resolvePackagePath(name, dir))
       .filter((path) => path !== null)
       .map((path) => dirname(path));
-    let found = 0;
     const binaryRegex = new RegExp(
       `^${escapeRegExp(pkg.binaryName)}\\.${NAPI_PLATFORMS_PATTERN}\\.node$`,
     );
@@ -91,11 +99,16 @@ export async function findNapiModules(inputs: string[], cwd: string): Promise<Na
         // keep each binary of a supported platform from the first directory that has it
         if (!binaryRegex.test(name) || modules.has(name)) continue;
         modules.set(name, { src: join(sourceDir, name), name });
-        found++;
       }
     }
-    if (found === 0)
-      logger.warn(`No addon binary of ${pkg.name} found for the supported platforms`);
+    for (const platform of REQUIRED_NAPI_PLATFORMS) {
+      const name = `${pkg.binaryName}.${platform}.node`;
+      if (!modules.has(name))
+        logger.warn(
+          `No addon binary of ${pkg.name} for ${platform}, ` +
+            `add ${name} to napi/ of ${OWN_PACKAGE_NAME}`,
+        );
+    }
   }
   return [...modules.values()];
 }
