@@ -2,7 +2,7 @@
 
 Optique is a type-safe combinatorial CLI parser for TypeScript, inspired by Haskell's optparse-applicative and Zod. Instead of describing a CLI with configuration objects, you _build_ it from small, composable functions called parser combinators, and TypeScript automatically infers the exact type of the parsed result.
 
-This document is a single-file knowledge base for writing CLIs with Optique. It was assembled from the official documentation and covers basic usage (tutorial), every combinator and value parser, runners and execution, shell completion, man pages, command discovery, advanced extension points, a cookbook of practical recipes, and common pitfalls. Dedicated guides for integration packages (Zod, Valibot, Temporal, Git, Clack, Inquirer, LogTape, Standard Schema) and installation/comparison pages are not included; where the original text linked to them, the link was flattened to plain text.
+This document is a single-file knowledge base for writing CLIs with Optique. It was assembled from the official documentation and covers basic usage (tutorial), every combinator and value parser, runners and execution, shell completion, man pages, Markdown command references, command discovery, advanced extension points, testing, a cookbook of practical recipes, and common pitfalls. Dedicated guides for integration packages (Zod, Valibot, Temporal, Git, Clack, Inquirer, LogTape, Standard Schema) and installation/comparison pages are not included; where the original text linked to them, the link was flattened to plain text.
 
 ### How to read the examples
 
@@ -12,7 +12,7 @@ Code examples come from documentation pages that type-check every block with Two
 
 This file is derived from the pages in the Optique repository's _docs/_ directory. When the official documentation changes, rebuild the affected chapters by repeating the process below rather than editing prose here by hand, so the whole document stays consistent.
 
-_Read the source pages in full, in this order._ Each page becomes one top-level chapter, keeping its own title, and the chapters appear in this sequence: _tutorial.md_; then _concepts/primitives.md_, _concepts/valueparsers.md_, _concepts/modifiers.md_, _concepts/constructs.md_, _concepts/dependencies.md_, _concepts/derived-defaults.md_, _concepts/completion.md_, _concepts/man.md_, _concepts/discover.md_, _concepts/messages.md_, _concepts/runners.md_, _concepts/extend.md_; then _cookbook.md_, and _pitfalls.md_ last. The order runs from learning material through reference material to recipes and gotchas.
+_Read the source pages in full, in this order._ Each page becomes one top-level chapter, keeping its own title, and the chapters appear in this sequence: _tutorial.md_; then _concepts/primitives.md_, _concepts/valueparsers.md_, _concepts/modifiers.md_, _concepts/constructs.md_, _concepts/dependencies.md_, _concepts/derived-defaults.md_, _concepts/completion.md_, _concepts/man.md_, _concepts/markdown-reference.md_, _concepts/discover.md_, _concepts/messages.md_, _concepts/runners.md_, _concepts/extend.md_, _concepts/testing.md_; then _cookbook.md_, and _pitfalls.md_ last. The order runs from learning material through reference material to recipes and gotchas.
 
 _Leave out the pages that are not needed in order to write a CLI._ That means _index.md_ (the landing page), _install.md_, _why.md_, _changelog.md_, _compare/_ (framework comparisons), and _integrations/_ (the per-package integration guides). A new page under _concepts/_ belongs in the chapter list above; a new page under _integrations/_ does not, unless that entire group is folded in later.
 
@@ -38,6 +38,7 @@ _Check the result before finishing._ Every in-file anchor should resolve to a re
   - [Modularization and reusability](#modularization-and-reusability)
   - [Production CLI applications](#production-cli-applications)
   - [Integrating external data sources](#integrating-external-data-sources)
+  - [Testing your CLI](#testing-your-cli)
   - [Next steps](#next-steps)
 - [Primitive parsers](#primitive-parsers)
   - [constant() parser](#constant-parser)
@@ -53,6 +54,7 @@ _Check the result before finishing._ Every in-file anchor should resolve to a re
   - [Hidden parsers](#hidden-parsers)
 - [Value parsers](#value-parsers)
   - [string() parser](#string-parser)
+  - [regExp() parser](#regexp-parser)
   - [keyValue() parser](#keyvalue-parser)
   - [integer() parser](#integer-parser)
   - [float() parser](#float-parser)
@@ -60,11 +62,14 @@ _Check the result before finishing._ Every in-file anchor should resolve to a re
   - [color() parser](#color-parser)
   - [choice() parser](#choice-parser)
   - [biject() parser](#biject-parser)
+  - [normalizeInput() combinator](#normalizeinput-combinator)
+  - [withSuggestions() combinator](#withsuggestions-combinator)
   - [transform() combinator](#transform-combinator)
   - [firstOf() combinator](#firstof-combinator)
   - [json() parser](#json-parser)
   - [cron() parser](#cron-parser)
   - [url() parser](#url-parser)
+  - [origin() parser](#origin-parser)
   - [locale() parser](#locale-parser)
   - [uuid() parser](#uuid-parser)
   - [semVer() parser](#semver-parser)
@@ -110,9 +115,11 @@ _Check the result before finishing._ Every in-file anchor should resolve to a re
   - [Option ordering independence](#option-ordering-independence)
   - [Default value behavior](#default-value-behavior)
   - [Multiple dependencies with deriveFrom()](#multiple-dependencies-with-derivefrom)
+  - [Chaining derived dependency sources](#chaining-derived-dependency-sources)
   - [Shell completion support](#shell-completion-support)
   - [Practical example: Git-like CLI](#practical-example-git-like-cli)
-  - [Limitations](#limitations)
+  - [Interactive sources](#interactive-sources)
+  - [Evaluation order and failures](#evaluation-order-and-failures)
 - [Derived defaults](#derived-defaults)
   - [Basic usage](#basic-usage)
   - [Priority order](#priority-order)
@@ -132,13 +139,21 @@ _Check the result before finishing._ Every in-file anchor should resolve to a re
   - [Basic usage](#basic-usage-1)
   - [Using with Program](#using-with-program)
   - [Man page options](#man-page-options)
+  - [Defaults and choices](#defaults-and-choices)
   - [Complete example](#complete-example)
   - [Generated man page structure](#generated-man-page-structure)
+  - [Command alias documentation](#command-alias-documentation)
+  - [Environment documentation](#environment-documentation)
   - [Async parsers](#async-parsers)
   - [Integration patterns](#integration-patterns)
   - [Roff formatting](#roff-formatting)
   - [Viewing generated man pages](#viewing-generated-man-pages)
   - [CLI tool](#cli-tool)
+- [Markdown command references](#markdown-command-references)
+  - [Declaring coverage](#declaring-coverage)
+  - [Collecting supported definitions](#collecting-supported-definitions)
+  - [Build and runtime entry points](#build-and-runtime-entry-points)
+  - [Visibility, formatting, and anchors](#visibility-formatting-and-anchors)
 - [Command discovery](#command-discovery)
   - [Command modules](#command-modules)
   - [Running a discovered program](#running-a-discovered-program)
@@ -146,6 +161,7 @@ _Check the result before finishing._ Every in-file anchor should resolve to a re
   - [Generating static module maps](#generating-static-module-maps)
   - [Running manually imported commands](#running-manually-imported-commands)
   - [Lifecycle hooks](#lifecycle-hooks)
+  - [Testing a discovered program](#testing-a-discovered-program)
   - [File names and extensions](#file-names-and-extensions)
   - [Duplicate paths](#duplicate-paths)
   - [When to use command discovery](#when-to-use-command-discovery)
@@ -162,6 +178,8 @@ _Check the result before finishing._ Every in-file anchor should resolve to a re
   - [Output customization](#output-customization)
   - [Customizing parser error messages](#customizing-parser-error-messages)
   - [Automatic “Did you mean?” suggestions](#automatic-did-you-mean-suggestions)
+  - [Terminal themes](#terminal-themes)
+  - [Injecting a message formatter](#injecting-a-message-formatter)
 - [Runners and execution](#runners-and-execution)
   - [Bundling parsers with metadata](#bundling-parsers-with-metadata)
   - [Low-level parsing with parse()](#low-level-parsing-with-parse)
@@ -170,11 +188,13 @@ _Check the result before finishing._ Every in-file anchor should resolve to a re
   - [Async parser execution](#async-parser-execution)
   - [Type inference with InferValue<T>](#type-inference-with-infervaluet)
   - [When to use each approach](#when-to-use-each-approach)
+  - [Custom terminal presentation](#custom-terminal-presentation)
 - [Extending Optique with runtime context](#extending-optique-with-runtime-context)
   - [Introduction](#introduction)
   - [The annotations system](#the-annotations-system)
   - [Basic usage](#basic-usage-3)
   - [Creating custom parsers with annotations](#creating-custom-parsers-with-annotations)
+  - [Declaring empty-input behavior](#declaring-empty-input-behavior)
   - [Use cases](#use-cases)
   - [Type safety](#type-safety)
   - [Best practices](#best-practices-1)
@@ -184,10 +204,20 @@ _Check the result before finishing._ Every in-file anchor should resolve to a re
   - [Using runWith()](#using-runwith)
   - [Building custom source contexts](#building-custom-source-contexts)
   - [Limitations and considerations](#limitations-and-considerations)
+  - [Source-only documentation](#source-only-documentation)
+- [Testing](#testing)
+  - [Execution boundaries](#execution-boundaries)
+  - [Choosing a layer](#choosing-a-layer)
+  - [Testing a parser](#testing-a-parser)
+  - [Testing a run](#testing-a-run)
+  - [Testing command discovery and dispatch](#testing-command-discovery-and-dispatch)
+  - [Testing a real CLI](#testing-a-real-cli)
+  - [Shared contracts](#shared-contracts)
 - [CLI patterns cookbook](#cli-patterns-cookbook)
   - [Core patterns](#core-patterns)
   - [Default value patterns](#default-value-patterns)
   - [Application structure patterns](#application-structure-patterns)
+  - [Application helper patterns](#application-helper-patterns)
   - [Integration patterns](#integration-patterns-1)
 - [Common pitfalls](#common-pitfalls)
   - [or() is not “optional alternatives”](#or-is-not-optional-alternatives)
@@ -1007,7 +1037,8 @@ const config = run(prog, {
   help: "both", // Enable --help option AND help subcommand
   aboveError: "usage", // Show usage information above errors
   colors: true, // Force colored output (auto-detected by default)
-  maxWidth: 100, // Set help text width (terminal width by default)
+  maxWidth: 100, // Set help text width (auto-detected by default)
+  termWidth: "auto", // Fit the term column to visible help entries
   errorExitCode: 2, // Custom exit code for errors (default: 1)
 });
 
@@ -1015,6 +1046,8 @@ const config = run(prog, {
 // $ my-tool --help
 // $ my-tool help
 ```
+
+With `termWidth: "auto"`, Optique measures the terminal display width of visible terms after built-in help/version/completion entries have been added. The default remains a fixed 26-column term width when this option is omitted.
 
 ### Complete CLI application
 
@@ -1273,7 +1306,84 @@ prompt(bindEnv(bindConfig(option("--host", string()), { ... }), { ... }), { ... 
 
 See the [cookbook](#combining-with-interactive-prompts) for a complete example.
 
+## Testing your CLI
+
+A CLI can be tested at more than one depth, and choosing the depth is most of the work. Checking that `--timeout 10000` becomes the number `10000` does not require rendering help text or starting a process, and checking what `--help` prints does not require running the code that consumes the parsed value. The _@optique/testing_ package gives each of those boundaries its own entry point, so the scope of a test is visible from its import: _@optique/testing/parser_ for a parser alone, _@optique/testing/run_ for what the runner writes and how it exits, _@optique/testing/discover_ for command dispatch, and _@optique/testing/cli_ for a real entry point in a child process.
+
+The narrowest layer runs the parser over a complete argument list and hands the outcome back as a value. Nothing is rendered and nothing exits, so the assertions are about the data your parser produces. Here is the `test` command from the build tool above:
+
+```ts
+import assert from "node:assert/strict";
+import { object } from "@optique/core/constructs";
+import { optional, withDefault } from "@optique/core/modifiers";
+import { command, constant, option } from "@optique/core/primitives";
+import { integer, string } from "@optique/core/valueparser";
+import { parseArgsSync } from "@optique/testing/parser";
+
+const testCommand = command(
+  "test",
+  object({
+    action: constant("test"),
+    watch: optional(option("-w", "--watch")),
+    coverage: optional(option("--coverage")),
+    pattern: optional(option("--pattern", string())),
+    timeout: withDefault(option("--timeout", integer({ min: 1 })), 5000),
+  }),
+);
+
+const result = parseArgsSync(testCommand, ["test", "--coverage", "--timeout", "10000"]);
+
+if (result.success) {
+  assert.equal(result.value.timeout, 10000);
+  assert.ok(result.value.coverage);
+} else {
+  assert.fail(`Unexpected failure: ${result.remainingArgs.join(" ")}`);
+}
+```
+
+Use `parseArgsSync()` for synchronous parsers and `parseArgs()` when a parser may be asynchronous. Both return failures as values instead of throwing, so a test can assert on the error the same way it asserts on a success.
+
+Once help text is what you care about, move one layer out. `captureRun()` runs what `run()` runs, but writes into strings and records the exit code instead of touching process streams:
+
+```ts
+import { object } from "@optique/core/constructs";
+import { optional, withDefault } from "@optique/core/modifiers";
+import { command, constant, option } from "@optique/core/primitives";
+import { integer, string } from "@optique/core/valueparser";
+
+const testCommand = command(
+  "test",
+  object({
+    action: constant("test"),
+    watch: optional(option("-w", "--watch")),
+    coverage: optional(option("--coverage")),
+    pattern: optional(option("--pattern", string())),
+    timeout: withDefault(option("--timeout", integer({ min: 1 })), 5000),
+  }),
+);
+import assert from "node:assert/strict";
+import { captureRun } from "@optique/testing/run";
+
+const result = await captureRun(testCommand, {
+  args: ["test", "--help"],
+  programName: "build-tool",
+  help: "option",
+  colors: false,
+  maxWidth: 80,
+});
+
+assert.equal(result.kind, "exited");
+assert.match(result.stdout, /--coverage/);
+assert.equal(result.stderr, "");
+```
+
+Setting `colors` and `maxWidth` explicitly matters here. Without them the runner keeps its usual defaults, which depend on the test process's terminal and environment variables, and the rendered text differs between your machine and CI.
+
+Command dispatch and full process behavior have their own layers, which the [testing guide](#testing) covers along with the one rule that catches people out: output written directly through `console.log()` or `print()` bypasses the in-process captures, so asserting on it needs a child process.
+
 ## Next steps
+
+For a complete executable, follow the [file inspection example]. It connects static `runProgram()` registration and resource hooks to tests, Bash completion, an offline npm package, and a standalone executable.
 
 You now have a solid foundation for building CLI applications with Optique. Here are some directions to explore next:
 
@@ -1282,6 +1392,8 @@ You now have a solid foundation for building CLI applications with Optique. Here
 - [Concept guides](#primitive-parsers): Deep dives into primitives, value parsers, combinators, shell completion, and man page generation
 - Integration packages: environment variables, config files, Inquirer.js prompts, Zod/Valibot, Git references, Temporal dates
 - Why Optique?: The design philosophy behind parser combinators
+
+[file inspection example]: https://github.com/dahlia/optique/tree/main/examples/file-inspect
 
 # Primitive parsers
 
@@ -1443,7 +1555,21 @@ Java-style : `-port 8080`
 
 DOS-style : `/port:8080`
 
-Bundled short options : `-abc` (equivalent to `-a -b -c` for boolean flags)
+Bundled short options : `-abc` (equivalent to `-a -b -c` for Boolean flags)
+
+### Attached short-option values
+
+_This feature is available since Optique 1.4.0._
+
+Write `-p8080` for `-p 8080` when `-p` takes a value. The option can also follow flags in a bundle: `-abp8080` is equivalent to `-a -b -p 8080`. These forms also work with Unicode short names such as `-é`.
+
+Short-option bundles are read from left to right. When an option takes a value, the entire remaining suffix is its value; if the suffix is empty, the next argument supplies the value. For example, `-pn 5` gives `-p` the value `"n"`, not `"5"`. Invalid values produce a value error rather than another attempt to split the bundle. A declared numeric flag such as `-5` does not change the meaning of `-p5` when `-p` takes a value.
+
+The suffix is literal: `-p=8080` supplies `"=8080"`, and `-p-5` supplies `"-5"`. Use `--port=8080` for an equals-separated value. A bare `-p` requires the next argument, which can be an empty string or even `--`; otherwise `--` ends option parsing as usual.
+
+A declared single-dash name such as `-port`, or its `-port=8080` form, takes precedence over splitting it into `-p` and a value. This includes hidden names and names of options already used, which retain their duplicate-option errors. Names competing through `or()`/`longestMatch()` are considered together, while options inside a command become available only after entering that command. In `seq()`, reached names remain reserved, including children reachable by skipping an optional or completed child. Conditional candidates share names when the discriminator can be skipped; a branch committed by consuming input contributes its own names. Failed and empty probes keep candidate names reserved. A name does not reserve arbitrary extensions: `-portXYZ` can still give `-p` the value `"ortXYZ"`.
+
+Value completion also accepts attached forms, such as `-fj`/`-xfj` for a `-f` option whose choices include `"json"`. Prefixes that could still name a longer option complete that name first. File values in attached forms keep native file completion: the option part, such as `-f` in `-fsrc/main.ts`, becomes the file suggestion's literal `prefix`, so shells match only the path and restore the option when inserting a candidate.
 
 ### Option ordering
 
@@ -1561,6 +1687,28 @@ const parser = flag("-f", "--force", {
 ```
 
 The `flag()` parser has the same priority (10) as `option()` to ensure consistent option handling.
+
+### Custom errors
+
+_This option is available since Optique 1.4.0._
+
+`errors.unexpectedValue` customizes the error for a value attached to a flag as `--name=value`, `-name=value` (a single-dash long name), or `/name:value`. It accepts a static `Message` or a function that receives the matched option name and the value after the separator, including an empty string:
+
+```ts
+import { message, optionName, value } from "@optique/core/message";
+import { flag } from "@optique/core/primitives";
+
+const verboseFlag = flag("--verbose", {
+  errors: {
+    unexpectedValue: (name, input) =>
+      message`${optionName(name)} takes no value, got ${value(input)}.`,
+  },
+});
+```
+
+See [customizing parser error messages](#customizing-parser-error-messages) for the other error options.
+
+Keep mismatch callbacks free of side effects. With [deferred mismatch diagnostics](#deferred-mismatch-diagnostics), a successful parse can discard mismatches without calling them.
 
 ## `negatableFlag()` parser
 
@@ -1833,7 +1981,38 @@ const installCommand = command(
 );
 ```
 
-Aliases parse exactly like the canonical command name. They are suggested by shell completion, but usage and help output continue to show only the canonical name. This keeps the public help text focused on the preferred command name without requiring a duplicate hidden command branch.
+Aliases parse exactly like the canonical command name. They are suggested by shell completion, but by default usage and help output continue to show only the canonical name. This keeps the public help text focused on the preferred command name without requiring a duplicate hidden command branch.
+
+#### Showing aliases in help
+
+_This feature is available since Optique 1.4.0._
+
+To let users discover aliases from help, set `showAliases` on the command. Its entry in command lists then gets an annotation after the description:
+
+```ts
+import { object } from "@optique/core/constructs";
+import { message } from "@optique/core/message";
+import { command, option } from "@optique/core/primitives";
+import { string } from "@optique/core/valueparser";
+
+const installCommand = command(
+  "install",
+  object({
+    packageName: option("--package", string()),
+  }),
+  {
+    aliases: ["i", "add"],
+    showAliases: true,
+    description: message`Install a package.`,
+  },
+);
+```
+
+```text
+  install                     Install a package. (aliases: i, add)
+```
+
+To show the aliases of every command at once, pass `showAliases` to the runner instead; see [alias display](#alias-display). A command's own `showAliases` always takes precedence over the runner option, so `showAliases: false` keeps a particular command's aliases hidden even when the runner shows the others. The setting applies only to that command's entry, not to its subcommands, and usage lines always show the canonical name.
 
 Command aliases share the command namespace with sibling commands in alternative-style compositions. Optique throws a `TypeError` when a command name or alias collides with another command name or alias among active siblings in `or()`, `longestMatch()`, `object()`, or `merge()`.
 
@@ -1874,6 +2053,27 @@ const config = command("config", configCommands, {
 ```
 
 The `ellipsis` term is display-only. It does not change parsing behavior or shell completion.
+
+### Command usage visibility
+
+_This API is available since Optique 1.4.0._
+
+`showUsage` on `command()` can override the runner's usage visibility for that command and its descendants. This lets root help omit the synopsis while subcommand help keeps it:
+
+```ts
+import { or } from "@optique/core/constructs";
+import { command, option } from "@optique/core/primitives";
+import { run } from "@optique/run";
+
+const cli = or(
+  command("build", option("--watch"), { showUsage: true }),
+  command("test", option("--verbose"), { showUsage: true }),
+);
+
+run(cli, { help: "both", showUsage: false });
+```
+
+Here, `--help` hides the usage line, while `build --help` and `help build` show it. An omitted command setting inherits the nearest ancestor's explicit setting, then the runner's setting, with a final default of `true`. A child can set either `true` or `false` to override that inherited value. These settings also apply to full help above errors with `aboveError: "help"`; usage-only error preambles remain unchanged.
 
 ### Nested subcommands
 
@@ -1983,26 +2183,31 @@ This format covers most CLI styles while still being reasonably predictable.
 
 #### `"greedy"`
 
-Captures _all remaining tokens_ from the first unrecognized token onwards, regardless of whether they would match other parsers:
+Captures _all remaining tokens_ from the first unrecognized token onwards, regardless of whether they would match other parsers. Use [`seq()`](#seq-parser) to require a program name before capture can start:
 
 ```ts
-import { object } from "@optique/core/constructs";
+import { seq } from "@optique/core/constructs";
+import { map } from "@optique/core/modifiers";
 import { argument, command, passThrough } from "@optique/core/primitives";
 import { string } from "@optique/core/valueparser";
 
 const parser = command(
   "exec",
-  object({
-    container: argument(string()),
-    args: passThrough({ format: "greedy" }),
-  }),
+  map(
+    seq(argument(string({ metavar: "PROGRAM" })), passThrough({ format: "greedy" })),
+    ([program, args]) => ({ program, args }),
+  ),
 );
 
-// myproxy exec mycontainer --verbose -it bash
-// → { container: "mycontainer", args: ["--verbose", "-it", "bash"] }
+// myproxy exec my-program --help
+// → { program: "my-program", args: ["--help"] }
 ```
 
-> [!CAUTION] The `"greedy"` format requires careful use because it can shadow explicit parsers. Once greedy mode triggers, all remaining tokens are consumed. Typically used only when you have _no other options to parse_ after the pass-through point, or in subcommand-specific contexts where the entire subcommand is pass-through.
+With built-in help enabled, `myproxy exec --help` displays the wrapper's help, while `myproxy exec my-program --help` forwards `--help` to the program. See the [wrapper recipe](#subcommand-specific-pass-through) for a complete example with wrapper options and help enabled.
+
+An immediate `--` after `PROGRAM` is consumed by `seq()` as an options terminator before greedy capture starts. A `--` after capture has started is included in `args`.
+
+> [!CAUTION] Once greedy capture starts, all remaining tokens are consumed, including `--help`. Built-in help does not reinterpret consumed tokens. Field order in `object()` does not delay capture; use `seq()` to require another parser to match before capture starts.
 
 ### Priority
 
@@ -2269,6 +2474,7 @@ Every value parser implements the `ValueParser<M, T>` interface, which defines h
 | Parser                           | Module                     | Return type                    | Description                                         |
 | -------------------------------- | -------------------------- | ------------------------------ | --------------------------------------------------- |
 | `string()`                       | _@optique/core_            | `string`                       | Any string, with optional pattern validation        |
+| `regExp()`                       | _@optique/core_            | `RegExp`                       | Regular expression source with fixed flags          |
 | `keyValue()`                     | _@optique/core_            | readonly `[key, value]`        | Key–value pair such as `KEY=VALUE`                  |
 | `integer()`                      | _@optique/core_            | `number` or `bigint`           | Integer with range validation                       |
 | `float()`                        | _@optique/core_            | `number`                       | Floating-point number                               |
@@ -2277,10 +2483,13 @@ Every value parser implements the `ValueParser<M, T>` interface, which defines h
 | `choice()`                       | _@optique/core_            | string or number literal union | Enumerated values                                   |
 | `biject()`                       | _@optique/core_            | mapped value type              | One-to-one string-to-value choices                  |
 | `transform()`                    | _@optique/core_            | mapped value type              | Reversible value parser transformation              |
+| `normalizeInput()`               | _@optique/core_            | wrapped parser's value type    | Normalize raw input before validation               |
+| `withSuggestions()`              | _@optique/core_            | wrapped parser's value type    | Attach completion candidates to a parser            |
 | `firstOf()`                      | _@optique/core_            | union of constituent types     | First-match union of value parsers                  |
 | `json()`                         | _@optique/core_            | `Json`                         | Any JSON value, with optional root type restriction |
 | `cron()`                         | _@optique/core_            | `CronExpression`               | Cron schedule expression                            |
 | `url()`                          | _@optique/core_            | `URL`                          | URL with protocol filtering                         |
+| `origin()`                       | _@optique/core_            | `URL`                          | Web origin (scheme, host, port)                     |
 | `locale()`                       | _@optique/core_            | `Intl.Locale`                  | BCP 47 locale identifier                            |
 | `uuid()`                         | _@optique/core_            | `string`                       | UUID with RFC 9562 validation                       |
 | `semVer()`                       | _@optique/core_            | `SemVerString` or `SemVer`     | Semantic Versioning 2.0.0                           |
@@ -2349,6 +2558,54 @@ Error: Expected a string matching pattern ^\d+\.\d+\.\d+$, but got 1.2.
 ```
 
 The `string()` parser uses `"STRING"` as its default metavar, which appears in help text to indicate what kind of input is expected.
+
+## `regExp()` parser
+
+_This API is available since Optique 1.3.0._
+
+The `regExp()` parser compiles a command-line value as the source of a JavaScript [`RegExp`]. It returns a `RegExp` object instead of the original string, so the pattern is ready to use after parsing.
+
+```ts
+import { regExp } from "@optique/core/valueparser";
+
+const pattern = regExp();
+const insensitivePattern = regExp({ flags: "iu" });
+
+const result = insensitivePattern.parse("^café$");
+if (result.success) {
+  result.value.test("CAFÉ"); // true
+}
+```
+
+The parser treats the entire input token as the source. It does not interpret slash-delimited notation, so `/foo/i` matches that literal text rather than creating the source `foo` with the `i` flag. Set fixed flags when constructing the parser instead:
+
+```ts
+import { regExp } from "@optique/core/valueparser";
+
+const pattern = regExp({
+  flags: "giu",
+  metavar: "PATTERN",
+});
+```
+
+Invalid, duplicate, and incompatible flags throw a `SyntaxError` immediately when `regExp()` is called. An invalid input source produces a normal parse failure. Customize that failure with `errors.invalidRegExp`:
+
+```ts
+import { message } from "@optique/core/message";
+import { regExp } from "@optique/core/valueparser";
+
+const pattern = regExp({
+  errors: {
+    invalidRegExp: (input) => message`Invalid search pattern: ${input}.`,
+  },
+});
+```
+
+`format()` returns the value's `RegExp.source`; flags remain part of the parser's fixed configuration. The default metavar is `"REGEXP"`.
+
+> [!CAUTION] `regExp()` only checks whether the source compiles. It cannot determine whether a pattern is safe to execute. Untrusted patterns can cause Regular Expression Denial of Service (ReDoS) through excessive backtracking when matched. Limit pattern and subject lengths, execute matches in an environment that can be terminated, or use a linear-time regular expression engine.
+
+[`RegExp`]: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RegExp
 
 ## `keyValue()` parser
 
@@ -2423,7 +2680,13 @@ const label = keyValue({
 });
 ```
 
-`format([key, value])` formats both sides through their child parsers before joining them with the separator. Completion suggestions are composed when the child parsers provide suggestions: key suggestions get the separator appended, and value suggestions are prefixed with the already typed key and separator.
+`format([key, value])` formats both sides through their child parsers before joining them with the separator. Completion suggestions are composed when the child parsers provide suggestions: key suggestions get the separator appended, and value suggestions are prefixed with the already typed key and separator. File value suggestions retain the full `pattern` and identify the key/separator in `prefix`, so native completion can match only the value path. Regenerate installed completion scripts after upgrading to version 1.1.13.
+
+Bash splits words at `=` by default before invoking completion, and Optique's Bash completion script rejoins those fragments, so the default separator works without extra setup. A custom separator containing other word-break characters, such as `:`, must be removed from `COMP_WORDBREAKS` so completion receives the `keyValue()` token as one word:
+
+```bash
+COMP_WORDBREAKS="${COMP_WORDBREAKS//:}"
+```
 
 Shell escaping and quote handling happen before Optique receives arguments. For example, a shell may pass `--set name="hello world"` to Optique as one token whose value is `name=hello world`; `keyValue()` then splits that token. It does not parse dotenv files, nested paths, or shell syntax.
 
@@ -2749,6 +3012,27 @@ const format = choice(["JSON", "XML"], {
 // Accepts: "json", "JSON", "Json", "xml", "XML", "Xml"
 ```
 
+### Custom matching keys
+
+_This option is available since Optique 1.4.0._
+
+Use `key` when both the input and declared choices need the same matching rule. The parser returns the declared spelling, which also appears in help and completion:
+
+```ts
+import { choice } from "@optique/core/valueparser";
+
+const mode = choice(["dry-run", "force"], {
+  key: (text) => text.toLowerCase().replace(/_/g, "-"),
+});
+
+mode.parse("DRY_RUN"); // { success: true, value: "dry-run" }
+mode.suggest?.("dry_"); // Suggests "dry-run"
+```
+
+The function must return a string and should be pure: keys for declared choices are computed when the parser is created. Distinct choices with the same key are rejected, while repeated identical choices are deduplicated. `key` cannot be combined with `caseInsensitive`; include case folding in the function instead. Number choices do not support `key`.
+
+Completion compares `key(choice).startsWith(key(prefix))`. Some key functions do not preserve prefixes, so their completion results may be unhelpful. An invalid choice still reports the original input and declared choices. If `key` throws or returns a non-string for an input or completion prefix, parsing reports an invalid choice and completion returns no suggestions.
+
 ### Error messages
 
 When invalid choices are provided, the parser lists all valid options:
@@ -2877,6 +3161,128 @@ biject({
 ```
 
 The parser exposes the mapped values through `choices`, while completion suggestions remain based on the input keys. For example, `biject({ ok: 0 })` suggests `ok` to the shell but produces the value `0`.
+
+## `normalizeInput()` combinator
+
+_This combinator is available since Optique 1.4.0._
+
+Use `normalizeInput()` to change a raw string before an existing value parser validates it. For example, `choice()` can ignore case but does not trim whitespace:
+
+```ts
+import { choice, normalizeInput } from "@optique/core/valueparser";
+
+const trim = (input: string) => input.trim();
+const level = normalizeInput(choice(["error", "warn", "debug"], { caseInsensitive: true }), trim);
+
+level.parse(" DEBUG "); // { success: true, value: "debug" }
+level.suggest?.(" de"); // Suggests "debug"
+```
+
+The wrapped parser still decides the result type, error message, and suggested spelling. If it reports an invalid input, that message may show the normalized string rather than the original text. `normalizeInput()` also preserves the parser's mode, so it works with synchronous and asynchronous value parsers. Its function must be synchronous and return a string. If it throws or returns another type, parsing fails with a normalization error and completion returns no suggestions.
+
+The same function runs on completion prefixes, but suggestions are returned unchanged. Use a pure, idempotent function that leaves suggested spellings valid. Shells may still filter suggestions against the original prefix, so even a direct `suggest()` result may not appear in a shell for a changed prefix. Nested `normalizeInput()` wrappers run their functions from the outside in.
+
+Environment variables use the separate value parser supplied to `bindEnv()`. Pass the same wrapped parser to the CLI option and the environment binding when both should accept padded input:
+
+```ts
+import { choice, normalizeInput } from "@optique/core/valueparser";
+import { option } from "@optique/core/primitives";
+import { bindEnv, createEnvContext } from "@optique/env";
+
+const levelValue = normalizeInput(choice(["debug", "info"]), (input) => input.trim());
+const levelOption = bindEnv(option("--level", levelValue), {
+  context: createEnvContext({ source: () => undefined }),
+  key: "LEVEL",
+  parser: levelValue,
+});
+```
+
+`normalizeInput()` only promises to change strings passed to the wrapped parser's `parse()` or `suggest()`. Typed defaults and configuration values follow the parser's existing `validate()`/`normalize()` hooks or a `format()`/`parse()` round trip, so this function is not a general cleanup step for them. Normalize configuration text in its schema or source when needed. `ValueParser.normalize()` is a separate hook for already parsed values.
+
+## `withSuggestions()` combinator
+
+_This combinator is available since Optique 1.4.0._
+
+Use `withSuggestions()` when an existing value parser already describes what the CLI accepts, but shell completion should offer candidates from somewhere else, such as a remote service or a local cache. The wrapped parser keeps deciding what is valid and what value it produces; only completion changes.
+
+```ts
+declare function listIssueNumbers(prefix: string): Promise<string[]>;
+import { integer, withSuggestions } from "@optique/core/valueparser";
+
+const issue = withSuggestions(integer({ min: 1 }), {
+  mode: "async",
+  async suggest(prefix) {
+    return await listIssueNumbers(prefix);
+  },
+});
+
+const result = await issue.parse("42");
+```
+
+Parsing `"42"` still gives the number `42`, and `"0"` or `"abc"` still fail with the messages `integer()` would give. Parsing never calls the provider; it runs only while the shell asks for completions. Candidates need not cover every accepted value, so this is different from `choice()`, which rejects anything outside its list.
+
+The provider receives the current prefix, so it can ask the service for matching entries only. It can yield or return strings, which become literal suggestions, or full `Suggestion` objects when you want descriptions or native file completion:
+
+```ts
+import { message } from "@optique/core/message";
+import { string, withSuggestions } from "@optique/core/valueparser";
+
+const branch = withSuggestions(string({ metavar: "BRANCH" }), {
+  *suggest() {
+    yield "main";
+    yield { kind: "literal", text: "develop", description: message`Daily work` };
+  },
+});
+```
+
+### Modes
+
+A provider is synchronous by default, and the result keeps the wrapped parser's mode. With `mode: "async"`, the provider may be an async generator or return an iterable, an async iterable, or a promise of either. An async provider makes the result an async value parser even when the wrapped parser is synchronous, so its `parse()` returns a promise and the parsers containing it must be run asynchronously.
+
+### Existing suggestions and prefix filtering
+
+By default, the provider's candidates replace the wrapped parser's own suggestions. Set `includeExisting: true` to keep them; they come first, and a provider literal with the same text is skipped.
+
+Literal candidates that do not start with the prefix are dropped, so a provider may return an unfiltered list. If the provider matches differently, for example case-insensitively, set `filterByPrefix: false` to keep its candidates as they are. Shells may still filter them against what the user typed. Suggestions kept by `includeExisting` are never filtered by `withSuggestions()`, so they keep the wrapped parser's own matching rules.
+
+### Failures
+
+Completion is best-effort. If the provider throws, rejects, or fails partway through, the candidates it produced before the failure are kept and the rest are skipped, without an error reaching the shell. `withSuggestions()` does not log these failures, so log inside the provider if you need to diagnose them. Candidates that are not strings or well-formed `Suggestion` objects are skipped.
+
+### Dependencies
+
+`withSuggestions()` cannot wrap a dependency source directly. Attach the suggestions first and pass the result to `dependency()`:
+
+```ts
+import { dependency } from "@optique/core/dependency";
+import { choice, withSuggestions } from "@optique/core/valueparser";
+
+const env = dependency(
+  withSuggestions(choice(["dev", "staging", "prod"]), {
+    suggest: () => ["dev", "prod"],
+  }),
+);
+```
+
+Derived value parsers from `derive()` or `deriveFrom()` can be wrapped, and keep parsing against the actual dependency values. The provider only receives the prefix, not dependency values. With `includeExisting: true`, the derived parser's dependency-aware suggestions come first. When the candidates themselves depend on another option, wrap the parser returned by the factory instead. An async provider needs an async factory:
+
+```ts
+declare function listRegions(env: string): Promise<string[]>;
+import { dependency } from "@optique/core/dependency";
+import { choice, string, withSuggestions } from "@optique/core/valueparser";
+
+const env = dependency(choice(["dev", "prod"]));
+const region = env.derive({
+  metavar: "REGION",
+  mode: "async",
+  factory: (value) =>
+    withSuggestions(string(), {
+      mode: "async",
+      suggest: () => listRegions(value),
+    }),
+  defaultValue: () => "dev" as const,
+});
+```
 
 ## `transform()` combinator
 
@@ -3310,6 +3716,42 @@ Error: URL protocol ftp: is not allowed. Allowed protocols: https:.
 ```
 
 The parser uses `"URL"` as its default metavar.
+
+## `origin()` parser
+
+_This API is available since Optique 1.3.0._
+
+The `origin()` parser accepts a web origin: a scheme, a host, and an optional port. The parsed result is a JavaScript [`URL`] object whose pathname is `/` and which carries no credentials, query, or fragment, so the value is guaranteed to name an origin rather than a full URL.
+
+```ts
+import { origin } from "@optique/core/valueparser";
+
+// Basic origin parser
+const rootOrigin = origin();
+
+// Only secure origins
+const secureOrigin = origin({ allowedProtocols: ["https:"] });
+```
+
+The input is canonicalized rather than rejected, so `HTTPS://Example.COM/` and `https://example.com:443/path` both parse to `https://example.com`. A path, query, or fragment is dropped; set `extraComponents: "reject"` to fail on them instead, including an empty `?` or `#`. Credentials are always rejected, and schemes whose origin is opaque (`mailto:`, `data:`, `file:`) are rejected, as is `blob:`, whose origin belongs to the URL it wraps. `allowedProtocols` accepts only schemes that can produce an origin, so an opaque scheme such as `file:` is refused at construction.
+
+### Trailing dots
+
+By default the parser strips a trailing root-zone dot, so `example.com.` becomes `example.com`. This differs from the WHATWG URL origin, which keeps the dot, and can change an exact origin comparison. Use `trailingDot: "preserve"` for the WHATWG behavior, or `trailingDot: "append"` to force a fully-qualified name.
+
+```ts
+import { origin } from "@optique/core/valueparser";
+// Strips the dot: "https://example.com"
+const stripped = origin();
+
+// Keeps it: "https://example.com."
+const preserved = origin({ trailingDot: "preserve" });
+
+// Adds it: "https://example.com."
+const appended = origin({ trailingDot: "append" });
+```
+
+The parser uses `"ORIGIN"` as its default metavar.
 
 ## `locale()` parser
 
@@ -7107,6 +7549,8 @@ type ServerConfig = InferValue<typeof serverConfig>;
 // Type automatically inferred as above.
 ```
 
+> [!TIP] `object()` matches its fields by parser priority, not declaration order. If one parser must consume input before another becomes active, use [`seq()`](#seq-parser). For example, a wrapper command can require a program name before forwarding the remaining arguments with `passThrough()`.
+
 ### Labeled objects
 
 You can provide a label for documentation and error reporting purposes. This label appears in help text to group related options:
@@ -7542,6 +7986,8 @@ _This feature is available since Optique 0.9.0._
 
 The `or()` parser generates contextual error messages by analyzing what types of inputs are expected (options, commands, or arguments). You can customize these messages using the `errors.noMatch` option, which supports both static messages and dynamic functions for advanced use cases like internationalization:
 
+Initial mismatch messages in `or()`, `longestMatch()`, `object()`, and related constructs are built when their failure is selected or its `error` property is read. Their error callbacks may still run in other paths, such as completion probes, so callback counts and invocation timing are not fixed. Use callbacks to format messages without side effects.
+
 ```ts
 import { message, or } from "@optique/core";
 import { command, constant } from "@optique/core/primitives";
@@ -7617,6 +8063,45 @@ bindEnv(option("--mode", string()), {
   default: "fallback", // built-in fallback
 });
 ```
+
+### Fallback branches in usage output
+
+_This behavior is available since Optique 1.4.0._
+
+Usage output follows the same rule. When Optique can tell from the parsers themselves whether `or()` picks a branch for an empty argument list, help text and man page synopses draw the whole group as optional or required to match:
+
+```ts
+import { or } from "@optique/core/constructs";
+import { optional } from "@optique/core/modifiers";
+import { argument, constant, option } from "@optique/core/primitives";
+import { formatUsage } from "@optique/core/usage";
+import { string } from "@optique/core/valueparser";
+// Two branches succeed without input, so the choice is ambiguous and an
+// empty argument list fails:
+formatUsage(
+  "app",
+  or(
+    optional(argument(string({ metavar: "FILE" }))),
+    optional(argument(string({ metavar: "DIR" }))),
+  ).usage,
+);
+// "app (FILE | DIR)"
+
+// constant() is the only fallback, so FILE may be omitted:
+formatUsage("app", or(constant("default"), argument(string({ metavar: "FILE" }))).usage);
+// "app [FILE]"
+
+// The optional option has a leading name, so it is not a fallback:
+formatUsage(
+  "app",
+  or(optional(option("--name", string())), argument(string({ metavar: "FILE" }))).usage,
+);
+// "app (--name STRING | FILE)"
+```
+
+The same applies to `longestMatch()` and to `multiple()`, which is drawn as `FILE...` or `[FILE...]` depending on whether it can finish without input.
+
+A few cases keep the notation the parsers declare. Custom parsers without [declared empty-input behavior](#declaring-empty-input-behavior) remain unknown. Parsers bound to an outside source, such as `bindEnv()` or `bindConfig()`, declare their known parse step but leave completion unknown when it depends on runtime data. An alternative made of several optional terms means “at least one of them,” which synopsis notation cannot say without listing combinations, so it stays as written. Hidden terms are left out of the judgment as well: a group whose only required parts are hidden looks the way its visible terms read. Each group is also judged on its own, so a group can read as optional even when an enclosing `object()` still needs input; see the `acceptsEmpty` field of `UsageTerm` for details.
 
 ## `merge()` parser
 
@@ -8570,6 +9055,56 @@ if (result1.success && result2.success) {
 }
 ```
 
+### Grouping commands
+
+Wrap a command dispatcher in `group()` to give the command list a heading without labeling the selected command's options:
+
+```ts
+import { group, object, or } from "@optique/core/constructs";
+import { message } from "@optique/core/message";
+import { optional } from "@optique/core/modifiers";
+import { command, constant, option } from "@optique/core/primitives";
+import { string } from "@optique/core/valueparser";
+
+const logs = optional(
+  option("-L", "--logs", string({ metavar: "DIR" }), {
+    description: message`Logs directory`,
+  }),
+);
+
+const parser = group(
+  "Commands",
+  or(
+    command("list", object({ action: constant("list"), logs }), {
+      brief: message`List run directories`,
+    }),
+    command("rotate", object({ action: constant("rotate"), logs }), {
+      brief: message`Rotate run directories`,
+    }),
+  ),
+);
+```
+
+The parent help page includes this section:
+
+```text
+Commands:
+  list                        List run directories
+  rotate                      Rotate run directories
+```
+
+On the `list` help page, the options appear without the outer heading:
+
+```text
+  -L, --logs DIR              Logs directory
+```
+
+The outer label also stops applying when the selected command exposes its own nested commands. Explicit groups inside a command keep their own titles.
+
+A labeled `object("Commands", { command: or(...) })` or `merge("Commands", ...)` keeps its label when its children expose the selected command's options. Use `group("Commands", or(...))` when the heading belongs to the command list only. A labeled `object()` or `merge()` used as a command body keeps its heading on that command's own help page too.
+
+For options shared by every command, see [shared options across subcommands](#shared-options-across-subcommands). Grouping the shared options gives them a heading on both the parent and subcommand help pages. For headings only on pages with commands, use the runner's [`helpSections`](#automatic-help-sections) setting instead.
+
 ### Realistic usage patterns
 
 The `group()` parser is most useful with parsers that don't have built-in labeling support:
@@ -9091,6 +9626,56 @@ const serverParser = deriveFromSync({
 });
 ```
 
+## Chaining derived dependency sources
+
+_This behavior is available since Optique 1.3.0._
+
+Wrap a derived parser with `dependency()` when later parsers need to depend on its resolved value. The result keeps both roles: it remains derived from its upstream source and becomes a source for the next level:
+
+```ts
+import { object } from "@optique/core/constructs";
+import { dependency } from "@optique/core/dependency";
+import { parseSync } from "@optique/core/parser";
+import { option } from "@optique/core/primitives";
+import { choice } from "@optique/core/valueparser";
+
+const frameworkParser = dependency(choice(["fresh", "hono"] as const));
+
+const packageManagerParser = dependency(
+  frameworkParser.deriveSync({
+    metavar: "PACKAGE_MANAGER",
+    factory: (framework) => choice(framework === "fresh" ? ["deno"] : ["npm"]),
+    defaultValue: () => "fresh" as const,
+  }),
+);
+
+const storageParser = packageManagerParser.deriveSync({
+  metavar: "STORAGE",
+  factory: (packageManager) => choice(packageManager === "deno" ? ["kv"] : ["redis"]),
+  defaultValue: () => "deno" as const,
+});
+
+const parser = object({
+  // Field order does not determine dependency evaluation order.
+  storage: option("--storage", storageParser),
+  packageManager: option("--package-manager", packageManagerParser),
+  framework: option("--framework", frameworkParser),
+});
+
+const result = parseSync(parser, [
+  "--framework",
+  "hono",
+  "--package-manager",
+  "npm",
+  "--storage",
+  "redis",
+]);
+```
+
+The same composition works when the middle parser was created with `deriveFrom()` and therefore has several upstream sources. Synchronous and asynchronous modes continue to combine at each level, so one asynchronous source or factory makes every downstream parser asynchronous.
+
+Optique resolves a chain in dependency order rather than object/tuple field order. A derived source publishes only its replayed value; its preliminary parse result, which may have used an upstream default, is never exposed to the next level. If an intermediate source is absent without failing, a downstream parser may use its own `defaultValue`/`defaultValues`. If an upstream value was provided but failed validation, that failure propagates instead, and the error includes the affected metavar chain.
+
 ## Shell completion support
 
 The dependency system integrates with Optique's shell completion. When generating completions for a derived parser, the system is context-aware:
@@ -9158,13 +9743,115 @@ const pushCommand = object({
 });
 ```
 
-## Limitations
+## Interactive sources
 
-The current dependency implementation has some limitations to be aware of:
+_This behavior is available since Optique 1.3.0._
 
-- _No nested dependencies_: A derived parser cannot itself be used as a dependency source. Dependencies form a single level of relationships. However, you can have multiple derived parsers that depend on the same source, or use `deriveFrom()` to depend on multiple sources simultaneously.
+A dependency source can be wrapped in a prompt fallback such as `prompt()` from _@optique/inquirer_ or _@optique/clack_. When the command line omits the source option and the prompt supplies the value interactively, the prompted value registers as the dependency value, so derived parsers observe the value the user actually selected:
 
-- _`deriveFrom()` requires dependency sources_: The `dependencies` array in `deriveFrom()` must contain `DependencySource` objects created with `dependency()`, not derived parsers. If you need a parser that depends on both a source and a derived value, consider restructuring to have multiple sources instead.
+```ts
+import { object } from "@optique/core/constructs";
+import { dependency } from "@optique/core/dependency";
+import { option } from "@optique/core/primitives";
+import { choice } from "@optique/core/valueparser";
+import { prompt } from "@optique/inquirer";
+
+const modeParser = dependency(choice(["dev", "prod"] as const));
+
+const portParser = modeParser.derive({
+  metavar: "PORT",
+  mode: "sync",
+  factory: (mode) => choice(mode === "dev" ? ["3000", "8080"] : ["80", "443"]),
+  defaultValue: () => "dev" as const,
+});
+
+const parser = object({
+  mode: prompt(option("--mode", modeParser), {
+    type: "select",
+    message: "Select mode:",
+    choices: ["dev", "prod"],
+  }),
+  port: option("--port", portParser),
+});
+// With --port 443 and no --mode, the prompt asks for the mode first, and
+// the answer determines which ports --port accepts.
+```
+
+A derived parser behaves identically whether the dependency value came from the command line, an environment or configuration binding, or a prompt. Existing precedence is unchanged: the prompt runs only after the command line and earlier fallback sources fail to produce a value.
+
+A prompted source and its consumers can live anywhere within the same `object()`, `tuple()`, `seq()`, `concat()`, or `merge()` composition, including fields contributed through `merge()` children and sources nested in child constructs such as `concat()` child tuples. A prompted source transformed with `map()` registers its pre-transform value, so consumers derive from the value the prompt produced rather than the mapped result. To make its value available before derived parsers re-evaluate, a dependency-source prompt runs before ordinary prompts, so it may be displayed before a non-source prompt declared earlier in the same object. When the user cancels a source prompt, the parse fails immediately and later prompts do not run.
+
+The relationship also works in the opposite direction: a prompt's own configuration can be derived from dependency values with `derivePromptConfig()` from _@optique/prompt_ (re-exported by _@optique/inquirer_ and _@optique/clack_). The resolver receives the published source values and produces the prompt configuration right before the prompt runs, so a later question can adapt its choices to earlier answers:
+
+```ts
+import { object } from "@optique/core/constructs";
+import { dependency } from "@optique/core/dependency";
+import { option } from "@optique/core/primitives";
+import { choice } from "@optique/core/valueparser";
+import { derivePromptConfig, prompt } from "@optique/inquirer";
+
+const framework = dependency(choice(["fresh", "hono"] as const));
+const packageManager = dependency(
+  framework.deriveSync({
+    metavar: "PACKAGE_MANAGER",
+    factory: (value) => choice(value === "fresh" ? ["deno"] : ["npm", "pnpm"]),
+    defaultValue: () => "fresh" as const,
+  }),
+);
+const storage = packageManager.deriveSync({
+  metavar: "STORAGE",
+  factory: (pm) => choice(pm === "deno" ? ["kv"] : ["redis", "postgres"]),
+  defaultValue: () => "deno" as const,
+});
+
+const parser = object({
+  framework: prompt(option("--framework", framework), {
+    type: "select",
+    message: "Web framework:",
+    choices: ["fresh", "hono"],
+  }),
+  packageManager: prompt(
+    option("--package-manager", packageManager),
+    derivePromptConfig(framework, (value) => ({
+      type: "select",
+      message: "Package manager:",
+      choices: value === "fresh" ? ["deno"] : ["npm", "pnpm"],
+    })),
+  ),
+  storage: option("--storage", storage),
+});
+// The package manager prompt derives its choices from the framework
+// answer. The same answer constrains --package-manager on the CLI, then
+// determines which storages --storage accepts.
+```
+
+Such a prompt is a consumer in the dependency graph, and it may be a source at the same time, as above. The scheduler runs it only after the sources its resolver reads have published, whether their values came from the command line, a binding, or another prompt. See the _@optique/prompt_ documentation for resolver defaults, failure behavior, and the runtime condition form.
+
+A source inside a `conditional()` or a `command()` also reaches consumers declared next to that construct, and it does so whether the value was typed on the command line or answered interactively: the `conditional()` discriminator, the fields of the selected branch, and the subtree of a selected command all register into the enclosing runtime. When nothing on the command line selects a branch, the branch chosen by the discriminator's completion—including a prompted discriminator's answer, and the default branch when no named branch applies—is resolved once before derived parsers re-evaluate, and the same selection is reused by the final completion. One limitation: a prompted discriminator that does not wrap a dependency source cannot participate in this early branch resolution, so sources inside the branch it selects only complete during the conditional's own completion. Wrap the discriminator's value parser with `dependency()` when sibling consumers need those branch sources before dependency replay.
+
+## Evaluation order and failures
+
+Dependency evaluation follows the active source graph. Independent nodes keep their declaration order, while each source is resolved before the derived parsers that consume it. This applies equally to `object()` and `tuple()` and to sources exposed through selected `conditional()`/`command()` branches.
+
+Suggestions use values already present in parser state, plus declared `defaultValue`/`defaultValues` fallbacks when a source is absent. They never run prompts, prompt configuration resolvers, or other effectful completions. During real completion, effectful sources run serially and at most once per parse operation. Their results and failures are scoped to that operation.
+
+A prompt configured with `derivePromptConfig()` is a consumer in this graph, so its sources resolve before the prompt regardless of field order. The same rules apply when a `conditional()` chooses its branch during completion:
+
+| Situation                                                                                   | Result                                                                                                        |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| A selected branch reads a source declared after the conditional                             | The source resolves before the branch consumer.                                                               |
+| Only an unselected branch reads an effectful source                                         | The source's prompt or other effect does not run.                                                             |
+| A speculative branch conflicts with the completed discriminator                             | The parse fails before effects needed only by the rejected branch run.                                        |
+| An absent `optional()` occurrence or unselected nested alternative could provide the source | It does not hide a later occurrence that actually publishes a value.                                          |
+| The selected branch publishes a repeated source                                             | Consumers inside the branch read that value; consumers after the conditional read the later outer occurrence. |
+| A selected route contains only a `withDefault()` occurrence                                 | The default fills the source only if no awaited occurrence has published it.                                  |
+| The command line already committed the branch                                               | The branch joins the enclosing scope and ordinary declaration precedence applies.                             |
+
+For a repeated source, the branch's publish stays confined to that branch. It serves the branch's consumers without replacing the later outer occurrence seen by consumers after the conditional.
+
+Cycles are checked against the selected branch's actual providers and consumers. Edges from branches that cannot be selected together do not form a cycle.
+
+An invalid source never falls back to its default. The failure propagates through every derived source that consumes it—including prompts whose configurations read it—and diagnostics show the metavars along that dependency path. Optique also rejects a cycle in the active runtime graph with the involved paths/metavars, although ordinary `derive()` and `deriveFrom()` composition constructs an acyclic graph by value; derived prompt configurations can introduce cycles, which fail with the same diagnostic. An apparent cycle whose edges belong to `conditional()` branches that cannot be selected together is not a real cycle and is not rejected: the judgment is made against the selected branch's actual providers and consumers.
 
 # Derived defaults
 
@@ -9486,6 +10173,7 @@ export type Suggestion =
   | {
       readonly kind: "file";
       readonly pattern?: string;
+      readonly prefix?: string;
       readonly type: "file" | "directory" | "any";
       readonly extensions?: readonly string[];
       readonly includeHidden?: boolean;
@@ -9592,6 +10280,12 @@ suggest(parser, ["test", ""]);
 // Suggests completions for 'file' argument
 ```
 
+### Completing attached short-option values
+
+_This feature is available since Optique 1.4.0._
+
+Value completion recognizes [attached short-option values](#attached-short-option-values). For example, if `-f` takes a value and `-x` is a flag, `-fj` and `-xfj` both complete values starting with `j`. File suggestions still use the shell's native path completion.
+
 ## `ValueParser.suggest()` methods
 
 Value parsers provide domain-specific completion suggestions for their respective data types. Optique includes several built-in value parsers with intelligent completion support.
@@ -9650,6 +10344,22 @@ function customParser(): ValueParser<"sync", string> {
   };
 }
 ```
+
+### Adding suggestions to an existing parser
+
+When an existing value parser such as `integer()` or `string()` already accepts the right input and only completion is missing, wrap it with `withSuggestions()` instead of writing a new value parser. Parsing, formatting, and validation stay with the wrapped parser:
+
+```ts
+declare function listBranches(prefix: string): Promise<string[]>;
+import { string, withSuggestions } from "@optique/core/valueparser";
+
+const branch = withSuggestions(string({ metavar: "BRANCH" }), {
+  mode: "async",
+  suggest: (prefix) => listBranches(prefix),
+});
+```
+
+The wrapper filters literal candidates by the prefix and turns provider failures into empty or partial completion, so the contract below is handled for you. See the [`withSuggestions()` reference](#withsuggestions-combinator) for modes, existing suggestions, and dependencies.
 
 ### Async completion sources
 
@@ -9942,6 +10652,8 @@ When completion is enabled, the `run()` function automatically:
 - Handles output formatting for each shell
 - Exits with appropriate status codes
 
+File suggestions can include a literal `prefix`, such as `output=`, since version 1.1.13. The `pattern` still contains the full suggestion. Native completion excludes the prefix from filesystem matching and restores it when inserting a candidate. Regenerate installed completion scripts after upgrading to use this behavior.
+
 ### Custom shell support
 
 By default, Optique provides completion for Bash, zsh, fish, PowerShell, and Nushell. You can add custom shell completions or override the defaults using the `shells` option:
@@ -9980,6 +10692,8 @@ run(parser, {
   },
 });
 ```
+
+Custom adapters that handle file suggestions should honor `prefix`: when it literally leads both `pattern` and the current word, remove it from both before matching paths, then prepend it to inserted candidates. Otherwise, ignore the prefix. Treat it as text rather than a glob or regular expression.
 
 The custom shell completion will be merged with the default shells, making all shells available. You can also override default shells by using the same name (e.g., `bash`, `zsh`, `fish`, `pwsh`, or `nu`).
 
@@ -10082,6 +10796,8 @@ Completion significantly improves CLI usability and is expected by users of mode
 _This API is available since Optique 0.10.0._
 
 Man pages are the traditional Unix documentation format, providing offline help that users can access with the `man` command. Optique can generate man pages directly from your parser definitions, ensuring documentation stays synchronized with your CLI's actual behavior.
+
+For one file covering a CLI and its subcommands, see [Markdown command references](#markdown-command-references).
 
 The _@optique/man_ package generates man pages in the standard man(7) roff format, compatible with `groff`, `mandoc`, and other man page processors.
 
@@ -10213,6 +10929,39 @@ The `generateManPage()` function accepts several options to customize the genera
 
 `footer` : A `Message` appended at the end of the man page as footer text. When provided, this overrides the footer from the parser's documentation.
 
+## Defaults and choices
+
+_This feature is available since Optique 1.4.0._
+
+Man pages label default values as `(default: value)` instead of `[value]`. This also changes the output of the `optique-man` CLI. Defaults and choices are still shown automatically.
+
+The `showDefault` option accepts `false` to hide defaults, `true` to use the `(default: value)` format, or an object with `prefix` and `suffix` fields. Omitting it or passing `{}` has the same effect as `true`. To restore the previous bracket format, pass `showDefault: { prefix: " [", suffix: "]" }`.
+
+The `showChoices` option accepts `false` to hide choices, `true` to show up to eight values, or an object with `prefix`, `suffix`, `label`, and `maxItems` fields. An empty object uses the same settings as `true`: ` (choices: …)` with a limit of eight values. Omitting `showChoices` still shows all choices, as before. Set `maxItems: Infinity` to show all values when passing an object. A `maxItems` value below `1` causes a `RangeError`. The limit counts structured choice values. Plain text is not split on commas.
+
+These options work with `formatDocPageAsMan()` and all three `generateManPage*()` functions, for both parser and program inputs. They apply to entries in the main documentation and in explicit environment, files, and exit-status sections. Unspecified object fields use the man formatter's defaults; empty strings are used as written. Custom strings are escaped as literal text for roff.
+
+The option types are shared with the regular help formatter, whose default settings are unchanged. The help formatter hides defaults and choices unless requested, and its `showDefault: true` still uses `[value]`. To give help and man pages the same annotations, pass explicit settings to both:
+
+```ts
+import type { DocPage } from "@optique/core/doc";
+declare const page: DocPage;
+import { formatDocPage } from "@optique/core/doc";
+import { formatDocPageAsMan } from "@optique/man";
+
+const displayOptions = {
+  showDefault: { prefix: " (default: ", suffix: ")" },
+  showChoices: { maxItems: Infinity },
+};
+
+const help = formatDocPage("app", page, displayOptions);
+const manPage = formatDocPageAsMan(page, {
+  name: "app",
+  section: 1,
+  ...displayOptions,
+});
+```
+
 ## Complete example
 
 Here's a more complete example showing all available options:
@@ -10340,6 +11089,77 @@ Build the project
 \fBtest\fR
 Run tests
 ```
+
+## Command alias documentation
+
+_This feature is available since Optique 1.4.0._
+
+Command [aliases](#command-aliases) are left out of man pages by default. Pass `showAliases` to `generateManPage()`, `generateManPageSync()`, `generateManPageAsync()`, or `formatDocPageAsMan()` to document them next to each command:
+
+```ts
+import { object, or } from "@optique/core/constructs";
+import { message } from "@optique/core/message";
+import { command } from "@optique/core/primitives";
+import { generateManPage } from "@optique/man";
+
+const parser = or(
+  command("install", object({}), {
+    aliases: ["i", "add"],
+    description: message`Install a package.`,
+  }),
+  command("remove", object({}), {
+    description: message`Remove a package.`,
+  }),
+);
+
+const manPage = generateManPage(parser, {
+  name: "pkg",
+  section: 1,
+  showAliases: true,
+});
+```
+
+This renders the _install_ entry as `Install a package. (aliases: i, add)`. Like the help option, `showAliases` also accepts `prefix`, `suffix`, and `label` to customize the annotation, and a command's own `showAliases` option takes precedence over it.
+
+## Environment documentation
+
+_This feature is available since Optique 1.4.0._
+
+Pass `showEnvironment` to `generateManPage()`, `generateManPageSync()`, `generateManPageAsync()`, or `formatDocPageAsMan()` to document environment bindings from `bindEnv()`:
+
+```ts
+import { object } from "@optique/core/constructs";
+import { option } from "@optique/core/primitives";
+import { integer } from "@optique/core/valueparser";
+import { bindEnv, createEnvContext } from "@optique/env";
+import { generateManPage } from "@optique/man";
+
+const context = createEnvContext({ prefix: "APP_" });
+const parser = object({
+  port: bindEnv(option("--port", integer()), {
+    context,
+    key: "PORT",
+    parser: integer(),
+    default: 3000,
+  }),
+});
+
+const manPage = generateManPage(parser, {
+  name: "server",
+  section: 1,
+  showEnvironment: { placement: "section" },
+});
+```
+
+`true` or `{}` adds inline `[env: APP_PORT]` annotations. Use `{ placement: "section" }` for an ENVIRONMENT section or `{ placement: "both" }` for both forms. The default is no automatic output. Variable names are documented without reading their current values for this metadata. Generating the names does not require registering an env context.
+
+`sectionTitle` customizes an automatic section's heading, converted to uppercase like other man page headings. For example, `{ placement: "section", sectionTitle: "Environment variables" }` produces ENVIRONMENT VARIABLES. The automatic section comes after ordinary sections, before FILES, EXIT STATUS, and EXAMPLES.
+
+An explicit `environment: DocSection` always takes precedence over the automatic section. Its existing behavior is unchanged: it uses the ENVIRONMENT heading regardless of its `title`, and it is still printed when `showEnvironment` is omitted, `false`, or inline-only. An empty manual section (`environment: { entries: [] }`) suppresses automatic section output. Inline annotations remain available. `sectionTitle` applies only to automatic sections; the sections are never merged.
+
+The automatic section combines independent bindings with names from visible CLI entries on the current page. With `true`/`inline`, an ENVIRONMENT section still lists env-only names without visible CLI references; names shared with visible CLI entries stay inline. `section`/`both` includes all collected names. Explicit purposes render without value quotes; defaults and choices are not copied from CLI entries. A binding without a purpose still gets a name-only entry.
+
+Existing manually supplied sections retain their own quoting and filtering behavior and also take precedence over the fallback ENVIRONMENT section. The env integration guide describes the metadata and `deriveEnvironmentSection()` helper for custom renderers.
 
 ## Async parsers
 
@@ -10519,6 +11339,18 @@ optique-man ./src/cli.ts -s 1 -o myapp.1
 
 `--manual` : Override the manual title in the header.
 
+#### Environment and alias flags
+
+_This feature is available since Optique 1.4.0._
+
+`--show-environment` : Display declared environment bindings using `inline`, `section`, or `both`. Omitted by default. For example:
+
+    ```bash
+    optique-man ./src/cli.ts -s 1 --show-environment section
+    ```
+
+`--show-aliases` : Document command aliases next to their commands, as in `(aliases: i, add)`. Omitted by default.
+
 ### TypeScript support
 
 The CLI tool can load TypeScript files directly:
@@ -10548,6 +11380,196 @@ You can integrate `optique-man` into your build process:
 }
 ```
 
+# Markdown command references
+
+_This API is available since Optique 1.4.0._
+
+Import `formatCommandReference()` from _@optique/man/markdown_ to produce one file containing a linked contents list and a section for each command. It accepts existing [`DocPage`](#runners-and-execution) data with explicit canonical paths. The renderer is a separate entry point and adds no Markdown dependency to ordinary parser or runner imports.
+
+```ts
+import { message } from "@optique/core/message";
+import { formatCommandReference } from "@optique/man/markdown";
+
+const reference = formatCommandReference(
+  [
+    {
+      path: [],
+      page: {
+        sections: [
+          {
+            title: "Commands",
+            entries: [{ term: { type: "command", name: "serve" } }],
+          },
+        ],
+      },
+    },
+    {
+      path: ["serve"],
+      aliases: ["s"],
+      page: {
+        usage: [
+          { type: "command", name: "serve" },
+          {
+            type: "optional",
+            terms: [
+              {
+                type: "option",
+                names: ["--port"],
+                metavar: "PORT",
+              },
+            ],
+          },
+        ],
+        sections: [
+          {
+            entries: [
+              {
+                term: { type: "option", names: ["--port"], metavar: "PORT" },
+                description: message`Port to listen on.`,
+                default: message`8080`,
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+  {
+    name: "myapp",
+    showAliases: true,
+    coverage: {
+      commands: "all-visible",
+      help: "excluded",
+      version: "excluded",
+      completion: "excluded",
+    },
+  },
+);
+```
+
+`path: []` identifies the root page. Other paths contain canonical command names, excluding the executable name and positional values. A page's `usage` already includes its command tokens. The renderer adds the executable name once; it does not prepend the path again. If a shared option applies to a descendant command, include it in that command's supplied page.
+
+Supplied entries keep their order. A duplicate path throws `TypeError`, as does an alias that resolves to two different commands under one parent. Different parents can each have a child named `get`. Entry-level aliases and visibility are authoritative when a parent page lists that command. `hiddenAliases` never appear in the output, but participate in collision checks.
+
+Descriptions, grouped inputs, defaults, choices, examples, and declared environment names are rendered where present. A formatted default is _documentation text_, not an evaluated or machine-readable default value. Environment names do not cause variables to be read.
+
+## Declaring coverage
+
+Every artifact prints its _author-declared_ coverage. `commands: "all-visible"` asserts that all visible commands in the declared scope have pages. The renderer checks supplied prefixes and visible command-list references, but it cannot discover commands omitted from every page. Use `"partial"` to retain output with a visible report of missing referenced pages.
+
+The three runner fields declare whether all configured forms of help, version, and completion within that scope are documented. `"excluded"` prints “not documented here (if configured).” The original parser does not include every runner-added input. To declare `"included"`, supply their option entries and pages for configured command forms yourself. Match the application's configured names, aliases, arguments, and visibility; the renderer does not inspect runner configuration.
+
+The [runnable reference fixture] supplies `--help`, `--version`, and `completion SHELL [ARG...]` for its runner configuration. It also includes the application's `docs` command. Its maintained argument examples and build/runtime outputs are tested on Deno, Node.js, and Bun.
+
+[runnable reference fixture]: https://github.com/dahlia/optique/tree/main/packages/man/test/fixtures/markdown-reference
+
+## Collecting supported definitions
+
+For supported built-in definitions, the optional _@optique/core/doc-pages_ entry point constructs pages from core-owned metadata without parsing arguments:
+
+```ts
+import { or } from "@optique/core/constructs";
+import { collectDocPages } from "@optique/core/doc-pages";
+import { withDefault } from "@optique/core/modifiers";
+import { command, option } from "@optique/core/primitives";
+import { integer, string } from "@optique/core/valueparser";
+import { formatCommandReference } from "@optique/man/markdown";
+
+const parser = or(
+  command("serve", withDefault(option("--port", integer()), 8080)),
+  command("inspect", option("--name", string())),
+);
+const collected = collectDocPages(parser);
+const reference = formatCommandReference(collected.entries, {
+  name: "myapp",
+  coverage: {
+    commands: "all-visible",
+    help: "excluded",
+    version: "excluded",
+    completion: "excluded",
+  },
+});
+```
+
+The supported constructor list is `command()`, `or()`, `object()`, `seq()`, `option()`, `flag()`, `argument()`, `optional()`, `multiple()`, and `withDefault()`. Static value metadata is available for `string()`, `integer()`, and `choice()`. Other wrappers and custom parsers are opaque. Custom value parsers retain only their enclosing primitive's names, description, and metavariable captured during construction; their methods and getters are not consulted during collection.
+
+Collection does not call `parse()`, `complete()`, documentation methods, normalization, validation, suggestion providers, or source resolvers. It does not invoke handlers, lifecycle hooks, prompts, keyring access, network clients, or environment/configuration loaders. Definitions may be synchronous or asynchronous without resolving their runtime values.
+
+Function defaults are omitted unless `withDefault()` supplies a documentation `message`. This differs from ordinary help, which can evaluate a default thunk. Static defaults use built-in formatting captured at construction. Defaults that require normalization or unsupported formatting are omitted and reported. Supply a documentation message when that omission is unsuitable.
+
+A command after a required positional prefix keeps the prefix in its usage, while its path contains only command tokens. Use `seq()` for ordered input; `tuple()` and other unlisted constructors are outside this collector's scope. Usage overrides affect presentation, not traversal. A functional `usageLine` requires a supplied static page usage; it is never called by collection.
+
+### Unsupported scopes and authored pages
+
+Strict collection is the default. `DocPageCollectionError.result` contains the partial pages and explicit unresolved scopes. Set `strict: false` to inspect those pages and reports without throwing. A functional usage override leaves that page's synopsis absent in partial output; report that omission when publishing a partial reference rather than calling it complete. Pass the result's `unresolved` array to the renderer's `unresolved` option with `commands: "partial"` to include those omissions in the artifact.
+
+```ts
+import type { DocPage } from "@optique/core/doc";
+import { collectDocPages } from "@optique/core/doc-pages";
+import type { Parser } from "@optique/core/parser";
+
+declare const parser: Parser<"async", unknown, unknown>;
+declare const rootPage: DocPage;
+declare const childPage: DocPage;
+const collected = collectDocPages(parser, {
+  entries: [
+    { path: [], page: rootPage, coverage: "subtree" },
+    { path: ["custom"], page: childPage },
+  ],
+});
+```
+
+A supplied page replaces the automatic page at its exact path. Default `coverage: "page"` resolves omissions in that page; it does not cover an opaque subtree. `"subtree"` is the author's assertion that pages for all visible descendants were supplied too. An opaque node's children cannot be enumerated, so this assertion is not independently verified. Known incomplete descendant pages still need authored replacements. Visible child references and supplied prefixes still need matching pages. If several branches have the same canonical path, supply authored pages. Positional values do not become command path segments. A sequence with multiple children that contain commands reports `ambiguous-command-path`; supply authored pages for that scope.
+
+The collector reports the visible enclosing scope and reason for each unsupported node. Documentation-hidden branches are skipped before these checks. A supplied static usage is still required for each known functional usage override; a broad subtree assertion does not evaluate or replace that function.
+
+See the [bounded prototype evidence] for the fixed fixture and callback checks. This collector exports pages, not a versioned grammar schema or a custom inspection protocol.
+
+[bounded prototype evidence]: https://github.com/dahlia/optique/tree/main/packages/man/test/prototypes/markdown-collection
+
+## Build and runtime entry points
+
+Keep definitions and authored pages in modules that start no application work. A build script can import those pages and write the artifact:
+
+```ts
+import { writeFileSync } from "node:fs";
+import type { MarkdownCommandEntry } from "@optique/man/markdown";
+import { formatCommandReference } from "@optique/man/markdown";
+
+declare const pages: readonly MarkdownCommandEntry[];
+writeFileSync(
+  "REFERENCE.md",
+  formatCommandReference(pages, {
+    name: "myapp",
+    coverage: {
+      commands: "all-visible",
+      help: "excluded",
+      version: "excluded",
+      completion: "excluded",
+    },
+  }),
+);
+```
+
+Applications choose their own `docs` command or `--docs` option. The runnable fixture parses its own `docs` command, then dynamically imports the renderer and authored pages in that branch. Its ordinary command path prints parsed example data; it starts no server and changes no settings. The fixture's _build.ts_ writes a file, while running _cli.ts_ with `docs` writes the same bytes to stdout.
+
+```bash
+mise deps
+mise build
+mise exec -- node packages/man/test/fixtures/markdown-reference/build.ts REFERENCE.md
+mise exec -- node packages/man/test/fixtures/markdown-reference/cli.ts docs > REFERENCE.md
+```
+
+Optique does not sandbox module imports or construction of supplied pages. `getDocPageSync()`/`getDocPageAsync()` can parse navigation arguments, evaluate defaults, and call custom documentation/formatting methods. If you use them to construct explicit entries, those effects occur in application code before the renderer receives the pages. Filesystem discovery also imports command modules, whose top-level code may have effects. Export dedicated definitions/pages without executable startup code.
+
+## Visibility, formatting, and anchors
+
+The `hidden` values `true`, `"doc"`, and `"help"` hide sections and contents entries, including supplied descendants of hidden parents. `"usage"` hides synopsis terms only; those commands still have linked sections. A collected command page keeps its selected command tokens in the synopsis, matching contextual help. A `"doc"`-hidden command may remain in a parent's code-formatted synopsis without a section link. `showUsage` overrides a page's `showUsage`; otherwise the page setting applies. Alias display uses a command-list `DocEntry.showAliases` first, then the target entry's `showAliases`, then the renderer option. Hidden aliases are always omitted.
+
+Messages are escaped documentation text. Untrusted Markdown, HTML, link syntax, backticks, and fence delimiters cannot add structure. URL message terms render as inert code. A consumer may linkify bare web or email text according to its own Markdown settings. Output has no timestamps or locale-dependent ordering.
+
+Each explicit anchor is `optique-command.` followed by the lowercase hexadecimal UTF-8 bytes of `JSON.stringify(path)`. Distinct valid paths have distinct IDs, including paths that share a leaf name or contain delimiters. The dot keeps these IDs separate from GitHub/VitePress heading slugs. Generated internal links use owned HTML so VitePress preserves their exact destinations. Consumers must allow raw HTML for these anchors and links; the full canonical headings remain readable in consumers that strip HTML. Code spans and synopsis fences use context-sized delimiters.
+
 # Command discovery
 
 Optique's core command combinators work well when the whole command tree fits comfortably in one module. Larger applications often want a file layout where each command owns its parser, metadata, and handler. The _@optique/discover_ package provides that layer: it scans a command directory, imports command modules, builds a nested parser tree, and dispatches to the matched command handler.
@@ -10558,7 +11580,7 @@ The package is named _@optique/discover_ because its main job is command module 
 
 ## Command modules
 
-A command module default-exports a value created with `defineCommand()`. The parser describes the command-specific arguments and options, `metadata` feeds help and completion output, and `handler` receives the parsed value.
+A command module default-exports a value created with `defineCommand()`. The parser describes the command-specific arguments and options, `metadata` sets command aliases and controls help and completion output, and `handler` receives the parsed value.
 
 ```ts
 import { defineCommand } from "@optique/discover/command";
@@ -10581,6 +11603,83 @@ export default defineCommand({
 ```
 
 `defineCommand()` preserves the parser's inferred value type for `handler`. If you change the parser, TypeScript checks the handler against the new shape. When commands are passed manually to `runProgram()`, add a `path` field to the command definition. File-based discovery can omit `path`; if it is present, it must match the path derived from the file name. An empty path (`[]`) defines the root command when commands are passed manually.
+
+### Command aliases
+
+Set `metadata.aliases` to accept alternative names for a command:
+
+```ts
+import { object } from "@optique/core/constructs";
+import { defineCommand, runProgram } from "@optique/discover";
+
+const buildCommand = defineCommand({
+  path: ["build"],
+  metadata: { aliases: ["b", "compile"] },
+  parser: object({}),
+  handler() {
+    console.log("Building.");
+  },
+});
+
+await runProgram({
+  commands: [buildCommand],
+  metadata: { name: "admin" },
+});
+```
+
+`admin build`, `admin b`, and `admin compile` invoke the same handler. The resolved invocation path remains `["build"]`, including when an alias is used.
+
+The `path` array describes a command hierarchy, not a list of alternative names: `path: ["a", "b"]` defines the nested command `a b`. `metadata.aliases` supplies alternative names for the final segment, so adding `aliases: ["c"]` to that command also accepts `a c`, not `c` on its own.
+
+File-based discovery accepts the same `metadata.aliases` setting. In _commands/build.ts_, define and default-export `buildCommand` without calling `runProgram()` in that file. Omit `path` or keep `path: ["build"]`. No duplicate _b.ts_ or _compile.ts_ files are needed.
+
+Command aliases are accepted during parsing and suggested by shell completion, while help and usage show only the canonical name by default. See [command aliases](#command-aliases) for the shared behavior and name collision rules.
+
+#### Showing aliases in help
+
+_This feature is available since Optique 1.4.0._
+
+Set `metadata.showAliases` to show a command's aliases in help command lists. For example, _commands/build.ts_ can export:
+
+```ts
+import { object } from "@optique/core/constructs";
+import { message } from "@optique/core/message";
+import { defineCommand } from "@optique/discover";
+
+export default defineCommand({
+  metadata: {
+    aliases: ["b", "compile"],
+    showAliases: true,
+    brief: message`Build the project.`,
+  },
+  parser: object({}),
+  handler() {
+    console.log("Building.");
+  },
+});
+```
+
+Its help entry includes an annotation:
+
+```text
+  build                       Build the project. (aliases: b, compile)
+```
+
+To show aliases for all commands by default, set `showAliases` on `runProgram()` instead:
+
+```ts
+import { runProgram } from "@optique/discover";
+
+await runProgram({
+  dir: new URL("./commands/", import.meta.url),
+  metadata: { name: "admin" },
+  showAliases: true,
+});
+```
+
+A command's `metadata.showAliases` takes precedence over the program setting. Set it to `false` to hide that command's aliases even when the program shows the others. The command setting applies only to its own entry, not to its subcommands. Usage lines always show canonical command names.
+
+These settings control help display, not which names can be invoked. `metadata.aliases` works without `showAliases`, including in Optique 1.3. See [alias display](#alias-display) for custom annotation formatting.
 
 ## Running a discovered program
 
@@ -10632,7 +11731,47 @@ admin completion bash
 admin --completion bash
 ```
 
-You can disable or customize these runner features with the same option shapes accepted by `run()`:
+When a root command is present, the first token selects a registered command if it matches that command's name or an alias, even if its arguments are invalid. If no registered command matches, enabled meta command names and aliases take precedence over root arguments. Root help still includes the root command's options and positional arguments. Use `admin ./help` or `admin -- help` to pass `help` as a root argument. This precedence applies to `runProgram()`; `createProgramParser()` retains the ordinary parser combinator rules.
+
+Use a [default command](#default-command) if the root action should also have a name users can invoke as a subcommand.
+
+### Default command
+
+_This feature is available since Optique 1.4.0._
+
+Set `defaultCommand` on `runProgram()` to run a command when the first token does not match a registered command or an enabled help, version, or completion entry point. The default need not be registered. To let users invoke it by name as well, pass the same definition in `commands`.
+
+```ts
+import { argument } from "@optique/core/primitives";
+import { string } from "@optique/core/valueparser";
+import { defineCommand, runProgram } from "@optique/discover";
+
+const run = defineCommand({
+  path: ["run"],
+  parser: argument(string({ metavar: "SOURCE" })),
+  handler(source) {
+    console.log(source);
+  },
+});
+
+await runProgram({
+  commands: [run],
+  defaultCommand: run,
+  metadata: { name: "app" },
+});
+```
+
+`app SOURCE` and `app run SOURCE` both invoke `run`. For file-based discovery, set `default: true` in `defineCommand()`. This works for named commands and for the root command in _commands/index.ts_. Configure at most one default. If you set both `defaultCommand` and `default: true`, they must refer to the same definition. A default cannot coexist with a separate root command.
+
+You can also pass an explicit `defaultCommand` with an empty discovery directory. Without an explicit default, an empty directory is still an error.
+
+With a registered `build` command, `app build` selects that command even when its arguments are invalid. `app ./build` and `app -- build` pass the value to the default. An ordinary option in the first position also selects the default; `app --module build` never searches ahead for a command name. Later meta options still follow the runner's parser-aware rules.
+
+Root help includes the default command's arguments and options. Root shell completion can suggest its positional values alongside command names. Lifecycle hooks receive the registered path for both forms of a named default, or `[]` if the default has no registration. Neither default declaration changes the behavior of `createProgramParser()`.
+
+### Customizing runner options
+
+`runProgram()` accepts the same option shapes as `run()` for help, version, and shell completion:
 
 ```ts
 import { runProgram } from "@optique/discover";
@@ -10645,14 +11784,42 @@ await runProgram({
     brief: message`Administrative command-line tools.`,
   },
   help: { option: true },
-  showUsage: false,
+  usageLine: [{ type: "ellipsis" }],
   commandList: "top-level",
   version: false,
   completion: false,
 });
 ```
 
-`showUsage: false` is useful for larger command trees because root help can act as a compact command menu: the program brief and command list remain, but the expanded `Usage:` synopsis is omitted. The same setting applies when `aboveError: "help"` renders a full help page above a parse error. Pass `commandList: "top-level"` when the root command menu should list only first-level command groups and let users drill down with `<command> --help`.
+`usageLine: [{ type: "ellipsis" }]` keeps a compact `Usage: admin ...` synopsis for a large command tree. Use `showUsage: false` instead when root help should omit the synopsis entirely. Both settings also apply when `aboveError: "help"` renders full help above a root parse error. Pass `commandList: "top-level"` when the root command menu should list only first-level command groups and let users drill down with `<command> --help`.
+
+### Usage visibility for subcommands
+
+_This feature is available since Optique 1.4.0._
+
+A subcommand definition's `metadata.showUsage` overrides the runner default. Child commands inherit the nearest explicit ancestor setting and can override it with `true` or `false`. A namespace created implicitly from a descendant's path does not inherit that descendant's setting. Root help uses `runProgram()`'s `showUsage` option.
+
+### Help for bare command groups
+
+_This API is available since Optique 1.4.0._
+
+`help.bareGroup` can show help when the input contains only a command group path. A group is any command path with children, including the root. The default, `"never"`, leaves parsing and handler dispatch unchanged.
+
+```ts
+import { runProgram } from "@optique/discover";
+
+await runProgram({
+  dir: new URL("./commands/", import.meta.url),
+  metadata: { name: "admin" },
+  help: { bareGroup: "always" },
+});
+```
+
+With `user add` and `user remove` commands, `admin` shows root help and `admin user` shows the group's help. `"namespace"` limits this behavior to groups without their own command definition. At the root, `"namespace"` shows help only if there is neither a root command nor a default command. `"always"` also shows help for groups with handlers instead of running those handlers, even if their parsers would require an argument.
+
+Automatic help exits with code 0 and uses the same output settings as explicit help. It skips execution hooks and second-pass source resolution. Leaf commands, unknown paths, and inputs containing options, positional arguments, or `--` retain normal parsing. Command aliases work as they do with explicit help.
+
+When a help object omits both `command` and `option`, both entry points are enabled. To expose only the help command, use `help: { command: true, bareGroup: "always" }`; custom help names work too. `help: false` disables built-in help and cannot carry a bare-group policy. The policy works with file discovery, module maps, and statically registered commands.
 
 ## Running with static module maps
 
@@ -10841,6 +12008,10 @@ flowchart TB
 A _parse error_, such as a missing option or an invalid value, is handled by _@optique/run_'s error display before any handler or hook runs; `beforeEach` does not fire for it. A _handler error_, anything the handler, `beforeEach`, or `afterEach` throws or rejects, is passed to `onError`. `onError` observes and cleans up but does not swallow the error: `runProgram()` re-throws it afterward, so process exit codes are unchanged.
 
 For a worked example with LogTape scopes and tracing spans, plus a per-command preflight, see the [program-level lifecycle hooks recipe](#program-level-lifecycle-hooks) in the cookbook.
+
+## Testing a discovered program
+
+`captureProgramRun()` from _@optique/testing/discover_ runs `runProgram()` with its output and exit code captured, covering discovery, lifecycle hooks, and handler dispatch without touching process streams. Output that a handler writes directly through `console.log()` or `print()` bypasses that capture, so assert on it with the child-process layer instead: `createCliRunner()` from _@optique/testing/cli_. See [_Testing_](#testing) for both helpers.
 
 ## File names and extensions
 
@@ -11560,7 +12731,7 @@ Most primitive parsers support customizing their core error conditions:
 ```ts
 import { option, flag } from "@optique/core/primitives";
 import { string, integer } from "@optique/core/valueparser";
-import { message, optionName, metavar, type Message } from "@optique/core/message";
+import { message, optionName, metavar, value, type Message } from "@optique/core/message";
 
 // Option parser with custom errors
 const portOption = option("--port", integer(), {
@@ -11576,9 +12747,13 @@ const verboseFlag = flag("--verbose", {
   errors: {
     duplicate: (token: string) =>
       message`${optionName("--verbose")} was already specified: ${token}.`,
+    unexpectedValue: (name, input) =>
+      message`${optionName(name)} takes no value, got ${value(input)}.`,
   },
 });
 ```
+
+See [`flag()` custom errors](#custom-errors) for the `unexpectedValue` option and its availability.
 
 ### Function-based error messages
 
@@ -11872,7 +13047,7 @@ Optique's automatic “Did you mean?” suggestions can also be customized throu
 
 #### Option and flag parsers
 
-The `option()` and `flag()` parsers support a `noMatch` error option that receives both the invalid input and an array of similar valid options:
+The `option()` and `flag()` parsers support a `noMatch` error option that receives both the invalid input and an array of similar valid options.
 
 ```ts
 import { option, flag } from "@optique/core/primitives";
@@ -11927,6 +13102,14 @@ const addCmd = command("add", object({}), {
   },
 });
 ```
+
+#### Deferred mismatch diagnostics
+
+_This behavior is available since Optique 1.4.0._
+
+For `option()`, `flag()`, `negatableFlag()`, and `command()`, Optique builds a mismatch message when the failure is selected or its `error` property is read. A successful parse can discard mismatches without calling their error callbacks or searching for suggestions. Keep these callbacks free of side effects. Exceptions from a deferred callback surface when the error is read.
+
+Custom parser wrappers can forward an unselected failure unchanged to preserve this behavior. Reading `result.error`, spreading a failure object, or serializing it requests the message. Top-level `parseSync()` and `parseAsync()` return a fully built error on failure.
 
 #### Combinator and object parsers
 
@@ -12122,6 +13305,72 @@ The thresholds ensure that suggestions are relevant without overwhelming users w
 
 Suggestions are automatically appended to error messages with proper formatting, including appropriate line breaks for readability. They work seamlessly with both colored and non-colored terminal output, and integrate with custom error messages you may have defined.
 
+## Terminal themes
+
+_This API is available since Optique 1.3.0._
+
+Pass a `theme` to customize semantic elements throughout help and errors. `TerminalTheme` and the related fragment types are exported from _@optique/core/terminal_ and _@optique/core_. Each callback receives the original term and a context containing its default, unstyled display text:
+
+```ts
+import { createMessageFormatter, message } from "@optique/core/message";
+import type { TerminalTheme } from "@optique/core/terminal";
+
+const theme: TerminalTheme = {
+  value: (_term, context) => ({
+    type: "style",
+    style: { foreground: [230, 160, 80] },
+    children: [{ type: "text", text: context.text }],
+  }),
+  errorLabel: () => ({ type: "text", text: "Problem:" }),
+};
+const format = createMessageFormatter(theme);
+format(message`Invalid value ${"example"}.`, { colors: true });
+```
+
+Omitted roles retain their defaults. The default `values` and `optionNames` callbacks format their children through the effective scalar callbacks, so a `value` override also affects lists. A callback can delegate children with `context.format(term)` or explicitly delegate its own role with `defaultTerminalTheme.value(term, context)`. Calling `context.format()` on its own role without a terminating condition causes recursion.
+
+`context.text` includes the default quoting selected by `context.quotes`. `context.usage` distinguishes command names, positional arguments, option values, and literal values in usage output. Message text retains its existing whitespace normalization; `text` and `lineBreak` are not theme callback roles.
+
+In addition to the message roles, themes cover `programName`, `label`, `syntaxPunctuation`, and `errorLabel`. Labels and punctuation include a `kind` field to distinguish headings, usage separators, optional brackets, and annotation affixes. Set `annotationStyles.default` or `annotationStyles.choices` to customize the surrounding annotation style; `{}` removes the default dim styling while preserving child value styles.
+
+A `TerminalFragment` is a tree of `text`, `concat`, `style`, and `link` nodes. A newline in a text leaf forces a line break; each line within a leaf is an indivisible wrapping unit. Use several leaves when a replacement should allow wrapping between its parts. Help labels and annotation affixes are measured per line. A multiline suffix reserves space beside the message only for its first line; its remaining lines must fit the description column. Styles support named basic/bright colors, RGB tuples, indexed colors (`{ index: 123 }`), and `bold`, `dim`, `italic`, and `underline`. A `false` attribute cancels an inherited attribute. Color channels and indices must be integers from 0 to 255; invalid values throw `RangeError` when rendered. Links use an `href` and child fragments. With `colors: false`, styles and hyperlink escape sequences are omitted while replacement text remains visible.
+
+Themes should use pure callbacks. A layout pass may cache a leaf while measuring and rendering it. `createMessageFormatter()` and `createPrinter()` snapshot callback selection when created; changing the supplied theme object later does not replace those callbacks.
+
+### Environment and alias annotation styles
+
+_This API is available since Optique 1.4.0._
+
+Set `annotationStyles.environment` or `annotationStyles.aliases` to customize the respective annotation. As with defaults and choices, `{}` removes the default dim styling. Environment names use the `envVar` callback, with quoting disabled in help annotations. See [environment display](#environment-display) and [showing command aliases](#alias-display) for how to enable the annotations.
+
+## Injecting a message formatter
+
+_This API is available since Optique 1.3.0._
+
+Use `messageFormatter` when you need to replace whole-message rendering. The callback receives the original `Message` and optional `MessageFormatterOptions`: `colors`, `quotes`, `maxWidth`, and `initialWidth`. It owns the returned text, including any terminal styling.
+
+```ts
+import { formatMessage, type MessageFormatter } from "@optique/core/message";
+import { run } from "@optique/run";
+import { option } from "@optique/core/primitives";
+import { string } from "@optique/core/valueparser";
+
+const messageFormatter: MessageFormatter = (message, options) => formatMessage(message, options);
+
+run(option("--name", string()), {
+  messageFormatter,
+  help: "option",
+});
+```
+
+`formatDocPage()`, the core runner functions, `run()` and its variants, `runProgram()`, `print()`, `printError()`, and `createPrinter()` accept both `messageFormatter` and `theme`. An explicit formatter takes precedence for messages; the theme still formats surrounding headings, usage, and error labels. With only a theme, these APIs derive the message formatter from it. `formatUsage()` and `formatUsageTerm()` accept `theme`.
+
+`initialWidth` counts columns already occupied on the first line, without inserting padding. It resets after a line break. In help entries it accounts for an overlong option beside the description; in `printError()` it includes the error label. `formatMessage()` accepts it too. A negative width throws `RangeError`; a fractional or nonfinite width throws `TypeError`.
+
+The legacy `formatMessage()` color object with `resetSuffix` remains supported. An injected formatter receives a boolean `colors` value instead. Optique does not inspect or rewrite ANSI resets in arbitrary formatter output.
+
+These options affect terminal presentation. Structured error callbacks, canonical exception messages, completion protocol descriptions, and version strings keep their original content. Themes customize semantic leaves within Optique's existing layouts; they do not replace the help-page layout itself.
+
 # Runners and execution
 
 Once you've built a parser using combinators, you need to execute it against command-line arguments. Optique provides three different approaches with varying levels of automation and control: the low-level `parse()` function, the mid-level `runParser()` function from `@optique/core/facade`, and the high-level `run()` function from _@optique/run_ with full process integration.
@@ -12241,6 +13490,8 @@ if (result.success) {
 ```
 
 Use `parse()` when you need complete control over error handling, want to integrate parsing into a larger application flow, or need to handle multiple parsing attempts.
+
+When the caller also needs to know where a failure occurred, use `parseDetailed()`. It runs the same parse and completion phases as `parse()`, but its failure result also contains `remainingArgs` and the canonical `commandPath`. Parser-focused tests can use the corresponding `parseArgs()` and `parseArgsSync()` helpers from _@optique/testing/parser_.
 
 ## Mid-level execution with `@optique/core/facade`
 
@@ -12370,7 +13621,8 @@ const prog = defineProgram({
 const result = runParser(prog, ["--name", "test"], {
   colors: true, // Force colored output
   maxWidth: 80, // Wrap text at 80 columns
-  showUsage: false, // Hide Usage: in full help pages
+  termWidth: "auto", // Fit the term column to visible entries
+  usageLine: [{ type: "ellipsis" }], // Show a compact root synopsis
   commandList: "top-level", // Show only first-level commands
   showDefault: true, // Show default values in help text
   help: {
@@ -12399,9 +13651,108 @@ const result = runParser(prog, ["--name", "test"], {
 
 Use this approach when you need automatic help and error handling but want control over process behavior, or when integrating with frameworks that manage process lifecycle.
 
+Pass `usageLine: [{ type: "ellipsis" }]` to replace a large root synopsis with a compact line such as `Usage: myapp ...`. The override applies to top-level full help from `--help`, the root help command, and `aboveError: "help"`. Subcommand help continues to use the matching `command()` parser's `usageLine`, when present.
+
+`usageLine` also accepts a `(defaultUsageLine: Usage) => Usage` callback. The callback receives the generated root usage after built-in help, version, and completion entries have been added. It changes only help rendering, not parsing, suggestions, or shell completion.
+
 Pass `showUsage: false` when a command menu should show the brief, description, and generated sections without the `Usage:` synopsis. The setting applies to full help pages, including help rendered above parse errors with `aboveError: "help"`. It does not change the explicit usage-only preamble from `aboveError: "usage"`.
 
+Individual commands can [override the runner's `showUsage` default](#command-usage-visibility).
+
 Pass `commandList: "top-level"` when a top-level command menu should show only first-level commands instead of recursively listing every nested leaf command. The default, `commandList: "recursive"`, preserves the full command list. The setting does not change subcommand help pages, so users can still drill down with `<command> --help`.
+
+Pass `termWidth: "auto"` to fit the help term column to its visible content. Optique measures terminal display width, including CJK characters, emoji, and combining sequences, after runner-provided help/version/completion entries have been added. Hidden or degenerate entries and entries without descriptions, displayed defaults, or displayed choices do not widen the column. Omitting `termWidth` keeps the default width of 26, while a number sets an explicit width. When `maxWidth` constrains the layout, automatic sizing reserves at least half of the available space for descriptions. Numeric widths retain their existing fallback behavior.
+
+### Command-scoped error usage
+
+_This option is available since Optique 1.4.0._
+
+Set `errorUsage: "command"` to show the matched command's grammar above a parse error. The default, `errorUsage: "root"`, keeps the whole program's usage. `errorUsage` only takes effect when `aboveError` is `"usage"`.
+
+```ts
+import { or } from "@optique/core/constructs";
+import { command, constant, option } from "@optique/core/primitives";
+import { choice } from "@optique/core/valueparser";
+import { run } from "@optique/run";
+
+const parser = or(
+  command("config", command("set", option("--port", choice(["80", "443"], { metavar: "PORT" })))),
+  command("serve", constant(null)),
+);
+
+run(parser, { errorUsage: "command" });
+```
+
+For `config set --port invalid`, this shows usage for `config set` without the unrelated `serve` command. Applicable parent options and runner meta options already present in root usage remain visible. Aliases display their canonical command names. A missing or unknown child command shows its matched parent's alternatives.
+
+The scope comes from the failed parse's recorded command path and usage metadata. Formatting does not re-parse the input or reload sources and prompts. An unknown root command, a matched command hidden from usage, or metadata that cannot reliably describe the selected grammar keeps root usage. Optional or repeated command wrappers and independent command groups may also retain root usage.
+
+`errorUsage` leaves `aboveError: "help"` and `aboveError: "none"` unchanged, including the root-usage fallback when full help is unavailable. Neither `errorUsage` mode applies the runner's or a command's help-only `usageLine` override. Error messages, suggestions, callbacks and exit codes are unchanged.
+
+### Structured help callbacks
+
+_The page argument is available since Optique 1.3.0._
+
+Core runners pass `help.onShow(exitCode, page)` the final `DocPage` used for help output. This includes runner-provided help, version, and completion entries, program metadata, root `usageLine` and `commandList` changes, and `helpSections` grouping. Subcommand and meta-command help receive the selected command's page, with its own brief and description and the run-level footer as a fallback.
+
+The runner writes its usual output before calling the callback. To render the page yourself, supply a no-op `stdout` function:
+
+```ts
+import { formatDocPage } from "@optique/core/doc";
+import { runParser } from "@optique/core/facade";
+import { argument } from "@optique/core/primitives";
+import { string } from "@optique/core/valueparser";
+
+runParser(argument(string()), "myapp", ["--help"], {
+  stdout: () => {},
+  help: {
+    option: true,
+    onShow(exitCode, page) {
+      console.log(formatDocPage("myapp", page, { colors: false }));
+      process.exit(exitCode);
+    },
+  },
+});
+```
+
+Treat the page as read-only. It is the formatter's input: colors, widths, and section ordering still belong to `formatDocPage()`.
+
+The callback works with `runParserSync()`, `runParserAsync()`, and the `runWith()` family. Existing handlers accepting only the exit code or no arguments still work. Wrappers that invoke the callback must forward both arguments. Help printed on an error path, including `aboveError: "help"`, does not invoke this callback. The higher-level _@optique/run_ API continues to use `onExit(code)`.
+
+#### Usage visibility on the page
+
+_This API is available since Optique 1.4.0._
+
+`page.showUsage` includes the resolved command or runner default when available. Passing `showUsage` directly to `formatDocPage()` overrides it.
+
+### Structured error callbacks
+
+_The message argument is available since Optique 1.3.0._
+
+Core runners pass `onError(exitCode, error)` the structured [`Message`](#structured-messages) used to render an error. This covers parse failures, invalid command paths before help, and missing or unsupported completion shells. When `completion.errors` is configured, the callback receives the chosen custom message. You can inspect the message terms or format them for your application without extracting a reason from rendered stderr text.
+
+For applications that manage parsing themselves, `parseDetailed()` also retains the canonical `commandPath` and `remainingArgs` on failure. These describe parse progress. Neither they nor the `Message` passed to `onError()` provide stable machine error codes. Use the structured values rather than parsing the English text printed by a runner. Changing `errorUsage` only changes the usage shown above the error.
+
+The runner writes its usual output before calling `onError`. The message argument contains the error itself; the runner's `Error: ` prefix, usage/help output, and output-framing newlines are added only when rendering. If your application handles all error reporting, supply a `stderr` callback to suppress or redirect the default output:
+
+```ts
+import { runParser } from "@optique/core/facade";
+import { formatMessage } from "@optique/core/message";
+import { option } from "@optique/core/primitives";
+import { integer } from "@optique/core/valueparser";
+
+const parser = option("--port", integer({ min: 1, max: 65535 }));
+
+runParser(parser, "myserver", ["--port", "invalid"], {
+  stderr: () => {},
+  onError(exitCode, error) {
+    console.error(`myserver: ${formatMessage(error, { colors: false })}`);
+    process.exit(exitCode);
+  },
+});
+```
+
+The same callback works with `runParserSync()`, `runParserAsync()`, and the `runWith()` family. Existing handlers that accept only the exit code, or no arguments, still work. A wrapper that calls `onError` itself must pass both arguments. The higher-level _@optique/run_ API continues to use `onExit(code)`.
 
 ### Explicit sync/async variants
 
@@ -12497,11 +13848,28 @@ The function automatically:
 
 - _Extracts arguments_ from `process.argv.slice(2)`
 - _Uses program name_ from `Program` metadata
-- _Auto-detects colors_ from `process.stdout.isTTY`
-- _Auto-detects width_ from `process.stdout.columns`
+- _Auto-detects colors_ from environment preferences and `process.stdout.isTTY`
+- _Auto-detects width_ from `process.stdout.columns`, then `COLUMNS`
 - _Exits on error_ with code 1 by default
 
 When `help`, `version`, or `completion` is enabled, the same runner also handles those meta requests and exits with code 0.
+
+### Terminal defaults
+
+_Environment-based color defaults are available since Optique 1.3.0._
+
+`run()`, `runSync()`, and `runAsync()` honor environment preferences when `colors` is omitted. A nonempty `FORCE_COLOR` enables colors, including when output is piped. Any nonempty value works, including `0`, `false`, or whitespace. Otherwise, a nonempty `NO_COLOR` or the presence of `NODE_DISABLE_COLORS` disables colors. If none applies, the runner uses `process.stdout.isTTY`.
+
+Empty `FORCE_COLOR` and `NO_COLOR` values are ignored, following the [`FORCE_COLOR`] and [`NO_COLOR`] conventions. An empty `NODE_DISABLE_COLORS` still disables colors. Explicit `colors: true` or `colors: false` overrides all of these defaults.
+
+When `maxWidth` is omitted, the runner uses `process.stdout.columns` if it is a positive finite integer. Otherwise, it tries `COLUMNS`, which must contain only decimal digits and represent a positive finite integer. Leading zeros are allowed; whitespace, fractions, and values such as `80px` are not. If neither source is valid, output remains unwrapped. An automatically detected width that cannot fit the help or error layout also leaves that output unwrapped. An explicit `maxWidth` overrides detection and retains the formatter's validation, including errors for widths too narrow for the content.
+
+On Deno, `FORCE_COLOR` and `NO_COLOR` are readable without environment permissions. To use the other two variables, grant `--allow-env=COLUMNS,NODE_DISABLE_COLORS`. The runner ignores inaccessible variables without requesting permission.
+
+These defaults apply to runner-rendered help, usage, and errors, all using stdout as the detection source even when output callbacks are supplied. `print()`, `printError()`, and `createPrinter()` keep their stream-based defaults; pass their formatting options explicitly when they need to match your runner settings. For repeatable output assertions in tests, set both `colors` and `maxWidth` explicitly.
+
+[`FORCE_COLOR`]: https://force-color.org/
+[`NO_COLOR`]: https://no-color.org/
 
 ### Configuration options
 
@@ -12535,6 +13903,7 @@ const config = run(prog, {
   args: ["custom", "args"], // Override process.argv
   colors: true, // Force colored output
   maxWidth: 100, // Set output width
+  termWidth: "auto", // Fit terms before descriptions
   stdout: console.log, // Inject output writer for help/version/completion
   stderr: console.error, // Inject error writer
   onExit: process.exit, // Inject exit handler
@@ -12699,6 +14068,34 @@ const config = run(parser, {
 });
 ```
 
+### Completion error messages
+
+_This API is available since Optique 1.4.0._
+
+Use the object form of `completion` to customize errors for a missing or unsupported shell. Both the option and subcommand forms use these messages:
+
+```ts
+import { object } from "@optique/core/constructs";
+import { message } from "@optique/core/message";
+import { run } from "@optique/run";
+
+run(object({}), {
+  completion: {
+    command: true,
+    option: true,
+    errors: {
+      missingShell: message`Select a shell for completion.`,
+      unsupportedShell: (shell, availableShells) =>
+        message`Cannot complete for ${shell}. Choose from ${availableShells.join(", ")}.`,
+    },
+  },
+});
+```
+
+`missingShell` accepts a [`Message`](#structured-messages). `unsupportedShell` accepts either a `Message` or a callback receiving the requested shell name and the available shell names, including custom shells. The callback runs only for an unsupported shell. Omitted fields keep their default messages.
+
+The same settings work with the Core `runParser()`/`runWith()` families and [`runProgram()`](#command-discovery). Core runners pass the chosen message to `onError`; _@optique/run_ and _@optique/discover_ render it on stderr and report the exit code through `onExit`.
+
 Users can generate and install completion scripts:
 
 ```bash
@@ -12834,6 +14231,8 @@ const config2 = run(parser, {
 
 Default values are automatically dimmed when colors are enabled, making them visually distinct from the main help text.
 
+When a default, choices, alias, or environment heading does not fit after the description, it continues on the next line without its leading separator whitespace. Width validation uses that trimmed heading too. If the description column is empty, the trimmed heading starts there without an extra line break.
+
 ### Choice display
 
 _This API is available since Optique 0.10.0._
@@ -12874,6 +14273,59 @@ const config3 = run(parser, {
 ```
 
 Choice values are automatically dimmed when colors are enabled, making them visually distinct from the main help text. Both `showDefault` and `showChoices` can be enabled simultaneously.
+
+### Alias display
+
+_This API is available since Optique 1.4.0._
+
+Command [aliases](#command-aliases) are hidden from help output by default. Use `showAliases` to list them next to each command in command lists:
+
+```ts
+import { object, or } from "@optique/core/constructs";
+import { message } from "@optique/core/message";
+import { command } from "@optique/core/primitives";
+import { run } from "@optique/run";
+
+const parser = or(
+  command("install", object({}), {
+    aliases: ["i", "add"],
+    description: message`Install a package.`,
+  }),
+  command("remove", object({}), {
+    aliases: ["rm"],
+    description: message`Remove a package.`,
+  }),
+);
+
+const config = run(parser, {
+  showAliases: true, // Shows: install  Install a package. (aliases: i, add)
+});
+
+// Custom formatting
+const config2 = run(parser, {
+  showAliases: {
+    prefix: " [",
+    suffix: "]",
+    label: "aka ",
+  }, // Shows: install  Install a package. [aka i, add]
+});
+```
+
+The runner option is a fallback: a command's own `showAliases` option wins in both directions, so individual commands can opt in while the runner option is off, or opt out while it is on. Usage lines keep showing only canonical command names.
+
+The option is accepted by `run()`, its sync and async variants, the core runner functions, and `runProgram()` from _@optique/discover_, where root command lists spell aliases as full command paths such as `remote a`. It also applies to `aboveError: "help"`. Aliases are dimmed when colors are enabled; customize this with `theme.annotationStyles.aliases`.
+
+### Environment display
+
+_This API is available since Optique 1.4.0._
+
+Use `showEnvironment` to display the names declared by `bindEnv()`. `true` selects inline annotations such as `[env: APP_LOG_LEVEL]`; `{ placement: "section" }` selects an Environment section; and `{ placement: "both" }` selects both. The default is `false`, preserving existing output. A `sectionTitle` property customizes the automatic heading.
+
+The option is accepted by `run()`, its sync and async variants, the core runner functions, and `runProgram()` from _@optique/discover_. It also applies to `aboveError: "help"`, while usage-only error output is unchanged. The generated section comes after the regular sections and before examples; it is not passed to `sectionOrder`.
+
+Environment annotations use the existing `envVar` theme formatter and can have their surrounding style customized with `theme.annotationStyles.environment`. With colors enabled, the annotation style is dim by default. An explicit `messageFormatter` also receives the structured environment-name terms.
+
+The structured page passed to `help.onShow` contains `DocEntry.envVars`, without an extra environment section. Custom renderers can call `deriveEnvironmentSection()`. The page also contains `environmentBindings` for independent environment purposes, with hidden records removed. Env-only bindings such as `bindEnv(fail(), ...)` appear in a fallback Environment section even with `showEnvironment: true`. A name with any visible CLI reference stays inline in this mode. Use `section` or `both` to show all purposes and references.
 
 ### Rich documentation support
 
@@ -12944,6 +14396,22 @@ Report bugs at: https://github.com/user/myapp/issues
 
 These same fields also appear when errors are displayed with `aboveError: "help"`, providing context even when parsing fails. The user-provided documentation takes precedence over any documentation generated from parser structure.
 
+### Automatic help sections
+
+_This feature is available since Optique 1.4.0._
+
+Pass `helpSections: { commands: "Commands", options: "Options" }` to `run()`, `runParser()`, or their sync, async, and context-aware variants to group untitled command and option entries. The grouping applies only when the current help page contains a visible command. Leaf pages with no command entries receive no automatic headings. See the [cookbook example](#command-and-option-headings-in-help).
+
+Both labels are optional. For example, `{ commands: "Commands" }` labels only the command list; option entries remain untitled. Labels have no default language. Omit the setting or pass `{}` to keep the existing output. Supplied labels are validated before parsing, even if no help is requested: empty, whitespace-only, or control-character-containing labels throw `TypeError`.
+
+Explicit section titles from `group()`, labeled `object()`/`merge()`, or a meta entry's `group` setting are preserved. If an automatic title matches an existing title, its entries are appended to that section. Otherwise a new section is placed where the untitled entries came from. Command sections are created before option sections, followed by any untitled remainder; the usual [`sectionOrder`](#section-ordering) then determines their display order. Using the same label for commands and options gives one section with commands first. Matching a command label to an existing option section gives a mixed section.
+
+Built-in help, version, and completion entries take part too. For example, `help: "both"` adds a visible `help` command, so it can trigger automatic headings even when the user parser has no commands. Commands hidden from documentation do not trigger grouping; commands hidden only from usage do.
+
+Arguments and passthrough entries stay untitled. Under the default section order they can appear between `Commands:` and `Options:`. Explicit groups also keep their titles on leaf pages; this setting does not remove them.
+
+Grouping applies to full help printed above errors with `aboveError: "help"`. The core runner's `help.onShow()` callback receives the grouped `DocPage`, so formatting it again reproduces the sections. Raw `getDocPage()` results and standalone `formatDocPage()` calls are unaffected. Man pages use their own section headings and do not use this setting.
+
 ### Section ordering
 
 _This feature is available since Optique 1.0.0._
@@ -12984,6 +14452,8 @@ When the corresponding features are enabled, the _@optique/run_ `run()` function
 - Exits with code `1` (or custom) for parse errors
 - Never returns on errors by default (calls `process.exit()`)
 
+On Node.js and Bun on POSIX systems, when standard output or standard error is a pipe or a file, the default writers write directly to its file descriptor and wait until the whole text has been written before the process exits. This keeps large help pages, completion scripts, and error messages intact when they are piped into a slow reader, but it also means the runner blocks while the reader is behind. Terminals, Windows, and Deno (whose streams do not lose output on exit) keep using the stream's `write()` method. Output that your own code has already queued in `process.stdout` or `process.stderr` is not flushed before exiting.
+
 You can override this process integration by injecting custom handlers:
 
 - `stdout`: controls where help/version/completion output is written
@@ -13022,6 +14492,54 @@ try {
   // expected in tests
 }
 ```
+
+Tests rarely need to assemble those handlers by hand. The `captureRun()` helper from _@optique/testing/run_ packages exactly this pattern, returning the captured output and exit code instead of writing to process streams. See [_Testing_](#testing) for the rest of the testing helpers.
+
+### Piped application output on Bun
+
+On affected Bun versions, importing _@optique/run_ can cause large `console.log()` output to be silently truncated when piped to another process. Parsing can succeed and the application can exit naturally with code `0` while still losing output. [Bun issue #36419] reports this behavior on macOS arm64 with Bun 1.3.14 and 1.4.2.
+
+Large `console.error()` output to piped stderr is affected too; [Bun PR #43868] includes tests for both `console.log()` and `console.error()`.
+
+Accessing `process.stdout` or `process.stderr` makes the corresponding pipe nonblocking, and Bun's native console writer can drop the unwritten remainder when the pipe is full. In tests with Bun 1.3.14, importing `node:process` alone was enough to trigger the problem. _@optique/run_ imports that module and reads stdout's terminal capabilities. Setting `colors` and `maxWidth` explicitly to skip TTY detection does not avoid the import's effect.
+
+Write application data through `process.stdout.write()` instead of `console.log()`, then let the process exit naturally:
+
+```ts
+import { object } from "@optique/core/constructs";
+import { run } from "@optique/run";
+import process from "node:process";
+
+const parser = object({});
+const result = run(parser);
+process.stdout.write(`${JSON.stringify(result)}\n`);
+```
+
+For diagnostics, use `process.stderr.write()` instead of `console.error()` and let the process exit naturally.
+
+If your application code must call `process.exit()`, wait for the completion callbacks of all pending stdout/stderr writes first. For example, when this is the only pending write:
+
+```ts
+import process from "node:process";
+
+const result = { data: "x".repeat(200_000) };
+await new Promise<void>((resolve, reject) => {
+  process.stdout.write(`${JSON.stringify(result)}\n`, (error) => {
+    if (error != null) reject(error);
+    else resolve();
+  });
+});
+process.exit(0);
+```
+
+An arbitrary delay is not a flush guarantee. Waiting after `console.log()` or `console.error()` cannot recover bytes that Bun has already dropped.
+
+Custom `stdout`/`stderr` handlers must finish writing synchronously before returning when using the default `onExit`: the runner invokes it immediately after an output handler returns. The `onExit` hook is synchronous and cannot await writes. To use asynchronous custom writers, record their completion promises and throw an exception carrying the exit code from `onExit`. Catch that exception outside the runner, await the recorded promises, then call `process.exit()` with that code. Optique's default writers have the behavior described in [Error handling behavior](#error-handling-behavior).
+
+The upstream fix was merged in [Bun PR #43868]. Check whether your Bun release includes it before relying on piped console output.
+
+[Bun issue #36419]: https://github.com/oven-sh/bun/issues/36419
+[Bun PR #43868]: https://github.com/oven-sh/bun/pull/43868
 
 ## Async parser execution
 
@@ -13314,7 +14832,7 @@ For guidance on whether to use `Program` objects or pass metadata directly, see 
 
 ### Use `parse()` when:
 
-- _Testing parsers_: You need to inspect parsing results in tests
+- _Testing parsers_: You need to inspect parsing results in tests, which the `parseArgs()` and `parseArgsSync()` helpers from _@optique/testing/parser_ wrap for you
 - _Complex integration_: Parsing is part of a larger application flow
 - _Custom error handling_: You need application-specific error recovery
 - _Multiple attempts_: You want to try different parsers or arguments
@@ -13337,6 +14855,14 @@ For guidance on whether to use `Program` objects or pass metadata directly, see 
 - _Batteries-included_: You want automatic argument extraction, terminal detection, and process exit handling
 
 The progression from `parse()` to _@optique/run_'s `run()` trades control for convenience. Start with the highest-level approach that meets your needs, then move to lower-level functions only when you need the additional control.
+
+## Custom terminal presentation
+
+_This API is available since Optique 1.3.0._
+
+Pass `theme` to customize semantic roles throughout help, usage, and errors. Pass `messageFormatter` to replace message rendering while retaining the runner's output streams, exit handling, and structured error callbacks. These options also work with context-aware runners and `runProgram()`. An explicit `messageFormatter` overrides the theme for message content; non-message roles still use the theme.
+
+See [terminal themes and formatter injection](#terminal-themes) for examples, fragment composition, and the width/quoting contract.
 
 # Extending Optique with runtime context
 
@@ -13509,7 +15035,7 @@ Optique exposes a few low-level helper modules for custom parser authors:
 
 - `@optique/core/context`: Implement `SourceContext` when runtime data should be collected outside the parser itself and injected through `runWith()`.
 - `@optique/core/annotations`: Read annotation-bearing parser state with `getAnnotations()`.
-- `@optique/core/extension`: Coordinate parser traits and source-aware wrapper behavior with `defineTraits()`, `getTraits()`, `injectAnnotations()`, `inheritAnnotations()`, `isInjectedAnnotationState()`, `unwrapInjectedAnnotationState()`, `withAnnotationView()`, `dispatchByMode()`, `mapModeValue()`, `wrapForMode()`, `delegateSuggestNodes()`, and `mapSourceMetadata()`.
+- `@optique/core/extension`: Coordinate parser traits and source-aware wrapper behavior with `defineTraits()`, `getTraits()`, `injectAnnotations()`, `inheritAnnotations()`, `isInjectedAnnotationState()`, `unwrapInjectedAnnotationState()`, `withAnnotationView()`, `dispatchByMode()`, `mapModeValue()`, `wrapForMode()`, `inheritOptionScope()`, `delegateSuggestNodes()`, and `mapSourceMetadata()`, `defineEmptyInputBehavior()`, `getEmptyInputBehavior()`, and `inheritEmptyInputBehavior()`.
 - `@optique/core/fluent`: Decorate a custom parser with method-style modifier helpers using `fluent()` when you want it to support calls such as `.map()` and `.optional()` without making those methods part of the base `Parser` contract.
 
 Most custom parsers only need `annotations` and `context`. The `extension` helpers are intended for parser wrappers that need to preserve annotation state or participate in source-backed completion and suggestion flows.
@@ -13534,6 +15060,75 @@ return {
 ```
 
 Most custom parsers do _not_ need this flag. It is primarily relevant for construct-level parsers that compose multiple sub-parsers and need to distinguish between “matched without input” (like `constant()`) and “partially resolved, pending more input.”
+
+## Declaring empty-input behavior
+
+_This API is available since Optique 1.4.0._
+
+A custom parser can declare what happens when it receives no arguments with `defineEmptyInputBehavior()` from `@optique/core/extension`. Combinators use these facts to decide whether their usage groups should be optional. They do not execute the parser to discover the facts, and the declaration does not change parsing.
+
+```ts
+import type { Parser } from "@optique/core/parser";
+import { defineEmptyInputBehavior } from "@optique/core/extension";
+import { or } from "@optique/core/constructs";
+import { argument } from "@optique/core/primitives";
+import { string } from "@optique/core/valueparser";
+import { formatUsage } from "@optique/core/usage";
+
+const fallback: Parser<"sync", string, undefined> = {
+  mode: "sync",
+  $valueType: [],
+  $stateType: [],
+  priority: 0,
+  usage: [],
+  leadingNames: new Set(),
+  acceptingAnyToken: false,
+  initialState: undefined,
+  parse: (context) => ({ success: true, next: context, consumed: [] }),
+  complete: () => ({ success: true, value: "auto" }),
+  suggest: () => [],
+  getDocFragments: () => ({ fragments: [] }),
+};
+defineEmptyInputBehavior(fallback, {
+  step: "success",
+  afterStep: true,
+  fromInitial: true,
+});
+const parser = or(fallback, argument(string({ metavar: "FILE" })));
+formatUsage("app", parser.usage); // "app [FILE]"
+```
+
+`EmptyInputBehavior` has three optional, read-only fields:
+
+`step` : The result of `parse()` from `initialState` on an empty buffer, with options not terminated: `"success"`, `"provisional"`, or `"failure"`. A provisional step succeeds with `provisional: true`. No tokens can be consumed from an empty buffer, including on failure.
+
+`afterStep` : Whether `complete()` succeeds on the state left by a successful or provisional empty step. Omit it for a failing step.
+
+`fromInitial` : Whether `complete()` succeeds directly from `initialState`.
+
+Completion facts refer to the real completion phase, rather than a parse or suggestion probe. Each omitted field stays unknown. Declare only facts that hold across runtime annotations and source contexts. For example, a source wrapper can declare a known step while leaving completion unknown because a source may be absent or invalid. An option-like parser can declare only `fromInitial` if its empty step is unknown. `or()` still uses `leadingNames` and `acceptingAnyToken` to decide which branches qualify as empty fallbacks.
+
+The declaration is copied and frozen. An empty declaration clears it, and `getEmptyInputBehavior()` returns a frozen copy of the public facts without running the parser or its state getter. Methods, mode, and the initial-state value or getter identity bind the facts to the parser: replacing any of them invalidates the declaration. Object spread does not copy it. Finalize methods before declaring, and keep parsers unchanged after composition, since combinators capture facts and usage when constructed. Changes inside closures or mutable states cannot be detected. State getters must remain cheap, side-effect free, and semantically stable.
+
+A transparent wrapper can call `inheritEmptyInputBehavior(wrapper, inner)` when it preserves all three outcomes:
+
+```ts
+import type { Parser } from "@optique/core/parser";
+declare const inner: Parser<"sync", string, unknown>;
+import { inheritEmptyInputBehavior } from "@optique/core/extension";
+
+const wrapper: typeof inner = {
+  ...inner,
+  getDocFragments(state, defaultValue) {
+    return inner.getDocFragments(state, defaultValue);
+  },
+};
+inheritEmptyInputBehavior(wrapper, inner);
+```
+
+A wrapper that changes empty-step or completion behavior must instead read `getEmptyInputBehavior(inner)` and declare only the facts it preserves. Modes must match when inheriting. Internal state information is transferred only when the execution methods and initial-state binding are identical; spreading an initial-state getter snapshots its value and loses that information. A wrapper can preserve a getter with property descriptors or prototype delegation.
+
+State information used to count repetition items remains internal. Thus a public declaration of a successful empty step alone cannot tell `multiple()` whether an item is retained; that outcome stays unknown. The formatting promise remains per usage group, not for the synopsis as a whole.
 
 ## Use cases
 
@@ -14019,9 +15614,17 @@ Each package can independently access its own annotation data without interferin
 
 `getTraits(parser)` : Reads those stable extension traits back from a parser.
 
+`inheritOptionScope(parser, innerParser)` : Preserves the inner parser's reachable option names when a transparent wrapper delegates CLI parsing at the same execution path. Call this when constructing a fresh parser object so conditional branches still reserve single-dash full names before sibling short options consume them.
+
 `delegateSuggestNodes(innerParser, outerParser, state, path, innerState, position?)` : Reuses the wrapped parser's suggest-time runtime nodes while keeping the outer parser's own source metadata node in the final list.
 
 `mapSourceMetadata(parser, mapSource)` : Rewrites only the source capability inside dependency metadata while leaving derived and transform capabilities unchanged.
+
+`defineEmptyInputBehavior(parser, behavior)` : Declares the known, context-independent empty-input outcomes. An empty object clears an earlier declaration; invalid field values raise a `TypeError`. See [declaring empty-input behavior](#declaring-empty-input-behavior).
+
+`getEmptyInputBehavior(parser)` : Returns a frozen public view of valid facts, omitting unknown fields.
+
+`inheritEmptyInputBehavior(wrapper, inner)` : Passes facts to a transparent wrapper that preserves empty-input outcomes. Different execution modes raise a `TypeError`.
 
 ### Functions from `@optique/core/facade`
 
@@ -14462,6 +16065,307 @@ For `runWith()` with two-pass contexts, two parse passes are performed. This is 
 - Cache parsed results rather than re-parsing multiple times
 - Consider using `runWithSync()` for sync-only contexts to avoid Promise overhead
 
+## Source-only documentation
+
+_This feature is available since Optique 1.4.0._
+
+A parser without a CLI surface can return `sourceOnly: true` from `getDocFragments()`. This explicitly allows `bindEnv()` to add independent environment documentation. `fail()` and `constant()` already declare it. Empty `fragments` or `usage` arrays do not imply this permission, since a hidden CLI parser may also return empty arrays.
+
+```ts
+import type { DocFragments } from "@optique/core/doc";
+
+const docs: DocFragments = {
+  fragments: [],
+  sourceOnly: true,
+};
+```
+
+A transparent wrapper should return or spread the whole child result, keeping `sourceOnly` and `environmentBindings`. When combining children, concatenate their environment records in the same scope and order as their CLI fragments. Set `sourceOnly` only when at least one child is represented and every represented child explicitly sets it. A hidden parent must drop the records and the capability; otherwise an outer binding could expose hidden documentation.
+
+Built-in alternative and command parsers collect only the branches their CLI documentation already represents. `conditional()` documents all configured branches. Custom combinators that rebuild `DocFragments` must forward these optional fields deliberately; Optique does not recover discarded metadata.
+
+`DocPage.environmentBindings` contains cloned, visible records, without the producer-only `sourceOnly` flag. Renderers can pass the page to `deriveEnvironmentSection()` to combine these records with `DocEntry.envVars`.
+
+# Testing
+
+Use _@optique/testing_ to check parsed values, help and error output, command handler dispatch, or a CLI running as a child process. Choose the entry point that exercises the behavior your test needs:
+
+```ts
+import {} from /* ... */ "@optique/testing/parser";
+import {} from /* ... */ "@optique/testing/run";
+import {} from /* ... */ "@optique/testing/discover";
+import {} from /* ... */ "@optique/testing/cli";
+```
+
+## Execution boundaries
+
+Each layer runs strictly more of the application than the one above it:
+
+| Layer                       | Runs                                                                     | Does not run                                    |
+| --------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------- |
+| _@optique/testing/parser_   | The parser, over a complete argument list                                | Help rendering, output, exits, command handlers |
+| _@optique/testing/run_      | The above, plus help, version, completion, and parse-error output        | The code that consumes the parsed value         |
+| _@optique/testing/discover_ | The above, plus command discovery, lifecycle hooks, and handler dispatch | A separate CLI process                          |
+| _@optique/testing/cli_      | The entire process                                                       | —                                               |
+
+The runner and discovery helpers capture help, version, completion, and parse-error output through injected `stdout` and `stderr` callbacks. Direct writes from command handlers, such as `console.log()`, [`print()`](#runners-and-execution), or `process.stdout.write()`, bypass these callbacks and are not captured by `captureProgramRun()`. Use a child-process test to assert on that output.
+
+## Choosing a layer
+
+Prefer the narrowest layer that still exercises what you are asserting about.
+
+`@optique/testing/parser` : Grammar questions. Does this option accept that value, does a bad value produce the error you intended, does `or()` pick the branch you expect? Nothing is rendered and nothing exits, so the assertions are about values and structured errors rather than text.
+
+`@optique/testing/run` : Runner behavior. Does `--help` print the usage you expect, does an unknown option exit with the code you configured, does the parser return the value your application will receive?
+
+`@optique/testing/discover` : Dispatch. Does the right command module get selected, do program hooks run in order, does a failing handler propagate its error?
+
+`@optique/testing/cli` : The application as users experience it. This is also the only layer that sees the working directory, the environment, stdin, and the exit code of a real process, and the only one that needs the entry point to be runnable.
+
+These layers are complements, not alternatives. A parser test that runs in milliseconds is a poor substitute for one end-to-end check that the binary starts at all, and the reverse is equally true.
+
+## Testing a parser
+
+Use `parseArgsSync()` with a synchronous parser, or `parseArgs()` when the parser may be asynchronous. The latter always returns a promise, including when given a synchronous parser.
+
+```ts
+import { command, option } from "@optique/core/primitives";
+import { parseArgsSync } from "@optique/testing/parser";
+
+const parser = command("serve", option("--watch"));
+const result = parseArgsSync(parser, ["serve", "--watch"]);
+
+if (result.success) {
+  result.value; // boolean
+} else {
+  result.error;
+  result.remainingArgs;
+  result.commandPath;
+}
+```
+
+A failure reports the argument suffix that remained where parsing stopped. `commandPath` contains the canonical names of commands matched before that point, even when the input used a command alias. Completion-time failures have an empty `remainingArgs` array because the complete argument list was already consumed.
+
+Both helpers accept the same `ParseOptions` as the core parsing APIs, including annotations. They return parser failures as values, but exceptions thrown by the parser still propagate. `parseArgs()` likewise preserves promise rejections. Neither helper renders help, interprets `--help`/`--version`, writes output, exits, or dispatches a command handler.
+
+## Testing a run
+
+Use `captureRun()` to exercise the same runner behavior as `runAsync()` without writing to process streams or terminating the test process. It accepts either a parser or a `Program` and always returns a promise.
+
+```ts
+import { argument } from "@optique/core/primitives";
+import { string } from "@optique/core/valueparser";
+import { captureRun } from "@optique/testing/run";
+
+const parser = argument(string());
+const result = await captureRun(parser, {
+  args: ["--help"],
+  programName: "greet",
+  help: "option",
+  colors: false,
+  maxWidth: 80,
+});
+
+if (result.kind === "returned") {
+  result.value; // string
+} else {
+  result.exitCode; // number
+}
+```
+
+A normal parse produces a `returned` result with the inferred parser value and an exit code of zero. Help, version, completion, and parse errors produce an `exited` result with the requested exit code. Both variants include separate `stdout` and `stderr` strings with the same trailing newlines as the default runner writers.
+
+The `colors` and `maxWidth` options keep `runAsync()`'s defaults, which depend on the test process's terminal and environment variables. Set both explicitly when asserting rendered text so the result is stable between local terminals and CI.
+
+### Capturing command-scoped usage
+
+_This option is available since Optique 1.4.0._
+
+Pass [`errorUsage: "command"`](#command-scoped-error-usage) to `captureRun()` to test the usage shown above a parse error. The synopsis and error message are both in the exited result's `stderr`. If the runner cannot identify a visible command, it still shows root usage.
+
+### Output boundaries
+
+The capture helper supplies `stdout`, `stderr`, and `onExit`, so callers cannot override them. Exceptions from parsers, contexts, option callbacks, or resource disposal still reject the returned promise. Output written directly through `console.log()`, `print()`, or a process stream bypasses these callbacks and is not captured. Use the child-process layer when a test needs to observe that output or run the application code that consumes the parsed value.
+
+## Testing command discovery and dispatch
+
+Use `captureProgramRun()` to exercise `runProgram()`, including command loading, lifecycle hooks, and handler dispatch. Pass either a `dir` to discover command modules or `commands` for a static registry, including entries returned by `commandsFromModules()`.
+
+This test checks both help and a parse error without running the handler:
+
+```ts
+import assert from "node:assert/strict";
+import { argument } from "@optique/core/primitives";
+import { string } from "@optique/core/valueparser";
+import { defineCommand } from "@optique/discover/command";
+import { captureProgramRun } from "@optique/testing/discover";
+
+let calls = 0;
+const greet = defineCommand({
+  path: ["greet"],
+  parser: argument(string()),
+  handler() {
+    calls++;
+  },
+});
+
+const options = {
+  commands: [greet],
+  metadata: { name: "example" },
+  colors: false,
+  maxWidth: 80,
+};
+
+const help = await captureProgramRun({
+  ...options,
+  args: ["greet", "--help"],
+});
+assert.equal(help.exitCode, 0);
+assert.match(help.stdout, /Usage:/);
+assert.equal(help.stderr, "");
+
+const failure = await captureProgramRun({ ...options, args: ["greet"] });
+assert.equal(failure.exitCode, 1);
+assert.notEqual(failure.stderr, "");
+assert.equal(calls, 0);
+```
+
+For dispatch, assert on an observable handler effect. The helper waits for asynchronous handlers and lifecycle cleanup before resolving:
+
+```ts
+import assert from "node:assert/strict";
+import { argument } from "@optique/core/primitives";
+import { string } from "@optique/core/valueparser";
+import { defineCommand } from "@optique/discover/command";
+import { captureProgramRun } from "@optique/testing/discover";
+
+const greeted: string[] = [];
+const greet = defineCommand({
+  path: ["greet"],
+  parser: argument(string()),
+  async handler(name) {
+    await Promise.resolve();
+    greeted.push(name);
+  },
+});
+
+const result = await captureProgramRun({
+  commands: [greet],
+  metadata: { name: "example" },
+  args: ["greet", "Ada"],
+  colors: false,
+  maxWidth: 80,
+});
+assert.equal(result.exitCode, 0);
+assert.deepEqual(greeted, ["Ada"]);
+```
+
+`ProgramRunResult` contains `exitCode`, `stdout`, and `stderr`. A normal completion has exit code zero; help, version, completion, and parse errors report the requested exit code. It has no parsed value or `kind` field because `runProgram()` dispatches the value to the selected handler.
+
+`CaptureProgramRunOptions<R>` preserves `RunProgramOptions<R>`, including hook resource types, but reserves `stdout`, `stderr`, and `onExit` for capture. Each output callback appends its string followed by one newline, matching the default writers, even when the string is empty or already ends in a newline. The helper inherits argument, color, and width defaults from `runProgram()`; set `args`, `colors`, and `maxWidth` explicitly for repeatable tests.
+
+Errors from discovery, imports, handlers, hooks, and resource disposal reject the promise according to `runProgram()`'s error handling, including its `onError` rules. They are not converted into exit results. Commands and hooks run in the test process, so their side effects are real. Direct writes through `console.log()`, `print()`, or process streams bypass capture; use a child process to assert on those writes.
+
+## Testing a real CLI
+
+Use `createCliRunner()` when the test needs to observe the complete application, including direct console output, stdin, and process exit status:
+
+```ts
+import assert from "node:assert/strict";
+import { createCliRunner } from "@optique/testing/cli";
+
+const cli = createCliRunner({
+  entrypoint: new URL("./cli.mjs", import.meta.url),
+});
+const help = await cli.invoke("--help");
+assert.equal(help.exitCode, 0);
+assert.match(help.stdout, /Usage:/);
+
+const result = await cli.invoke({
+  args: ["greet"],
+  stdin: "Ada\n",
+  env: { GREETING: "Hello", DEBUG: undefined },
+  timeout: 10_000,
+});
+assert.equal(result.stdout, "Hello, Ada!\n");
+```
+
+`CliResult` contains separate UTF-8 `stdout` and `stderr` strings, `exitCode: number | null`, and `signal: string | null`. A nonzero exit code is a result, including a CLI's parse error or uncaught handler exception. A signal termination reports its signal instead of an exit code. Output is preserved without trimming, including CRLF, ANSI escapes, and trailing newlines. The runner does not force color or terminal width settings; configure these in your CLI or environment when asserting rendered text.
+
+### Selecting a runtime
+
+With `entrypoint`, the child uses the current runtime's executable. Deno receives `run` before the entry point; Node.js and Bun receive the entry point directly. `runtimeArgs` goes before the entry point. Parent runtime flags are not inherited, and the helper does not install dependencies, build TypeScript, or infer a loader. Use runnable JavaScript on Node.js versions that cannot execute your TypeScript source directly, or supply an explicit loader.
+
+Deno permissions must be explicit:
+
+```ts
+import { createCliRunner } from "@optique/testing/cli";
+
+const cli = createCliRunner({
+  entrypoint: new URL("./cli.ts", import.meta.url),
+  runtimeArgs: ["--allow-read", "--allow-env"],
+});
+```
+
+To select a different executable, supply a nonempty `command` array instead of `entrypoint` and `runtimeArgs`:
+
+```ts
+import { createCliRunner } from "@optique/testing/cli";
+
+const cli = createCliRunner({ command: ["node", "./dist/cli.js"] });
+await cli.invoke("--version");
+```
+
+Commands and arguments are passed without a shell. Spaces and shell metacharacters remain literal; no quoting, splitting, or expansion is applied.
+
+### Invocation settings
+
+`invoke(...args)` accepts individual string arguments. `invoke({ args, ... })` adds per-call options; `args` defaults to an empty array. `stdin` is a UTF-8 string and the input pipe always receives EOF, even when stdin is omitted. The runner reads stdout and stderr concurrently while writing input.
+
+`cwd`, `env`, `timeout`, `signal`, and `cleanup` can be set on the factory and overridden on each invocation. The factory fixes its working directory and entry point to absolute paths when created. A relative invocation `cwd` is resolved against that factory directory and does not relocate the entry point. Factory arrays, environment settings, and URL paths are copied, so later edits to them do not change the runner.
+
+The child inherits the parent's environment at invocation time, then applies factory and per-call overrides in that order. An `undefined` value removes a variable from the supplied environment, although the runtime or operating system may restore system variables such as `PATH`. Environment names are case-insensitive on Windows. Invocations do not change the parent process's environment or working directory and can run concurrently.
+
+The default `timeout` is 5,000 milliseconds; `0` disables it. Values must be integers between `0` and `2147483647`. The limit includes output collection, so an exited CLI whose descendants keep its pipes open can still time out. An invocation `signal` replaces the factory signal. An already-aborted signal prevents the child from starting.
+
+### Failures and cleanup
+
+Execution failures, timeouts, cancellation, input/output failures, and cleanup failures reject with `CliInvocationError`. Its `reason` is `"spawn"`, `"timeout"`, `"aborted"`, `"io"`, or `"cleanup"`, respectively. The error contains partial `stdout` and `stderr`, observed `exitCode` and `signal`, and an underlying `cause` when available:
+
+```ts
+import { CliInvocationError, createCliRunner } from "@optique/testing/cli";
+
+const cli = createCliRunner({ entrypoint: "./cli.mjs", timeout: 1_000 });
+try {
+  await cli.invoke("serve");
+} catch (error) {
+  if (!(error instanceof CliInvocationError)) throw error;
+  console.error(error.reason, error.stdout, error.stderr);
+}
+```
+
+Invalid factory options throw `TypeError` or `RangeError`; invalid invocation options reject the promise. If cleanup also fails, `reason` becomes `"cleanup"` and an `AggregateError` cause preserves the original failure and cleanup errors, in that order. Cleanup errors identify the failed stage and preserve underlying process or pipe errors as their own `cause`.
+
+`cleanup: "child"` is the default and terminates only the direct child on failure. Choose `cleanup: "tree"` when the CLI starts other processes that should also be terminated on failure. On POSIX systems this creates a process group, sends `SIGTERM`, waits up to one second, and then sends `SIGKILL` if needed, allowing another second for final cleanup. Windows terminates the child forcibly; tree cleanup uses the system `taskkill.exe /T /F` with a combined two-second bound for the tool and subsequent cleanup. The tool can use the remaining cleanup time without a separate one-second cutoff. Cleanup time is additional to the invocation timeout.
+
+Tree cleanup handles ordinary descendants, not processes that escape their group or become orphaned. On Windows, if the direct child has already exited, the runner does not start a new `taskkill` using its old PID. Normal completion does not trigger a process-tree sweep. This helper is not a process sandbox; fixtures that deliberately detach descendants need their own cleanup.
+
+## Shared contracts
+
+The package root holds only the contracts that mean the same thing at more than one boundary. Today that is `CapturedOutput`, the pair of captured streams:
+
+```ts
+import type { CapturedOutput } from "@optique/testing";
+
+function assertQuiet(output: CapturedOutput): void {
+  if (output.stderr !== "") throw new Error(output.stderr);
+}
+```
+
+The two streams stay separate and their text is preserved exactly, including trailing newlines, so a test can assert which stream a message reached.
+
+Results that differ by layer stay with the layer that produces them. A parse failure, an intentional runner exit, and a terminating signal are not the same kind of outcome, and flattening them into one result shape would hide the distinction that made these layers worth separating.
+
 # CLI patterns cookbook
 
 This cookbook provides practical recipes for common command-line interface patterns using Optique. Each pattern demonstrates not just how to implement a specific feature, but the underlying principles that make it work, helping you understand how to adapt these techniques to your own applications.
@@ -14637,6 +16541,66 @@ A few things to note about this pattern:
 - _Config-file defaults_: When `--config` should supply defaults from a file via _@optique/config_, the same `merge(globals, or(...))` shape plugs directly into the `contexts:` option of `runAsync()`. See the [config file integration](#config-file-integration) recipe.
 
 - _When this pattern is not the right fit_: If the shared options need different defaults per command, this idiom does not help. Reach for _@optique/discover_ instead; it lets each command module declare its own defaults while sharing a common entry point.
+
+### Command and option headings in help
+
+Use the runner's `helpSections` setting to separate command lists from options without adding a group wrapper to each command:
+
+```ts
+import { merge, object, or } from "@optique/core/constructs";
+import { message } from "@optique/core/message";
+import { optional } from "@optique/core/modifiers";
+import { command, constant, option } from "@optique/core/primitives";
+import { string } from "@optique/core/valueparser";
+import { run } from "@optique/run";
+
+const logs = optional(
+  option("-L", "--logs", string({ metavar: "DIR" }), {
+    description: message`Logs directory`,
+  }),
+);
+const list = command("list", object({ action: constant("list"), logs }), {
+  brief: message`List run directories`,
+});
+const rotate = command("rotate", object({ action: constant("rotate"), logs }), {
+  brief: message`Rotate run directories`,
+});
+const cli = merge(
+  object({ verbose: option("-v", "--verbose") }),
+  object({ command: or(list, rotate) }),
+);
+
+const config = run(cli, {
+  programName: "runs",
+  help: "option",
+  version: "1.0.0",
+  helpSections: { commands: "Commands", options: "Options" },
+});
+```
+
+The sections in `runs --help` look like this:
+
+```text
+Commands:
+  list                        List run directories
+  rotate                      Rotate run directories
+
+Options:
+  -v, --verbose
+  --help                      Show help information.
+  --version                   Show version information.
+```
+
+The `runs list --help` page has no command list, so its options have no heading:
+
+```text
+  -L, --logs DIR              Logs directory
+  -v, --verbose
+```
+
+The same rule applies at every level: a nested page with further commands gets headings, while a page without commands does not get automatic headings. Explicitly titled groups keep their titles on either page. Leave the command bodies and global options unlabeled if you want heading-free help on leaf pages.
+
+To label only the command list using existing parser combinators, wrap the dispatcher in [`group("Commands", or(...))`](#grouping-commands). See [automatic help sections](#automatic-help-sections) for partial labels, section merging, and built-in help commands.
 
 ### Positional prefixes before subcommands
 
@@ -15444,10 +17408,11 @@ The key insight is that `passThrough()` has the _lowest priority_ (−10), so yo
 
 #### Subcommand-specific pass-through
 
-For tools that delegate entire subcommands to other processes:
+Use [`seq()`](#seq-parser) to require a program name before forwarding the remaining tokens. This wrapper accepts its own `--sudo` option before the program name:
 
 ```ts
-import { object, or } from "@optique/core/constructs";
+import { object, or, seq } from "@optique/core/constructs";
+import { map } from "@optique/core/modifiers";
 import { argument, command, constant, option, passThrough } from "@optique/core/primitives";
 import { integer, string } from "@optique/core/valueparser";
 import { run } from "@optique/run";
@@ -15462,26 +17427,42 @@ const parser = or(
       host: option("-h", "--host", string()),
     }),
   ),
-  // Exec command passes everything through
   command(
     "exec",
-    object({
-      action: constant("exec"),
-      container: argument(string({ metavar: "CONTAINER" })),
-      args: passThrough({ format: "greedy" }),
-    }),
+    map(
+      seq(
+        object({
+          action: constant("exec"),
+          sudo: option("-s", "--sudo"),
+        }),
+        argument(string({ metavar: "PROGRAM" })),
+        passThrough({ format: "greedy" }),
+      ),
+      ([options, program, args]) => ({ ...options, program, args }),
+    ),
   ),
 );
 
-const result = run(parser);
+const result = run(parser, { help: "both" });
 
 if (result.action === "exec") {
   // result.args contains all remaining tokens
-  // Pass them to the container: ["--verbose", "-it", "bash"]
+  // Run result.program with result.args; result.sudo is the wrapper's own option
 }
 ```
 
-The `"greedy"` format is crucial here: once the container name is captured, all remaining tokens (including those that look like options) go into `args`.
+Once greedy capture starts, every remaining token goes into `args`, including tokens that match the wrapper's own options, such as `--sudo` and `--help`. `map()` converts the tuple returned by `seq()` into an object with named fields.
+
+```bash
+demo exec --help                      # Show the exec command's help
+demo exec --sudo my-program arg1      # Enable sudo; forward arg1
+demo exec my-program --help           # Forward --help to my-program
+demo exec my-program --sudo           # Forward --sudo to my-program
+```
+
+In an `object()`, placing `argument()` before `passThrough()` does not require the argument to match first. `argument()` rejects option-like tokens such as `--help`, so the greedy parser can consume `--help` instead. Built-in help only handles tokens left unconsumed by your parser. `seq()` keeps pass-through inactive until the program name is parsed, so `demo exec --help` displays help even though `PROGRAM` is missing.
+
+An options terminator (`--`) immediately after `PROGRAM` is consumed by `seq()` before greedy capture starts: `demo exec my-program -- --help` puts only `["--help"]` in `args`. A `--` encountered after capture has started is kept, so `demo exec my-program arg1 -- --help` puts `["arg1", "--", "--help"]` in `args`.
 
 #### Choosing the right format
 
@@ -15513,7 +17494,7 @@ The `passThrough()` parser supports three capture formats:
     // git commit -m "message" → ["git", "commit", "-m", "message"]
     ```
 
-> [!CAUTION] The `"greedy"` format can shadow explicit parsers. Place it carefully, typically as the last field in a subcommand-specific `object()`.
+> [!CAUTION] Once greedy capture starts, it consumes all remaining tokens. Putting `passThrough()` last in an `object()` does not determine where capture starts. Use `seq()` when a required argument must precede pass-through, as in the [wrapper example](#subcommand-specific-pass-through) above.
 
 ### “Did you mean?” for value typos
 
@@ -16446,6 +18427,329 @@ Hooks wrap the _handler_, not the parser. A _parser error_—a missing option or
 
 The repository includes a runnable version of this pattern in _examples/patterns/program-hooks.ts_. For the hook contract and ordering, see [lifecycle hooks](#lifecycle-hooks).
 
+## Application helper patterns
+
+These recipes collect small pieces of application code that usually grow around a parser: domain types for parsed values, runner settings shared by several entry points, build metadata, and the input and output arguments of a file converter. They use only existing _@optique/core_ and _@optique/run_ APIs.
+
+### Path objects from validated paths
+
+_This API is available since Optique 1.2.0._
+
+The [`path()`](#path-parser) value parser returns a string. Many applications prefer to pass a richer path object through the rest of their code, either from a path library or a type of their own. Wrap `path()` with [`transform()`](#transform-combinator) to convert the validated string once, at the parser boundary:
+
+```ts
+import { basename, join } from "node:path";
+import { transform } from "@optique/core/valueparser";
+import { path, type PathOptions } from "@optique/run/valueparser";
+
+/** A minimal application-owned path type. */
+class AppPath {
+  readonly value: string;
+
+  constructor(value: string) {
+    this.value = value;
+  }
+
+  get name(): string {
+    return basename(this.value);
+  }
+
+  join(...segments: readonly string[]): AppPath {
+    return new AppPath(join(this.value, ...segments));
+  }
+
+  toString(): string {
+    return this.value;
+  }
+}
+
+function appPath(options: PathOptions = {}) {
+  return transform(path(options), {
+    map: (value) => new AppPath(value),
+    unmap: (value) => value.value,
+  });
+}
+```
+
+The wrapped `path()` still does all of the validation, and its error messages are unchanged. For command-line input, `map()` runs only after `path()` has accepted the value, so the class receives paths that passed the checks you asked for. The inverse `unmap()` function turns an `AppPath` back into command-line text. Optique uses it whenever it needs to show a value as input, such as `format()` or a default value displayed in help.
+
+`transform()` also keeps the wrapped parser's metavar and completion suggestions. Shells therefore still offer native file and directory completion for these arguments, as described in [file path completion integration](#file-path-completion-integration).
+
+Small presets on top of `appPath()` keep common checks consistent across commands:
+
+```ts
+import { transform } from "@optique/core/valueparser";
+import { path, type PathOptions } from "@optique/run/valueparser";
+
+class AppPath {
+  readonly value: string;
+  constructor(value: string) {
+    this.value = value;
+  }
+  join(...segments: readonly string[]): AppPath {
+    return new AppPath(`${this.value}/${segments.join("/")}`);
+  }
+}
+
+function appPath(options: PathOptions = {}) {
+  return transform(path(options), {
+    map: (value) => new AppPath(value),
+    unmap: (value) => value.value,
+  });
+}
+import { object } from "@optique/core/constructs";
+import { withDefault } from "@optique/core/modifiers";
+import { argument, option } from "@optique/core/primitives";
+import { run } from "@optique/run";
+
+interface PresetOptions {
+  readonly metavar?: PathOptions["metavar"];
+  readonly extensions?: readonly string[];
+}
+
+function inputFile(options: PresetOptions = {}) {
+  return appPath({ ...options, mustExist: true, type: "file" });
+}
+
+function inputDirectory(options: Omit<PresetOptions, "extensions"> = {}) {
+  return appPath({ ...options, mustExist: true, type: "directory" });
+}
+
+const parser = object({
+  source: argument(inputFile({ metavar: "SOURCE", extensions: [".md"] })),
+  assets: withDefault(
+    option("--assets", inputDirectory({ metavar: "DIR" })),
+    new AppPath("assets"),
+  ),
+});
+
+const config = run(parser, { help: "option", showDefault: true });
+const logo = config.assets.join("logo.svg");
+```
+
+With `showDefault: true`, the help text renders the default through `unmap()` and `path()`'s `format()`, so it shows the path text rather than an object:
+
+```bash
+$ build --help
+Usage: build [--assets DIR] SOURCE
+       build --help
+
+  --assets DIR                 ["assets"]
+  SOURCE
+  --help                      Show help information.
+```
+
+Note that the `type` option is only checked against the filesystem when `mustExist: true` is also set. Without `mustExist`, `path({ type: "file" })` accepts a directory or a path that does not exist yet; `type` then only affects completion and whether `extensions` applies. The presets above set both options together for that reason.
+
+A default value is not parsed, so `withDefault()` does not run the existence check for `new AppPath("assets")`. If the default must exist, check it in the application before using it, or make the option required instead.
+
+Keep the transformation reversible. If `map()` resolves the input to an absolute path, for example, `unmap()` returns that absolute path, and help or `format()` will show it instead of what the user typed. That is fine as long as the result is still a valid input for the wrapped `path()` parser.
+
+### Shared runner options across entry points
+
+A project often has more than one place that calls `run()`: the main executable, a second binary in the same package, a development script, and tests. Each of them should expose the same help, version, and completion entries, or users will find `--version` working in one place and not in another. Put those settings in a small factory and let each entry point supply only what differs:
+
+```ts
+import type { RunOptions } from "@optique/run";
+
+export function sharedRunOptions(version: string) {
+  return {
+    help: "option",
+    version: { value: version, option: { names: ["-V", "--version"] } },
+    completion: "option",
+    showDefault: true,
+  } as const satisfies RunOptions;
+}
+```
+
+The `satisfies` operator checks the object against `RunOptions` without widening it, so a misspelled key or an invalid mode fails at compile time while each property keeps its precise type. The factory takes the version as a parameter rather than importing it, so the same function works for every binary and for tests that pin a fixed value.
+
+The factory deliberately leaves out `args`, `stdout`, `stderr`, and `onExit`. Those describe one invocation, not the application, so pass them where the invocation happens:
+
+```ts
+import type { RunOptions } from "@optique/run";
+function sharedRunOptions(version: string) {
+  return {
+    help: "option",
+    version: { value: version, option: { names: ["-V", "--version"] } },
+    completion: "option",
+    showDefault: true,
+  } as const satisfies RunOptions;
+}
+const output: string[] = [];
+import { object } from "@optique/core/constructs";
+import { argument } from "@optique/core/primitives";
+import { string } from "@optique/core/valueparser";
+import { run } from "@optique/run";
+
+const parser = object({ input: argument(string({ metavar: "FILE" })) });
+
+// The executable reads process.argv and writes to the terminal:
+const config = run(parser, sharedRunOptions("1.2.3"));
+
+// A test supplies its own arguments and captures output instead.  onExit
+// must not return, so it records the code and throws to stop the run:
+let exitCode: number | undefined;
+try {
+  run(parser, {
+    ...sharedRunOptions("0.0.0-test"),
+    args: ["--version"],
+    stdout: (text) => output.push(text),
+    onExit: (code) => {
+      exitCode = code;
+      throw new Error(`Exited with ${code}.`);
+    },
+  });
+} catch (error) {
+  if (exitCode == null) throw error;
+}
+// Now output is ["0.0.0-test"] and exitCode is 0.
+```
+
+For tests, [`captureRun()`](#testing-a-run) from _@optique/testing/run_ supplies the output and exit callbacks itself and accepts the rest of the shared options unchanged.
+
+#### Option and subcommand forms
+
+Each of `help`, `version`, and `completion` can be offered as an option (`--help`), a subcommand (`help`), or both. The choice depends on the shape of the CLI:
+
+- The _option form_ fits single-purpose tools, especially those whose positional arguments accept arbitrary text. Built-in entries are only recognized when the parser leaves the token unconsumed, so a tool that takes a positional file name reads `mytool help` as a file named _help_.
+- The _subcommand form_ fits tools built around subcommands, where `mytool help deploy` and `mytool completion bash` read naturally next to the other commands.
+
+A factory can take the form as a parameter so each binary picks the one that matches its parser:
+
+```ts
+import type { RunOptions } from "@optique/run";
+
+export function sharedRunOptions(version: string, form: "option" | "both" = "option") {
+  return {
+    help: form,
+    version: form === "both" ? { value: version, command: true, option: true } : version,
+    completion:
+      form === "both"
+        ? {
+            command: { names: ["completion", "completions"], group: "Other" },
+            option: true,
+          }
+        : "option",
+  } as const satisfies RunOptions;
+}
+```
+
+Option names are given with `names`, all of which appear in help. For commands, the first name is shown and the remaining ones are hidden aliases, which is how the `completions` spelling above stays accepted without cluttering help. `group` moves the completion command under its own help heading. See [help system options](#help-system-options), [version system options](#version-system-options), and [command name customization](#command-name-customization-1) for the full set of sub-options.
+
+#### Program names
+
+Leave `programName` out of the shared options unless the application needs a fixed name. When it is omitted, `run()` uses the file name of the script being executed (the base name of `process.argv[1]`), and a `Program` supplies its metadata name instead. That keeps each entry point's help accurate without coordination. Under Node.js and Deno, a command installed as a symbolic link to the script, which is what npm does on POSIX systems, shows the link's name.
+
+Other launch paths report the script's own file name: `node dist/cli.js`, npm's command shims on Windows, Bun (which resolves the symbolic link before setting `process.argv[1]`), and some bundled or compiled executables. If help must always show the published command name, set `programName` for that entry point, or give the `Program` a metadata name. Because it differs between binaries, it belongs next to the `run()` call rather than in the shared factory.
+
+### Build-generated version strings
+
+The `version` option of `run()` takes a plain string, so the runner does not care where it comes from. Reading _package.json_ at runtime works for many CLIs, but a release build often wants more: the Git revision it was built from, so a bug report can name the exact commit. Asking Git at runtime is the wrong place for that. An installed CLI usually has no _.git_ directory next to it, and users may not have Git installed at all.
+
+Instead, compute the string while building and write it into a small generated module:
+
+```ts
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import process from "node:process";
+
+const { version } = JSON.parse(readFileSync("package.json", "utf8"));
+
+function gitRevision(): string | undefined {
+  try {
+    const revision = execFileSync("git", ["rev-parse", "--short=12", "HEAD"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    return revision === "" ? undefined : revision;
+  } catch {
+    // Git is missing, or this is not a checkout (e.g., a source tarball).
+    return undefined;
+  }
+}
+
+const revision = process.env.BUILD_REVISION?.trim() || gitRevision();
+
+// SemVer build metadata is dot-separated [0-9A-Za-z-] identifiers:
+if (revision != null && !/^[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*$/.test(revision)) {
+  throw new TypeError(`Invalid SemVer build metadata: ${revision}`);
+}
+
+const buildVersion =
+  revision == null ? version : `${version}${version.includes("+") ? "." : "+"}${revision}`;
+
+writeFileSync(
+  "src/version.generated.ts",
+  "// Generated by scripts/generate-version.ts; do not edit.\n" +
+    `export const version = ${JSON.stringify(buildVersion)};\n`,
+);
+```
+
+The revision goes into the SemVer build metadata after `+` (or after the existing metadata, separated by `.`), so tools that compare versions still see `1.2.3`. An empty `BUILD_REVISION` counts as unset, which is why the script uses `||` rather than `??` there. A value that is not valid build metadata, such as `refs/heads/main`, stops the build instead of producing a version string that SemVer tools reject. The fallback matters as much as the Git call: a build from a source archive without _.git_, or on a machine without Git, still produces the package version. `BUILD_REVISION` lets a CI system or a packager that already knows the revision pass it in directly.
+
+Run the script before compiling or bundling, for example from a `prebuild` script in _package.json_, and add _src/version.generated.ts_ to _.gitignore_. The entry point imports the constant like any other module:
+
+```ts
+export const version = "1.2.3+0123456789ab";
+import { object } from "@optique/core/constructs";
+import { argument } from "@optique/core/primitives";
+import { string } from "@optique/core/valueparser";
+import { run } from "@optique/run";
+import { version } from "./version.generated.ts";
+
+const parser = object({ input: argument(string()) });
+
+const config = run(parser, { version });
+```
+
+After bundling, the version is a string literal inside the output. Running `mytool --version` neither spawns Git nor reads any file, so the distributed CLI does not need a source checkout. Running from source does need the generated file, so run the script once after cloning, or as part of the development task that starts the CLI.
+
+#### Build timestamps
+
+A build date can be useful in `--version` output, but think twice before adding `new Date()` to the generated module. The current time differs on every build, so two builds of the same commit no longer produce identical output, which defeats [reproducible builds]. If you do want a date, read it from [`SOURCE_DATE_EPOCH`] when the build environment sets it, or use the commit date (`git log -1 --format=%cI`), which is fixed for a given revision. Keep it optional, like the revision, so builds without that information still succeed.
+
+[reproducible builds]: https://reproducible-builds.org/
+[`SOURCE_DATE_EPOCH`]: https://reproducible-builds.org/docs/source-date-epoch/
+
+### File conversion with a derived output name
+
+A converter usually takes one required input and an optional output. When the output is omitted, the program derives it from the input, for example _data.tsv_ to _data.csv_:
+
+```ts
+import { extname } from "node:path";
+import { object } from "@optique/core/constructs";
+import { optional } from "@optique/core/modifiers";
+import { argument, option } from "@optique/core/primitives";
+import { run } from "@optique/run";
+import { path } from "@optique/run/valueparser";
+
+const parser = object({
+  input: argument(path({ metavar: "INPUT", mustExist: true, type: "file" })),
+  output: optional(
+    option("-o", "--output", path({ metavar: "OUTPUT", type: "file", allowCreate: true })),
+  ),
+  force: option("-f", "--force"),
+});
+
+function deriveOutputPath(input: string): string {
+  const extension = extname(input);
+  const stem = extension.toLowerCase() === ".tsv" ? input.slice(0, -extension.length) : input;
+  return `${stem}.csv`;
+}
+
+const config = run(parser, { help: "option" });
+const output = config.output ?? deriveOutputPath(config.input);
+```
+
+Use `optional()` rather than `withDefault()` here. The fallback depends on another argument, so the application computes it after parsing, where both values are available. The input is validated while parsing; the output only needs an existing parent directory, since it may not exist yet.
+
+Deliberately, the output option does not use `mustNotExist: true`. That check runs during parsing and does not reserve the name, it would reject the path before `--force` could take effect, and it never sees the derived default. Whether to replace an existing file is a decision for the code that writes it, right before it writes.
+
+The repository's _examples/tsv-to-csv_ directory contains the complete program and its tests. Its [README] covers the parts this recipe leaves out: creating the output without racing other processes, `--force`, an optional confirmation prompt for interactive terminals, consistent use of stdout and stderr, and what its same-file protection does and does not catch.
+
+[README]: https://github.com/dahlia/optique/tree/main/examples/tsv-to-csv
+
 ## Integration patterns
 
 These recipes use integration packages like _@optique/env_, _@optique/config_, and _@optique/inquirer_.
@@ -16733,7 +19037,7 @@ const result = await runAsync(parser, {
 
 Use `prompt()` from _@optique/inquirer_ as the outermost wrapper when you want an interactive fallback _after_ checking CLI arguments, environment variables, and config files.
 
-A practical approach is to preload config annotations once and expose them via a single-pass context. This keeps the fallback order predictable while still using `bindEnv()` and `bindConfig()` together:
+Register the ordinary environment and config contexts with `runAsync()`. `runAsync()` handles the two-pass config lookup before the prompt fallback:
 
 ```ts
 import { z } from "zod";
@@ -16746,19 +19050,6 @@ import { bindEnv, createEnvContext } from "@optique/env";
 import { prompt } from "@optique/inquirer";
 import { runAsync } from "@optique/run";
 
-function getConfigPathFromArgs(args: readonly string[]): string | undefined {
-  for (let index = 0; index < args.length; index++) {
-    const arg = args[index];
-    if (arg === "-c" || arg === "--config") {
-      return args[index + 1];
-    }
-    if (arg.startsWith("--config=")) {
-      return arg.slice("--config=".length);
-    }
-  }
-  return undefined;
-}
-
 const configSchema = z.object({
   host: z.string().optional(),
   port: z.number().int().min(1).max(65535).optional(),
@@ -16766,23 +19057,6 @@ const configSchema = z.object({
 
 const envContext = createEnvContext({ prefix: "MYAPP_" });
 const configContext = createConfigContext({ schema: configSchema });
-const args = ["--config", "./config.json"] as const;
-
-const configAnnotations = await configContext.getAnnotations(
-  {
-    phase: "phase2",
-    parsed: { config: getConfigPathFromArgs(args) },
-  },
-  { getConfigPath: (parsed: { readonly config?: string }) => parsed.config },
-);
-
-const staticConfigContext = {
-  id: configContext.id,
-  phase: "single-pass" as const,
-  getAnnotations() {
-    return configAnnotations;
-  },
-};
 
 const parser = object({
   config: optional(option("-c", "--config", string())),
@@ -16813,12 +19087,12 @@ const parser = object({
 });
 
 const result = await runAsync(parser, {
-  args,
-  contexts: [envContext, staticConfigContext],
+  contexts: [envContext, configContext],
+  contextOptions: {
+    getConfigPath: (parsed) => parsed.config,
+  },
 });
 ```
-
-When you preload annotations manually like this, you still need to thread them back into parsing explicitly, either by wrapping them in a static context as shown here or by passing them directly to low-level APIs such as `parse()`, `parseAsync()`, or `parser.complete()`. The `getAnnotations()` call itself does not change later parses.
 
 This preserves the priority chain:
 
@@ -17050,6 +19324,7 @@ Optique offers several ways for a value to come from somewhere other than the co
 | [Derived defaults](#derived-defaults)        | _@optique/derived-defaults_ | Computes a _default value_ from values already parsed (second pass) | plain value |
 | Config files                                 | _@optique/config_           | Supplies a fallback from a configuration file                       | plain value |
 | Environment variables                        | _@optique/env_              | Supplies a fallback from an environment variable                    | plain value |
+| Keyring                                      | _@optique/keyring_          | Async OS credential fallback                                        | plain value |
 | `deferredValue()`                            | _@optique/core/modifiers_   | Defers resolution to the handler (prompt, network, conditional)     | a function  |
 
 The single most common mistake here is forgetting to register the context:
@@ -17062,20 +19337,34 @@ await runAsync(parser, { contexts: [envContext] });
 //                       ^^^^^^^^^^^^^^^^^^^^^^^^ required
 ```
 
-When several sources apply to the same option, the documented resolution chain is _CLI argument > environment variable > config file > static default_. The order is determined by how you nest the bindings: an outer wrapper overrides an inner one. Derived defaults slot in wherever you wrap them in that chain.
+`bindKeyring()` also needs its own context registered. For an environment binding around a keyring binding, register both:
 
-Two more points worth knowing:
+```ts
+await runAsync(parser, { contexts: [envContext, keyringContext] });
+```
 
+Missing keyring registration skips the lookup. If a different context was registered and the inner parser fails, `bindKeyring()` can report the missing context instead of the usual missing-value error.
+
+Fallback precedence depends on how source bindings are nested. For example, `bindEnv(bindConfig(...))` with a config default gives _CLI argument > environment variable > config file > static default_. Reversing the bindings lets config values override the environment. `bindKeyring()` and `bindDerivedDefault()` likewise try their source before an inner fallback, while an explicit CLI value still wins. Modifiers such as `withDefault()` try the inner parser before using their default.
+
+For secrets, use keyring and hidden input instead of CLI options or config files. See the keyring guide for password prompts and API keys supplied by the environment or credential store.
+
+A few more points worth knowing:
+
+- _A derived parser needs `dependency()` before another parser can depend on it._ Write `dependency(source.deriveSync(...))` for the middle level of a chain, then call `.derive*()` on that new source. Do not flatten a framework → package manager → storage graph into unrelated one-level dependencies merely to work around field order; Optique resolves the source graph independently of object/tuple declaration order.
 - _Fallback values are re-validated._ A config or environment value still passes through the inner parser's constraints. A config `port` of `80` is rejected by `option("--port", integer({ min: 1024 }))` exactly as a command-line `80` would be.
+- _Prompt questions can depend on earlier values, too._ When an interactive prompt's choices should follow another option's value, derive the prompt configuration with `derivePromptConfig()` instead of duplicating the dependency logic outside the parser or presenting an unconditional list. This changes the prompt, not the inner parser's CLI constraints. Derive the inner parser as well when the CLI domain should change, and wrap it with `dependency()` only when its result must feed another consumer.
+- _Prompted values are not re-validated by the inner parser._ A check that can only run after the answer arrives, such as whether a package manager is installed or whether a store suits the chosen runtime, belongs in the shared `validate` option of the prompt wrapper's third argument. It receives the value the prompt produced rather than raw command-line input, and rejecting it asks the same question again as long as attempts remain. Set `maxAttempts` to bound that loop; the last rejection then becomes the parse failure.
 - _For config-only or environment-only values, wrap `fail()`, not `constant()`._ `constant()` always succeeds, so `bindConfig()` treats it as a value the user supplied and skips the file lookup entirely. `fail()` always fails, which is what lets the fallback take over.
+- _Missing credentials and keyring errors are different._ A missing password allows a fallback. Locked, inaccessible, or ambiguous credential-store errors reject the parse, even under `optional()` or `withDefault()`.
 
 ## Value parser surprises
 
 - _`integer()` accepts decimal only._ Hexadecimal (`0x10`), binary (`0b10`), octal (`0o10`), and scientific notation (`1e3`) are all rejected. For values beyond `Number.MAX_SAFE_INTEGER`, use `integer({ type: "bigint" })`.
 - _Negative numbers and `--`._ A value parser handles `-5` fine when it follows its option (`--offset -5`). But a _positional_ token that begins with `-` looks like an option, so use the `--` separator to mark the end of options: `myapp -- -5`.
-- _Bundled short flags are Boolean-only._ `-abc` expands to `-a -b -c` only for value-less flags. An option that takes a value cannot be bundled; `-p8080` is not `-p 8080`.
+- _A value-taking option ends a short-option bundle._ With [attached short-option values](#attached-short-option-values), `-vp8080` means `-v -p 8080` when `-v` is a flag and `-p` takes a value. `-pv` instead gives `-p` the value `"v"`; it does not enable `-v`. The suffix is literal, so `-p=8080` supplies `"=8080"`. Declared single-dash full names take precedence over short-prefix splitting.
 - _Boolean options reject `=value`._ `--verbose=true` fails for a value-less `option("--verbose")`. The `=value` form is for options that take a value.
-- _`choice()` matches exactly._ It is case-sensitive and whitespace-sensitive by default; pass `{ caseInsensitive: true }` to relax case (string choices only). It infers a literal union type automatically, so you do _not_ need `as const`.
+- _`choice()` matches exactly._ It is case-sensitive and whitespace-sensitive by default; pass `{ caseInsensitive: true }` to relax case, or `{ key }` to match both input and declared string choices through a custom key. It infers a literal union type automatically, so you do _not_ need `as const`.
 
 ```ts
 import { choice, integer } from "@optique/core/valueparser";
@@ -17095,21 +19384,24 @@ See [value parsers](#value-parsers).
 
 The `run()` from [_@optique/run_](#runners-and-execution) is built for applications, not libraries. On a parse error, or for `--help` and `--version`, it prints output and calls `process.exit()`. It does not return a result you inspect for success.
 
-If you need to handle the result yourself (for tests, or for embedding a parser in a larger program), use the lower-level `parse()` (or `parseSync()` / `parseAsync()`) from _@optique/core_, which return a `Result` object you can inspect for success. The mid-level `runParser()` behaves more like `run()`: it returns the parsed value directly, invokes `onHelp` / `onError` callbacks, or throws a `RunParserError` by default, rather than returning a `Result`. During testing you can also pass an `onExit` callback to `run()` to intercept the exit.
+If you need to handle the result yourself (for tests, or for embedding a parser in a larger program), use the lower-level `parse()` (or `parseSync()` / `parseAsync()`) from _@optique/core_, which return a `Result` object you can inspect for success. The mid-level `runParser()` behaves more like `run()`: it returns the parsed value directly, invokes `onHelp` / `onError` callbacks, or throws a `RunParserError` by default, rather than returning a `Result`. During testing you can also pass an `onExit` callback to `run()` to intercept the exit. _@optique/testing_ provides ready-made helpers for both routes: `captureRun()` runs `run()` with its output and exit code captured, and `parseArgs()` runs a parser without any runner behavior. See [_Testing_](#testing).
 
 ## Other sharp edges
 
-- _Trailing arguments meant for another tool._ `multiple(argument(...))` will not capture tokens that look like options (anything starting with `-`). To forward arbitrary trailing arguments to a sub-tool, use `passThrough()`. Its default format is `"equalsOnly"`, which captures only `--opt=value`; use `{ format: "greedy" }` to capture every remaining token.
+- _Trailing arguments meant for another tool._ `multiple(argument(...))` will not capture tokens that look like options (anything starting with `-`). To forward arbitrary trailing arguments to a sub-tool, use `passThrough()`. Its default format is `"equalsOnly"`, which captures only `--opt=value`; use `{ format: "greedy" }` to capture all tokens once capture starts. Use `seq()` to require the script name before capture starts:
 
   ```ts
-  import { object } from "@optique/core/constructs";
+  import { seq } from "@optique/core/constructs";
+  import { map } from "@optique/core/modifiers";
   import { argument, passThrough } from "@optique/core/primitives";
   import { string } from "@optique/core/valueparser";
-  const parser = object({
-    script: argument(string({ metavar: "SCRIPT" })),
-    rest: passThrough({ format: "greedy" }),
-  });
+  const parser = map(
+    seq(argument(string({ metavar: "SCRIPT" })), passThrough({ format: "greedy" })),
+    ([script, rest]) => ({ script, rest }),
+  );
   ```
+
+  An immediate `--` after `SCRIPT` is consumed by `seq()` as an options terminator before greedy capture starts. See the [wrapper recipe](#subcommand-specific-pass-through) for examples.
 
 - _Descriptions are `Message` objects, not plain strings._ They go in the trailing options object, built with the `message` template tag.
 
@@ -17124,6 +19416,6 @@ If you need to handle the result yourself (for tests, or for embedding a parser 
 
 - _`map()` must not mutate its input._ During deferred resolution, object and array values can be shared placeholder references, so an in-place mutation corrupts later parses. Always return a new value.
 
-- _Built-in `--help`, `--version`, and `completion` are intercepted only when your parser leaves those tokens unconsumed._ If your own grammar accepts the same token (for example a positional that happens to be `help`), your parse result wins and the runner does not intercept it.
+- _Built-in `--help`, `--version`, and `completion` are intercepted only when your parser leaves those tokens unconsumed._ If your own grammar accepts the same token (for example a positional that happens to be `help`), your parse result wins and the runner does not intercept it. A greedy `passThrough()` can also consume `--help`, even if another required field is missing. Putting it last in an `object()` does not prevent this. Use `seq()` to require a program name before forwarding tokens, so that `--help` before the name shows built-in help and `--help` after the name is forwarded. See the [wrapper recipe](#subcommand-specific-pass-through).
 
 - _Command discovery is a runtime feature._ `runProgram({ dir })` from [_@optique/discover_](#command-discovery) imports command modules dynamically at startup, so bundlers cannot see them. If you rely on tree shaking, static bundling, or single-file executables, pass the command modules explicitly instead.
