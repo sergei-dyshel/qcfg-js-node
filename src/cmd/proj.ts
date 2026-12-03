@@ -257,28 +257,25 @@ const setOriginCmd = opt.command(
 
 const cli = opt.merge(
   commonOptions,
-  opt.group(
-    "Commands",
-    opt.or(
-      initCmd,
-      cloneCmd,
-      pullCmd,
-      pushCmd,
-      syncCmd,
-      addCmd,
-      guiCmd,
-      mergetoolCmd,
-      lsCmd,
-      diffCmd,
-      excludeCmd,
-      gitCmd,
-      runCmd,
-      setOriginCmd,
-      // Default when no subcommand is given: runs "sync" with default options. Must stay a
-      // top-level branch built purely of opt.constant — only such a branch qualifies as optique's
-      // zero-consumed fallback on empty input, so it can not carry sync's options.
-      opt.object({ action: opt.constant("sync") }),
-    ),
+  opt.or(
+    initCmd,
+    cloneCmd,
+    pullCmd,
+    pushCmd,
+    syncCmd,
+    addCmd,
+    guiCmd,
+    mergetoolCmd,
+    lsCmd,
+    diffCmd,
+    excludeCmd,
+    gitCmd,
+    runCmd,
+    setOriginCmd,
+    // Default when no subcommand is given: runs "sync" with default options. Must stay a
+    // top-level branch built purely of opt.constant — only such a branch qualifies as optique's
+    // zero-consumed fallback on empty input, so it can not carry sync's options.
+    opt.object({ action: opt.constant("sync") }),
   ),
 );
 

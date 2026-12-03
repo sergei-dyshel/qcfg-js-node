@@ -88,11 +88,8 @@ const pathOptions = opt.object({ path: pathArgument, pathSep: pathSepOption });
 /**
  * Target path and new value of `set`.
  *
- * Both positionals are declared in a single object on purpose: an option declared next to an
- * argument gives that argument the next positional token, so splitting PATH and VALUE across merged
- * objects makes `set -s PATH VALUE` bind them in reverse (see `docs/optique.md`).
- *
- * See: https://github.com/dahlia/optique/issues/895
+ * Both positionals are declared in a single object on purpose, so that their order on the command
+ * line is the order of their fields here (see `docs/optique.md`).
  */
 const setPathAndValueOptions = opt.object({
   path: pathArgument,
@@ -245,7 +242,7 @@ const deleteCmd = opt.command(
 const cli = opt.merge(
   opt.verbose(),
   dryRunOption,
-  opt.group("Commands", opt.or(parseCmd, formatCmd, stripCmd, getCmd, setCmd, deleteCmd)),
+  opt.or(parseCmd, formatCmd, stripCmd, getCmd, setCmd, deleteCmd),
 );
 
 type Options = opt.InferValue<typeof cli>;

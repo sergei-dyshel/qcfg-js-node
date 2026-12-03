@@ -48,15 +48,11 @@ const rewordAppendCmd = opt.command(
 
 const cli = opt.merge(
   opt.verbose(),
-  // each group labels the command list of its own help page: `gita --help` and `gita rebase --help`
-  opt.group(
-    "Commands",
-    opt.or(
-      opt.command("rebase", opt.group("Commands", opt.or(rewordCmd, rewordAppendCmd)), {
-        brief: opt.message`Interactive rebase helpers`,
-        usageLine: [{ type: "ellipsis" }],
-      }),
-    ),
+  opt.or(
+    opt.command("rebase", opt.or(rewordCmd, rewordAppendCmd), {
+      brief: opt.message`Interactive rebase helpers`,
+      usageLine: [{ type: "ellipsis" }],
+    }),
   ),
 );
 

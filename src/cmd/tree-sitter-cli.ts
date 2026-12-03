@@ -244,10 +244,7 @@ const cacheCmd = opt.command(
 
 const cli = opt.merge(
   opt.verbose(),
-  opt.group(
-    "Commands",
-    opt.or(parseCmd, processCmd, walkCmd, languagesCmd, detectCmd, downloadCmd, cacheCmd),
-  ),
+  opt.or(parseCmd, processCmd, walkCmd, languagesCmd, detectCmd, downloadCmd, cacheCmd),
 );
 
 type Options = opt.InferValue<typeof cli>;

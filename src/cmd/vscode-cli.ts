@@ -168,7 +168,7 @@ const allCommands = [
   openSshCommand,
 ] as const;
 
-const cliParser = opt.merge(globalOptions, opt.group("Commands", opt.or(...allCommands)));
+const cliParser = opt.merge(globalOptions, opt.or(...allCommands));
 
 /**
  * Build a value parser for a file path with an optional location.

@@ -98,7 +98,8 @@ export interface RunProgramOptions {
    * Help section label for the built-in `--help` and `--version` options.
    *
    * Give it when the CLI groups its own top-level options under a label, so the built-ins render in
-   * the same section instead of an unlabelled one. Without it they stay ungrouped.
+   * the same section. Without it they are listed with the untitled options, which {@link runProgram}
+   * titles `Options` on a help page that lists commands.
    */
   group?: string;
 
@@ -110,8 +111,8 @@ export interface RunProgramOptions {
    * Parse errors keep their usage preamble ({@link runProgram} sets `aboveError: "usage"`, which
    * this does not affect).
    *
-   * DEP: despite being documented as a root-help setting, this also drops the synopsis from every
-   * subcommand's `--help`, see https://github.com/dahlia/optique/issues/1020
+   * It also drops the synopsis from every subcommand's `--help`, except under a subcommand whose
+   * `opt.command` sets its own `showUsage`.
    */
   showUsage?: boolean;
 
@@ -151,6 +152,7 @@ export function runProgram<T>(
     // default/choices from help strings
     /** `shcomp` relies on option to create the completion script */
     completion: { option: { names: ["--completion"], hidden: true } },
+    helpSections: { commands: "Commands", options: "Options" },
     showUsage: options?.showUsage,
     showDefault: options?.showDefault ? { prefix: " [default: ", suffix: "]" } : undefined,
     showChoices: options?.showChoices,
