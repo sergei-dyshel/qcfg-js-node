@@ -3,15 +3,19 @@ import { suite, test } from "@sergei-dyshel/typescript/testing";
 import {
   children,
   detectLanguageFromPath,
+  inputEdit,
   Language,
   lastNamedChild,
   namedChildren,
   nextNamedSibling,
   previousNamedSibling,
   sameNode,
+  sameSubtree,
+  type DocumentChange,
   type Node,
+  type Point,
 } from "../lib/tree-sitter";
-import { utf8ToUtf16Offset } from "../lib/unicode";
+import { OffsetIndex, utf8ToUtf16Offset } from "../lib/unicode";
 
 const PYTHON_SOURCE = `def f(x):
     return x
@@ -90,6 +94,68 @@ void suite("tree-sitter", () => {
     });
   });
 
+  void suite("incremental parsing", () => {
+    void test("edited tree has the positions of the new text after the edit", () => {
+      for (const replacement of [
+        // insertion after an emoji on its line
+        { after: "😃😄", insert: "😃" },
+        // replacement from after an emoji on one line to after an emoji on the next one
+        { after: "😀", remove: '"\ny = "😃', insert: '🎉"\nv = 2; w = "🎊' },
+      ]) {
+        const change = changeOf(EMOJI_SOURCE, replacement);
+        const edit = inputEdit(new OffsetIndex(EMOJI_SOURCE), change);
+        const edited = python().parse(EMOJI_SOURCE).edited(edit);
+        const text = changedText(EMOJI_SOURCE, change);
+        for (const node of descendants(edited.rootNode())) {
+          if (node.startByte() >= edit.newEndByte)
+            assertDeepEqual(node.startPosition(), pointAt(text, node.startByte()));
+          if (node.endByte() >= edit.newEndByte)
+            assertDeepEqual(node.endPosition(), pointAt(text, node.endByte()));
+        }
+        // the last statement follows the edit, which only shifts it, so a full parse has it too
+        assert(
+          sameSubtree(
+            lastNamedChild(edited.rootNode())!,
+            lastNamedChild(python().parse(text).rootNode())!,
+          ),
+          "edited tree has the last statement of a full parse",
+        );
+      }
+    });
+
+    void test("replayed changes reparse as the new text", () => {
+      let text = EMOJI_SOURCE;
+      let tree = python().parse(text);
+      const index = new OffsetIndex(text);
+      for (const replacement of [
+        { after: "😀", insert: "🎉" },
+        { after: "😃", remove: "😄", insert: "abc" },
+        { after: "🎉", remove: '"\ny = "' },
+      ]) {
+        const change = changeOf(text, replacement);
+        tree = tree.edited(inputEdit(index, change));
+        index.applyChange(change);
+        text = changedText(text, change);
+      }
+      assertDeepEqual(text, `x = "😀🎉😃abc"; z = 1\n`);
+      const full = python().parse(text).rootNode();
+      // the last statement follows all the edits, which only shift it
+      assert(
+        sameSubtree(lastNamedChild(tree.rootNode())!, lastNamedChild(full)!),
+        "edited tree has the last statement of a full parse",
+      );
+      const root = python().parse(text, { oldTree: tree }).rootNode();
+      assert(sameSubtree(root, full), "same tree as a full parse");
+      const bytes = Buffer.from(text);
+      for (const node of descendants(root)) {
+        assertDeepEqual(
+          text.slice(index.toUtf16(node.startByte()), index.toUtf16(node.endByte())),
+          bytes.toString("utf8", node.startByte(), node.endByte()),
+        );
+      }
+    });
+  });
+
   void test("detect language from path", () => {
     assertDeepEqual(detectLanguageFromPath("x.py"), "python");
   });
@@ -98,11 +164,67 @@ void suite("tree-sitter", () => {
 // PRIVATE
 
 /**
- * Parse Python source, by default {@link PYTHON_SOURCE}, downloading the language on its first use
- * on a machine.
+ * Get the Python language, downloading it on its first use on a machine.
  */
+function python(): Language {
+  const language = Language.get("python");
+  language.load();
+  return language;
+}
+
+/** Parse Python source, by default {@link PYTHON_SOURCE}. */
 function parsePython(source = PYTHON_SOURCE): Node {
-  const python = Language.get("python");
-  python.load();
-  return python.parse(source).rootNode();
+  return python().parse(source).rootNode();
+}
+
+/**
+ * Build the change that replaces `remove`, found after the first `after` in the text, with
+ * `insert`.
+ */
+function changeOf(
+  text: string,
+  replacement: { after: string; remove?: string; insert?: string },
+): DocumentChange {
+  const { after, remove = "", insert = "" } = replacement;
+  const found = text.indexOf(after + remove);
+  assert(found >= 0, `Text has no "${after + remove}"`);
+  const offset = found + after.length;
+  return {
+    rangeOffset: offset,
+    rangeLength: remove.length,
+    text: insert,
+    range: { start: positionAt(text, offset), end: positionAt(text, offset + remove.length) },
+  };
+}
+
+/**
+ * Convert the offset in the text to a line and a UTF-16 character, as VSCode reports a position.
+ */
+function positionAt(text: string, offset: number): { line: number; character: number } {
+  const lines = text.slice(0, offset).split("\n");
+  return { line: lines.length - 1, character: lines.at(-1)!.length };
+}
+
+/**
+ * Return the text with the change applied.
+ */
+function changedText(text: string, change: DocumentChange): string {
+  const { rangeOffset, rangeLength } = change;
+  return text.slice(0, rangeOffset) + change.text + text.slice(rangeOffset + rangeLength);
+}
+
+/**
+ * Convert the byte offset in the text to a point, with its column in UTF-8 bytes as in tree-sitter.
+ */
+function pointAt(text: string, byteOffset: number): Point {
+  const lines = Buffer.from(text).toString("utf8", 0, byteOffset).split("\n");
+  return { row: lines.length - 1, column: Buffer.byteLength(lines.at(-1)!) };
+}
+
+/**
+ * Yield the node and all its descendants, in the order of the text.
+ */
+function* descendants(node: Node): Generator<Node> {
+  yield node;
+  for (const child of children(node)) yield* descendants(child);
 }

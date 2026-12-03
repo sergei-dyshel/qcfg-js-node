@@ -44,6 +44,7 @@
     "./glob": "./src/lib/glob.ts",
     "./performance": "./src/lib/performance.ts",
     "./tree-sitter": "./src/lib/tree-sitter.ts",
+    "./unicode": "./src/lib/unicode.ts",
     "./terminal/progress-bar": "./src/lib/terminal/progress-bar.ts",
     "./terminal/table": "./src/lib/terminal/table.ts"
   },
@@ -77,7 +78,7 @@
     "@stricli/core": "^1.2.6",
     "@trpc/client": "^11.11.0",
     "@trpc/server": "^11.11.0",
-    "@xberg-io/tree-sitter-language-pack": "^1.27.0",
+    "@xberg-io/tree-sitter-language-pack": "^1.28.0",
     "ansicolor": "^2.0.3",
     "axios": "^1.7.8",
     "chokidar": "^4.0.3",

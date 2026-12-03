@@ -4,11 +4,13 @@
  *   Wraps the tree-sitter language pack, a native addon that downloads a language into a per-user
  *   cache the first time it is used. Node positions count columns in UTF-8 bytes, and every
  *   accessor of a node returns a new object, so nodes are compared by kind and byte range rather
- *   than by reference.
+ *   than by reference. A change of a text converts to an edit of its tree, after which the next
+ *   parse reuses what the change left intact.
  */
 
-import { assert } from "@sergei-dyshel/typescript/error";
+import { assert, LoggableError } from "@sergei-dyshel/typescript/error";
 import type {
+  InputEdit,
   Node as PackNode,
   Tree as PackTree,
   Parser,
@@ -18,12 +20,22 @@ import type {
 import pack from "@xberg-io/tree-sitter-language-pack";
 import { ModuleLogger } from "./logging";
 import { perfTimerify, perfTimerifyMethod } from "./performance";
+import type { OffsetIndex, TextChange } from "./unicode";
 
 const DEFAULT_PARSE_TIMEOUT_MS = 5000;
 
 export type { Point, ProcessConfig };
 export type Node = PackNode;
 export type Tree = PackTree;
+
+/** Change of a text with its range also in lines and UTF-16 characters, as VSCode reports it. */
+export interface DocumentChange extends TextChange {
+  /** Replaced range, from the line and the UTF-16 character of its start to those of its end. */
+  readonly range: {
+    readonly start: { readonly line: number; readonly character: number };
+    readonly end: { readonly line: number; readonly character: number };
+  };
+}
 
 export const Node = pack.Node;
 export const Tree = pack.Tree;
@@ -88,6 +100,57 @@ export function previousNamedSibling(node: Node): Node | null {
 }
 
 /**
+ * Whether the nodes and their descendants match in kind, byte range, position and child count.
+ */
+export function sameSubtree(node: Node, other: Node): boolean {
+  const count = node.childCount();
+  if (
+    node.kindId() !== other.kindId() ||
+    node.startByte() !== other.startByte() ||
+    node.endByte() !== other.endByte() ||
+    count !== other.childCount() ||
+    !samePoint(node.startPosition(), other.startPosition()) ||
+    !samePoint(node.endPosition(), other.endPosition())
+  )
+    return false;
+  for (let i = 0; i < count; i++) if (!sameSubtree(node.child(i)!, other.child(i)!)) return false;
+  return true;
+}
+
+/**
+ * Convert a change of a text to the edit of a syntax tree of that text, in UTF-8 bytes.
+ *
+ * NOTE: this function must be called before the change is applied to the index, since it converts
+ * offsets of the text before the change.
+ */
+export function inputEdit(index: OffsetIndex, change: DocumentChange): InputEdit {
+  const { range, rangeOffset, rangeLength, text } = change;
+  const startByte = index.toUtf8(rangeOffset);
+  const oldEndByte = index.toUtf8(rangeOffset + rangeLength);
+  // a column is the byte offset of the point minus that of the start of its line
+  const startColumn = startByte - index.toUtf8(rangeOffset - range.start.character);
+  const oldEndColumn = oldEndByte - index.toUtf8(rangeOffset + rangeLength - range.end.character);
+  const textBytes = Buffer.byteLength(text);
+  const lastNewline = text.lastIndexOf("\n");
+  let newlines = 0;
+  for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1)) newlines++;
+  return {
+    startByte,
+    oldEndByte,
+    newEndByte: startByte + textBytes,
+    startPosition: { row: range.start.line, column: startColumn },
+    oldEndPosition: { row: range.end.line, column: oldEndColumn },
+    newEndPosition:
+      lastNewline < 0
+        ? { row: range.start.line, column: startColumn + textBytes }
+        : {
+            row: range.start.line + newlines,
+            column: Buffer.byteLength(text.slice(lastNewline + 1)),
+          },
+  };
+}
+
+/**
  * Language of the pack, loaded once and shared by all parses with it.
  */
 export class Language {
@@ -138,20 +201,39 @@ export class Language {
   }
 
   /**
-   * Parse the text into a syntax tree, failing when parsing takes longer than the timeout.
+   * Parse the text, reusing the unchanged parts of the old tree if any, and fail on timeout.
    */
   @perfTimerifyMethod
-  parse(text: string, options?: { timeoutMillis?: number }): Tree {
+  parse(text: string, options?: { timeoutMillis?: number; oldTree?: Tree }): Tree {
     assert(this.parser !== undefined, `Language "${this.name}" not loaded yet`);
     const timeoutMs = options?.timeoutMillis ?? DEFAULT_PARSE_TIMEOUT_MS;
     this.parser.setParseTimeoutMs(timeoutMs);
-    const tree = this.parser.parse(text);
+    const start = performance.now();
+    const tree = options?.oldTree
+      ? this.parser.parseIncremental(text, options.oldTree)
+      : this.parser.parse(text);
     if (tree === null) {
       // a cancelled parse is resumed by the next one unless the parser is reset
       this.parser.reset();
-      throw new Error(`Tree-sitter parsing timed out after ${timeoutMs} ms`);
+      // an old tree of another language also gives no tree, without waiting for the timeout
+      if (performance.now() - start >= timeoutMs) throw new ParseTimeoutError(this.name, timeoutMs);
+      throw new ParseError(this.name);
     }
     return tree;
+  }
+}
+
+/** Thrown by {@link Language.parse} when parsing returns no tree before the timeout. */
+export class ParseError extends LoggableError {
+  constructor(language: string) {
+    super(`Tree-sitter parsing with language "${language}" returned no tree`);
+  }
+}
+
+/** Thrown by {@link Language.parse} when parsing takes longer than the timeout. */
+export class ParseTimeoutError extends LoggableError {
+  constructor(language: string, timeoutMs: number) {
+    super(`Tree-sitter parsing with language "${language}" timed out after ${timeoutMs} ms`);
   }
 }
 
@@ -160,6 +242,11 @@ export class Language {
 const logger = new ModuleLogger();
 
 const languages = new Map<string, Language>();
+
+/** Whether the two points have the same row and column. */
+function samePoint(point: Point, other: Point): boolean {
+  return point.row === other.row && point.column === other.column;
+}
 
 /**
  * Find the next named sibling of the node in the given direction among its parent's children.
