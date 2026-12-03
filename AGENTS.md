@@ -76,6 +76,10 @@ This package owns two current CLI parsing frameworks; the choice applies to CLIs
 
 `docs/oclif-official.md` and `docs/optique-official.md` are verbatim knowledge-base snapshots assembled from the upstream oclif and optique docs. Each carries a maintenance header describing how it is regenerated from source — do **not** hand-edit their prose or code blocks (this includes reflowing, adding code-fence languages, and running `markdownlint --fix`); regenerate from upstream instead. They are excluded from `lint-md` via `ignores` in this package's `.markdownlint-cli2.jsonc`.
 
+## Native addons (napi-rs packages)
+
+A napi-rs package (e.g. the tree-sitter language pack) loads a `.node` binary per platform. **`qcfg-build build` copies the binaries of every napi-rs package a bundle imports next to the bundle, for the darwin and linux platforms**, from the package, its installed platform packages and this package's `napi/` directory, which holds the platforms npm does not install on the build machine. A missing binary of a required platform is a `No addon binary of <package> for <platform>` warning of the build: download it from the package's release and add it to `napi/`. **Inside a VSCode extension, import the addon through the `@sergei-dyshel/vscode` wrapper of its proxy module** (`@sergei-dyshel/vscode/tree-sitter`, not `@sergei-dyshel/node/tree-sitter`): the wrapper patches the binary's rpath for a VSCode server that runs on a custom glibc before the addon loads. Its only Linux glibc requirement is the binary's own; check it with `strings <binary>.linux-x64-gnu.node | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1`.
+
 ## qcfg-build usage notes
 
 - **`npx qcfg-build` only resolves inside the workspace.** When running from an outside directory (e.g. a throwaway repo under `/tmp` during a smoke test), npm falls back to the public registry and fails with 404. To exercise a command out-of-tree, build it first from the package directory (`npx qcfg-build build src/cmd/<name>.ts`) and invoke the produced binary by absolute path.
