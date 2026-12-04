@@ -25,7 +25,7 @@ export interface RmOptions {
 export async function rm(paths: Arrayable<string>, options?: RmOptions) {
   const pathList = normalizeArray(paths);
   if (pathList.length === 0) return;
-  const args = Cmd.build(rmSchema, { recursive: options?.recursive, force: options?.force });
+  const args = Cmd.build(rmSchema, options);
   const command = [...(options?.sudo ? ["sudo"] : []), "rm", ...args, ...pathList];
   await Subprocess.run(command, { check: true });
 }

@@ -25,8 +25,8 @@ export async function du(
 export async function du(path: string, options?: DuOptions): Promise<number>;
 export async function du(path: string, options?: DuOptions): Promise<string | number> {
   const args = Cmd.build(duSchema, {
+    ...options,
     summarize: true,
-    humanReadable: options?.humanReadable,
     bytes: !options?.humanReadable,
   });
   const command = [...(options?.sudo ? ["sudo"] : []), "du", ...args, path];
