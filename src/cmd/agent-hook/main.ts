@@ -15,7 +15,7 @@ import { mkdir } from "node:fs/promises";
 import { basename, dirname } from "node:path";
 import { text } from "node:stream/consumers";
 import { Alert, Cmd, Pushover, shlex, signalProcess, Ssh, StdioContext } from "../../lib";
-import { agentHookNotificationGroup } from "../../lib/agent-hook";
+import { agentHookNotificationGroup, VSCODE_WINDOW_ID_ENV } from "../../lib/agent-hook";
 import { initCliConfig } from "../../lib/cli";
 import { getConfig } from "../../lib/config";
 import { exists } from "../../lib/filesystem";
@@ -333,7 +333,7 @@ async function mainImpl(options: Options) {
    *
    * {@link Options.vscode} overrides this for most purposes (can be used for testing).
    */
-  const fromVscode = process.env["VSCODE_CWD"] !== undefined;
+  const fromVscode = process.env[VSCODE_WINDOW_ID_ENV] !== undefined;
   const resolved = fromVscode ? await resolveVscodeInstance(cwd) : undefined;
   const client = resolved?.client;
   const folder = resolved?.folder ?? cwd;
