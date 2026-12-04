@@ -22,11 +22,13 @@ const histograms: Record<string, RecordableHistogram> = {};
 
 /**
  * Wrap the function so that the duration of each call is recorded in a histogram named after it.
+ *
+ * NOTE: pass a named function rather than an inline arrow function, with a name no other timed
+ * function has.
  */
 export function perfTimerify<T extends AnyFunction>(fn: T): T {
   const func = fn as Function;
-  const histogram = createHistogram();
-  histograms[func.name] = histogram;
+  const histogram = createNamedHistogram(func.name);
   return performance.timerify(fn, { histogram });
 }
 
@@ -45,8 +47,7 @@ export function perfTimerifyMethod(
   assert(typeof func === "function");
   const className = target.constructor.name;
   const methodName = property;
-  const histogram = createHistogram();
-  histograms[`${className}.${methodName}`] = histogram;
+  const histogram = createNamedHistogram(`${className}.${methodName}`);
   // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
   descriptor.value = performance.timerify(func, {
     histogram,
@@ -96,4 +97,19 @@ export function resetPerfHistograms() {
   for (const histogram of Object.values(histograms)) {
     histogram.reset();
   }
+}
+
+// PRIVATE
+
+/**
+ * Create and register the histogram of the given name, which must be non-empty and not taken.
+ */
+function createNamedHistogram(name: string) {
+  // an arrow function passed inline has an empty name, and a second registration of a name would
+  // replace the histogram of the first, so either would lose calls from the dump
+  assert(name !== "", "A timed function must be named");
+  assert(!(name in histograms), `A histogram named "${name}" already exists`);
+  const histogram = createHistogram();
+  histograms[name] = histogram;
+  return histogram;
 }
