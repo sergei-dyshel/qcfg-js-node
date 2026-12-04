@@ -61,9 +61,8 @@ export async function* rgFiles(
     allowedExitCodes: [0, 1],
   });
   /**
-   * The child's stdout is piped into the stream without ending it, and the `exit` event the run
-   * finishes on can precede the last chunk, so the stream is ended once the child has closed its
-   * stdio streams.
+   * The child's stdout is piped into the stream without ending it, so the stream is ended once the
+   * child has closed its stdio streams.
    */
   run.child.once("close", () => output.end());
   /**

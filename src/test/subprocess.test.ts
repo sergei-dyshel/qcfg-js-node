@@ -2,6 +2,7 @@ import { assert, assertDeepEqual, assertThrows } from "@sergei-dyshel/typescript
 import { suite, test } from "@sergei-dyshel/typescript/testing";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
+import { Writable } from "node:stream";
 import { setTimeout } from "node:timers/promises";
 import { fileSize } from "../lib/filesystem";
 import { StdioContext } from "../lib/stdio";
@@ -135,6 +136,37 @@ void suite("subprocess", () => {
     });
     assertDeepEqual(result.stdoutBuffer?.length, 2 * LARGE_OUTPUT_SIZE);
     assertDeepEqual(result.stderr, undefined);
+  });
+
+  void test("run with a stream as stdout finishes after the stream received all output", async () => {
+    /**
+     * The stream holds back the first chunk until after the child has exited, which keeps the pipe
+     * paused, so the second chunk is still in the pipe when the child exits. The child writes the
+     * second chunk only once the first one reached the stream, so the two never arrive together.
+     */
+    const received: string[] = [];
+    let release: (() => void) | undefined;
+    const stream = new Writable({
+      highWaterMark: 1,
+      write(chunk: Buffer, _encoding, callback) {
+        received.push(chunk.toString());
+        if (received.length > 1) {
+          callback();
+          return;
+        }
+        promise.child.stdin!.write("\n");
+        release = callback;
+      },
+    });
+    const promise = Subprocess.run("printf first && read line && printf second", {
+      shell: true,
+      stdin: "pipe",
+      stdout: stream,
+      check: true,
+    });
+    promise.child.once("exit", () => setImmediate(() => release?.()));
+    await promise;
+    assertDeepEqual(received.join(""), "firstsecond");
   });
 
   void test("run multi-element argv with shell=true rejects (DEP0190)", () => {

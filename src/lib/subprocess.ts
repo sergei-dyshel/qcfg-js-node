@@ -368,8 +368,9 @@ export function run(command: Command, options?: RunOptions) {
     });
     proc.on("exit", () => {
       if (options?.disableOnTerminate) OnTerminate.enable();
-      resolve();
     });
+    // the last of the output can reach a stream given as stdout or stderr after `exit`
+    proc.on("close", () => resolve());
   });
 
   const promise: Promise<RunResult> = Promise.all([
