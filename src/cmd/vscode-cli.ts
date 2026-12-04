@@ -26,7 +26,7 @@ const allOption = opt.object({
 
 const portOption = opt.object({
   type: opt.constant("port"),
-  port: opt.option("-P", "--port", opt.integer({ metavar: "PORT" }), {
+  port: opt.option("-P", "--port", opt.port(), {
     description: opt.message`Connect to server on specific port`,
   }),
 });
