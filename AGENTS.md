@@ -44,6 +44,8 @@ A config spec defined in a new `src/lib/` module reaches the schema only once it
 
 **Interpolate a scalar or a short string into the log message, and pass a combination of several values in the log call's `args`**, e.g. ``logger.trace(`getChildren cached=${cached}`, { label, id, resourceUri })`` for the fields of a tree item.
 
+**A library module logs through its own `const logger = new ModuleLogger()`, and only a command uses `RootLogger.get()`.** A module logger puts the module's name, the file name unless `name` is given, in every log record, so a library's lines can be told apart from the command's. Pass `name` only when it differs from the file name.
+
 ## CLI commands
 
 Rules for executable commands in `src/cmd/` (see the repo-layout section in the root AGENTS.md for the single-file vs folder structure):

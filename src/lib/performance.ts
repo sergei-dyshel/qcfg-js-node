@@ -13,9 +13,9 @@ import {
   PerformanceObserver,
   type RecordableHistogram,
 } from "node:perf_hooks";
-import { RootLogger } from "./logging";
+import { ModuleLogger } from "./logging";
 
-const logger = RootLogger.get();
+const logger = new ModuleLogger();
 
 /** Histograms of call durations, keyed by function name or `Class.method`. */
 const histograms: Record<string, RecordableHistogram> = {};
