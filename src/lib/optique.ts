@@ -148,6 +148,8 @@ export function runProgram<T>(
     // IMPROVE: fix the colors for option names, and enable globally
     colors: false,
     aboveError: "usage",
+    errorUsage: "command",
+    termWidth: "auto",
     // REFACTOR: turn showDefault and showChoices on for every CLI, and remove custom
     // default/choices from help strings
     /** `shcomp` relies on option to create the completion script */
