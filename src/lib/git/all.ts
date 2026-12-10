@@ -91,6 +91,7 @@ export class Instance {
   fetch = this.wrap(fetch);
   pull = this.wrap(pull);
   reset = this.wrap(reset);
+  stash = this.wrap(stash);
   catFile = this.wrap(catFile);
   version = this.wrap(version);
   show = this.wrap(show);
@@ -782,13 +783,28 @@ export async function lsFiles(
 }
 
 /**
- * `git stash`
+ * `git stash <subcommand>`
+ *
+ * The options follow the subcommand, since `git stash` reads options before it as those of `push`.
  *
  * https://git-scm.com/docs/git-stash
  */
-export async function stash(args: string[], options?: RunOptions) {
-  return runCommand("stash", args, {}, deepMerge(logByDefault, options));
+export async function stash(
+  subcommand: string,
+  args?: Arrayable<string>,
+  options?: Cmd.Data<typeof stashSchema> & RunOptions,
+) {
+  return runCommand(["stash", subcommand], args, stashSchema, deepMerge(logByDefault, options));
 }
+
+/** Options of {@link stash}, each taken only by some of its subcommands. */
+const stashSchema = Cmd.schema({
+  /** Description of the stash entry, for `push` and `store`. */
+  message: Cmd.string(),
+
+  /** Suppress feedback messages, for `push`, `apply`, `pop`, `drop` and `store`. */
+  quiet: Cmd.boolean(),
+});
 
 /**
  * `git mergetool`
