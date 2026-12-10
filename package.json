@@ -46,7 +46,10 @@
     "./tree-sitter": "./src/lib/tree-sitter.ts",
     "./unicode": "./src/lib/unicode.ts",
     "./terminal/progress-bar": "./src/lib/terminal/progress-bar.ts",
-    "./terminal/table": "./src/lib/terminal/table.ts"
+    "./terminal/table": "./src/lib/terminal/table.ts",
+    "./cascading-config/core": "./src/lib/cascading-config/core.ts",
+    "./cascading-config/match": "./src/lib/cascading-config/match.ts",
+    "./cascading-config/schema": "./src/lib/cascading-config/schema.ts"
   },
   "prettier": "@sergei-dyshel/prettier-config",
   "scripts": {
