@@ -158,7 +158,12 @@ export interface CommonOptions {
 
 /** Common options for flags with arguments */
 interface CommonArgOptions extends CommonOptions {
-  /** Emit argument as `--name=value` instead of `--name value` */
+  /**
+   * Emit argument as `--name=value` instead of `--name value`.
+   *
+   * Required for an option whose value is optional, such as git's `--untracked-files[=<mode>]`: the
+   * command reads a separate argument as a positional one, e.g. a pathspec.
+   */
   equals?: boolean;
 }
 
