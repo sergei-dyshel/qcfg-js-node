@@ -243,15 +243,30 @@ export function getConfig<S extends Section>(sectionSpec: S) {
   return buildObject(sectionSpec) as ConfigType<S>;
 }
 
-/** Generate JSON schema for configuration file */
+/**
+ * Generate JSON schema for configuration file.
+ *
+ * A schema that recurs within a property, or that a property uses more than once, is emitted as a
+ * `$ref` resolved from the root of the file through the property's entry.
+ */
 export function generateConfigJsonSchema(sectionSpec: Section) {
   const properties = extractProperties(sectionSpec);
   return {
     $schema: "http://json-schema.org/draft-07/schema#",
     type: "object",
-    properties: mapValues(properties, (_, property) => ({
+    properties: mapValues(properties, (key, property) => ({
       // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
-      ...zodToJsonSchema(property.schema, { $refStrategy: "none", target: "jsonSchema7" }),
+      ...zodToJsonSchema(property.schema, {
+        target: "jsonSchema7",
+        /**
+         * The key is escaped as a JSON pointer token, in which `~` and `/` are special.
+         *
+         * DEP: zod-to-json-schema does not escape the names of nested properties in a `$ref`, and
+         * points a schema repeated in nested intersections (`a.and(b).and(a)`) at a path that it
+         * then flattens away, so either produces a `$ref` that resolves to nothing.
+         */
+        basePath: ["#", "properties", key.replaceAll("~", "~0").replaceAll("/", "~1")],
+      }),
       description: property.description,
       // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
       default: property.default,
