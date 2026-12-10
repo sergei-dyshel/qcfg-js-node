@@ -488,7 +488,8 @@ export async function status(options?: StatusOptions & RunOptions): Promise<Stat
 }
 
 const statusSchema = Cmd.schema({
-  untrackedFiles: Cmd.string(),
+  // the value goes in the same argument, since git reads a separate one as a pathspec
+  untrackedFiles: Cmd.string({ equals: true }),
 });
 
 export async function commitExists(hash: string, options?: RunOptions) {
