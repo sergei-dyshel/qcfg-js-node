@@ -887,6 +887,13 @@ export interface CleanOptions {
    * keep manually created files.
    */
   ignoredOnly?: boolean;
+
+  /**
+   * Patterns added to the ignore rules, in the gitignore syntax, so that `!pattern` cancels an
+   * earlier pattern or an ignore rule. Under {@link CleanOptions.ignoredOnly} the files they match
+   * are removed, since that mode removes the ignored files.
+   */
+  exclude?: string[];
 }
 
 /**
@@ -974,6 +981,7 @@ const cleanSchema = Cmd.schema({
   force: Cmd.boolean(),
   ignored: Cmd.boolean({ custom: "-x" }),
   ignoredOnly: Cmd.boolean({ custom: "-X" }),
+  exclude: Cmd.stringArray({ custom: "-e" }),
 });
 
 const pullSchema = Cmd.schema({
