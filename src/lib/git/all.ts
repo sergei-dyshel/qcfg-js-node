@@ -117,6 +117,7 @@ export class Instance {
   showToplevel = this.wrap(RevParse.showToplevel);
   resolveGitDir = this.wrap(RevParse.resolveGitDir);
   gitDir = this.wrap(RevParse.gitDir);
+  infoExcludePath = this.wrap(RevParse.infoExcludePath);
 
   getConfig = this.wrap(Config.get);
   getConfigCustom = this.wrap(Config.getCustom);

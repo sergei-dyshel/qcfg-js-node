@@ -33,6 +33,14 @@ export interface Options {
    */
   pathFormat?: "absolute" | "relative";
 
+  /**
+   * Resolve `<path>` in the git directory, taking linked worktrees and the other relocations of the
+   * git directory into account, e.g. `info/exclude`.
+   *
+   * https://git-scm.com/docs/git-rev-parse#Documentation/git-rev-parse.txt---git-pathltpathgt
+   */
+  gitPath?: string;
+
   //
   // Mutually exclusive options for returning various directories
   //
@@ -81,7 +89,9 @@ export async function raw(args?: string | string[], options?: Options & RunOptio
     {
       verify: Cmd.boolean(),
       resolveGitDir: Cmd.string(),
+      // `--path-format` applies only to the options after it
       pathFormat: Cmd.string({ equals: true }),
+      gitPath: Cmd.string(),
       showToplevel: Cmd.boolean(),
       abbrevRef: Cmd.boolean(),
       symbolic: Cmd.boolean(),
@@ -211,5 +221,21 @@ export async function resolveGitDir(
  */
 export async function gitDir(options?: RunOptions & Pick<Options, "pathFormat">) {
   const result = await raw("--git-dir", deepMerge<Options & RunOptions>(options, withOut));
+  return result.stdout!.trimEnd();
+}
+
+/**
+ * `git rev-parse --path-format=absolute --git-path info/exclude`
+ *
+ * Absolute path of the `info/exclude` file of the repository, which need not exist.
+ */
+export async function infoExcludePath(options?: RunOptions) {
+  const result = await raw(
+    undefined,
+    deepMerge<Options & RunOptions>(options, withOut, {
+      pathFormat: "absolute",
+      gitPath: "info/exclude",
+    }),
+  );
   return result.stdout!.trimEnd();
 }
