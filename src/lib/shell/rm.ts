@@ -19,7 +19,8 @@ export interface RmOptions {
 /**
  * Remove files or directories via the `rm` command.
  *
- * Exists for trees that need `sudo`; `node:fs` suffices for paths the current process owns. An
+ * Exists for trees that need `sudo`. `node:fs` removes no file from a directory without write
+ * permission, such as one of a Go module cache, even when the current user owns the directory. An
  * empty `paths` list is a no-op, so a glob result can be passed as-is.
  */
 export async function rm(paths: Arrayable<string>, options?: RmOptions) {
