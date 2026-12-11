@@ -174,8 +174,9 @@ export class Instance {
  * automatically prepended based on options.
  */
 export async function run(args: string[], options?: RunOptions) {
-  logRun(["git", ...args], options?.log);
-  return internalRun([...preCmdArgs(options), ...args], options);
+  const fullCmd = [...preCmdArgs(options), ...args];
+  logRun(["git", ...fullCmd], options?.log);
+  return internalRun(fullCmd, options);
 }
 
 /**

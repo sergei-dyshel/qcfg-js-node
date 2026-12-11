@@ -106,8 +106,8 @@ export type RunOptions = CommonOptions & {
   /**
    * Options for logging git command
    *
-   * NOTE: these are unrelated to log options of underlying runner. Only git sub-command and
-   * following options are logged (i.e. --git-dir etc. are not logged).
+   * NOTE: these are unrelated to log options of underlying runner. The logged command line is the
+   * one git runs, without the path to the git executable.
    */
   log?: RunLogOptions;
 };
@@ -188,16 +188,14 @@ export async function runCommand<S extends Cmd.Schema>(
   options?: Cmd.Data<S> & GitCommandOptions & RunOptions,
 ) {
   const fixedArgs = normalizeArray(args);
-  const subCmd = [
+  const fullCmd = [
+    ...preCmdArgs(options),
     ...(typeof command === "string" ? [command] : command),
     ...Cmd.build(Cmd.extend(commonSchema, commandSchema), options),
     ...fixedArgs,
   ];
-  logRun(["git", ...subCmd], options?.log);
-  return internalRun(
-    [...preCmdArgs(options), ...subCmd],
-    deepMerge<RunOptions>({ run: { check: true } }, options),
-  );
+  logRun(["git", ...fullCmd], options?.log);
+  return internalRun(fullCmd, deepMerge<RunOptions>({ run: { check: true } }, options));
 }
 
 export function splitOutput(output: string, nullTerminated = false): string[] {
