@@ -142,6 +142,7 @@ export class Instance {
   logParse = this.wrap(Log.parse);
 
   clean = this.wrap(clean);
+  cleanDryRun = this.wrap(cleanDryRun);
   mergetool = this.wrap(mergetool);
   cherryPick = this.wrap(cherryPick);
 
@@ -903,6 +904,22 @@ export interface CleanOptions {
  */
 export async function clean(pathspecs: string[], options?: CleanOptions & RunOptions) {
   return runCommand("clean", pathspecs, cleanSchema, deepMerge(logByDefault, options));
+}
+
+/**
+ * List the paths that `git clean` with the options would remove, without removing them.
+ */
+export async function cleanDryRun(
+  pathspecs: string[],
+  options?: Omit<CleanOptions, "dryRun" | "quiet"> & RunOptions,
+): Promise<string[]> {
+  const result = await runCommand("clean", pathspecs, cleanSchema, {
+    // git translates its messages, so the prefix below is matched in the C locale
+    ...deepMerge(options, withOutErr, { run: { env: { LC_ALL: "C" } } }),
+    dryRun: true,
+  });
+  // a line of another kind, such as that of a nested repository it skips, is kept as it is
+  return splitOutput(result.stdout!).map((line) => line.replace(/^Would remove /, ""));
 }
 
 /**
