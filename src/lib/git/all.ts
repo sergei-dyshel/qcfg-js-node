@@ -969,6 +969,7 @@ const lsFilesSchema = Cmd.schema({
 });
 
 const cleanSchema = Cmd.schema({
+  dryRun: Cmd.boolean(),
   removeDirectories: Cmd.boolean({ custom: "-d" }),
   force: Cmd.boolean(),
   ignored: Cmd.boolean({ custom: "-x" }),
