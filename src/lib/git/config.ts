@@ -207,6 +207,14 @@ const knownKeys = extendsType<KeyToValueTypeMap>()({
   "core.bare": "bool",
 
   /**
+   * Path of the file with the ignore patterns of every repository of the user, on top of
+   * `.gitignore` and `.git/info/exclude`. An empty value disables it.
+   *
+   * https://git-scm.com/docs/git-config#Documentation/git-config.txt-coreexcludesFile
+   */
+  "core.excludesFile": "string",
+
+  /**
    * The path can be either absolute or relative. A relative path is taken as relative to the
    * directory where the hooks are run (see {@link https://git-scm.com/docs/githooks}).
    *
@@ -264,6 +272,9 @@ const knownKeys = extendsType<KeyToValueTypeMap>()({
 });
 
 type KnownKeys = typeof knownKeys;
+
+/** Values of known config keys, each typed after its key, for a single command. */
+export type KnownValues = { [K in keyof KnownKeys]?: ValueTypeToValue<KnownKeys[K]> };
 
 /**
  * Conversion from {@link ValueType} to typescript type.

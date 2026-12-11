@@ -12,6 +12,7 @@ import {
   type RunOptions as RunnerRunOptions,
 } from "../runner";
 import { Subprocess } from "../subprocess-ns";
+import type { KnownValues } from "./config";
 
 export type { RunnerRunOptions };
 
@@ -77,6 +78,13 @@ export interface CommonOptions {
    * Interpreted relative to {@link RunOptions.cwd}.
    */
   workTree?: string;
+
+  /**
+   * Configuration values for this command only, passed to git as `-c <name>=<value>`.
+   *
+   * {@link https://git-scm.com/docs/git#Documentation/git.txt--cltnamegtltvaluegt}
+   */
+  config?: KnownValues;
 }
 
 /**
@@ -112,7 +120,18 @@ export type RunOptions = CommonOptions & {
  */
 export function pickRunOptions(options: RunOptions | undefined): RunOptions | undefined {
   return options
-    ? pick(options, "cwd", "noPager", "gitDir", "workTree", "gitBin", "runner", "run", "log")
+    ? pick(
+        options,
+        "cwd",
+        "noPager",
+        "gitDir",
+        "workTree",
+        "config",
+        "gitBin",
+        "runner",
+        "run",
+        "log",
+      )
     : undefined;
 }
 
@@ -141,13 +160,24 @@ const commonSchema = Cmd.schema({
   force: Cmd.boolean(),
 });
 
-/** Options that come before command in git command line */
-export const preCmdSchema = Cmd.schema({
+/** Options that come before command in git command line, apart from {@link CommonOptions.config} */
+const preCmdSchema = Cmd.schema({
   noPager: Cmd.boolean(),
   gitDir: Cmd.string(),
   workTree: Cmd.string(),
   cwd: Cmd.string({ custom: "-C" }),
 });
+
+/**
+ * Build the arguments that come before the command in git command line.
+ */
+export function preCmdArgs(options: RunOptions | undefined) {
+  const config = Object.entries(options?.config ?? {}).flatMap(([key, value]) => [
+    "-c",
+    `${key}=${String(value)}`,
+  ]);
+  return [...Cmd.build(preCmdSchema, options), ...config];
+}
 
 type GitCommandOptions = Cmd.Data<typeof commonSchema>;
 
@@ -165,7 +195,7 @@ export async function runCommand<S extends Cmd.Schema>(
   ];
   logRun(["git", ...subCmd], options?.log);
   return internalRun(
-    [...Cmd.build(preCmdSchema, options), ...subCmd],
+    [...preCmdArgs(options), ...subCmd],
     deepMerge<RunOptions>({ run: { check: true } }, options),
   );
 }

@@ -14,7 +14,7 @@ import {
   internalRun,
   logByDefault,
   noCheck,
-  preCmdSchema,
+  preCmdArgs,
   runCommand,
   splitOutput,
   withOut,
@@ -175,7 +175,7 @@ export class Instance {
  */
 export async function run(args: string[], options?: RunOptions) {
   logRun(["git", ...args], options?.log);
-  return internalRun([...Cmd.build(preCmdSchema, options), ...args], options);
+  return internalRun([...preCmdArgs(options), ...args], options);
 }
 
 /**
