@@ -565,7 +565,7 @@ export class Syg {
   }
 
   private async updateInfoExclude() {
-    const excludePath = pathJoin(this.sygGitDir, "info", "exclude");
+    const excludePath = await this.sygGit.infoExcludePath();
     const ignorePath = pathJoin(this.root, Syg.IGNORE_FILE);
     let newContent = dedent`
       /${SYG_GIT}
