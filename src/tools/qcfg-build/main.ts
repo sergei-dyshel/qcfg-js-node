@@ -8,6 +8,7 @@
 import { jsoncParser } from "@sergei-dyshel/typescript";
 import { filterAsync, mapAsync } from "@sergei-dyshel/typescript/array";
 import { assert, assertNotNull } from "@sergei-dyshel/typescript/error";
+import { expandTemplate } from "@sergei-dyshel/typescript/string";
 import * as esbuild from "esbuild";
 import { writeFileSync } from "node:fs";
 import { chmod, mkdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
@@ -163,7 +164,8 @@ export class WatchCommand extends BaseBuildCommand {
   static override flags = flagsInput({
     run: Flags.string({
       description:
-        "Run command after each rebuild ({} will be replaced by target and source map paths)",
+        "Run command after each rebuild " +
+        "({out} and {sourceMap} are replaced by the paths of the target and its source map)",
       char: "r",
     }),
   });
@@ -763,9 +765,13 @@ async function createEsbuildContext(
 
             if (options.watchRun) {
               for (const target of targets) {
-                const cmd = options.watchRun.replaceAll(
-                  "{}",
-                  `${target.out} ${target.sourceMapPath}`,
+                // without the dollar sign, since the shell expands `${out}` in a double-quoted
+                // `--run` argument and a vscode-qcfg task, which expands its command as a JS
+                // template literal, fails on it
+                const cmd = expandTemplate(
+                  options.watchRun,
+                  { out: target.out, sourceMap: target.sourceMapPath },
+                  { throwWhenNotExist: true, dollar: false },
                 );
                 logger.info(`Running: ${cmd}`);
                 await Subprocess.run(cmd, { shell: true, cwd: options.cwd });
