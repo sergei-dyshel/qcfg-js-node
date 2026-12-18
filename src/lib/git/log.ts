@@ -3,7 +3,7 @@ import { assert } from "@sergei-dyshel/typescript/error";
 import { pick } from "@sergei-dyshel/typescript/object";
 import { removeSuffix } from "@sergei-dyshel/typescript/string";
 import { Cmd } from "../cmdline-builder-ns";
-import { type RunOptions, noCheck, runCommand, withOutErr } from "./common";
+import { Error, type RunOptions, noCheck, runCommand, withOutErr } from "./common";
 
 type ParseFieldNames = keyof typeof LOG_FORMAT_FOR_PARSE;
 type FieldType<T extends FieldName> = T extends `${string}Date` ? Date : string;
@@ -68,7 +68,11 @@ export async function raw(
   );
 }
 
-/** Run {@link raw} and parse output. */
+/**
+ * Run {@link raw} and parse output.
+ *
+ * Returns no entries for a repository without commits, and throws when git fails otherwise.
+ */
 export async function parse(
   args?: string | string[],
   options?: LogOptions & RunOptions,
@@ -80,7 +84,13 @@ export async function parse(
     format: `format:${formatStr}`,
     nullTerminated: true,
   });
-  if (result.checkFails() && result.stderr!.includes("does not have any commits yet")) return [];
+  if (result.checkFails()) {
+    if (result.stderr!.includes("does not have any commits yet")) return [];
+    // the error of the failed command leaves out stderr, which holds the reason git gives
+    throw new Error.Other(`git log failed: ${result.stderr!.trim()}`, {
+      cause: result.checkError(),
+    });
+  }
   const output = result.stdout!;
   if (output === "") return [];
   return output.split("\0").map((commitOut) => {
