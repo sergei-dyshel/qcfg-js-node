@@ -245,3 +245,17 @@ export const HEAD = "HEAD";
  * https://git-scm.com/docs/git-rev-parse#Documentation/git-rev-parse.txt-FETCHHEAD
  */
 export const FETCH_HEAD = "FETCH_HEAD";
+
+/**
+ * Records the commits which you are merging into your branch while a merge is in progress.
+ *
+ * https://git-scm.com/docs/git-rev-parse#Documentation/git-rev-parse.txt-MERGEHEAD
+ */
+export const MERGE_HEAD = "MERGE_HEAD";
+
+/**
+ * Records the commit which you are cherry-picking while a cherry-pick is in progress.
+ *
+ * https://git-scm.com/docs/git-rev-parse#Documentation/git-rev-parse.txt-CHERRYPICKHEAD
+ */
+export const CHERRY_PICK_HEAD = "CHERRY_PICK_HEAD";

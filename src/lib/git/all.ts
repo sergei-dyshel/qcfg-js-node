@@ -4,15 +4,17 @@ import { assertInstanceOf } from "@sergei-dyshel/typescript/error";
 import type { AnyFunction, Arrayable } from "@sergei-dyshel/typescript/types";
 import { Cmd } from "../cmdline-builder-ns";
 import { exists, isDirectory, isFile } from "../filesystem";
-import { pathResolve } from "../path";
+import { pathJoin, pathResolve } from "../path";
 import { logRun } from "../runner";
 import { Subprocess } from "../subprocess-ns";
 import * as Branch from "./branch";
 import {
+  CHERRY_PICK_HEAD,
   Error,
   HEAD,
   internalRun,
   logByDefault,
+  MERGE_HEAD,
   noCheck,
   preCmdArgs,
   runCommand,
@@ -61,6 +63,18 @@ export function origin(branch: string) {
 export type StatusEntry = string;
 
 /**
+ * Operation that can stop midway for the user to finish or abort it, such as a merge.
+ *
+ * NOTE: each value is the name of the git command of the operation, which {@link abortOperation}
+ * runs with `--abort`.
+ */
+export enum InProgressOperation {
+  REBASE = "rebase",
+  MERGE = "merge",
+  CHERRY_PICK = "cherry-pick",
+}
+
+/**
  * Object-oriented wrapper over the module's free functions.
  *
  * Deep-merges the options given to the constructor into every call, so common options (logging,
@@ -92,6 +106,8 @@ export class Instance {
   pull = this.wrap(pull);
   reset = this.wrap(reset);
   stash = this.wrap(stash);
+  operationInProgress = this.wrap(operationInProgress);
+  abortOperation = this.wrap(abortOperation);
   catFile = this.wrap(catFile);
   version = this.wrap(version);
   show = this.wrap(show);
@@ -808,6 +824,40 @@ const stashSchema = Cmd.schema({
   /** Suppress feedback messages, for `push`, `apply`, `pop`, `drop` and `store`. */
   quiet: Cmd.boolean(),
 });
+
+/**
+ * Operation that stopped for the user to finish or abort it, `undefined` when there is none.
+ *
+ * A rebase is told by its state directory, a merge and a cherry-pick by the `MERGE_HEAD` and
+ * `CHERRY_PICK_HEAD` refs of the working tree, which git deletes when the operation ends.
+ */
+export async function operationInProgress(
+  options?: RunOptions,
+): Promise<InProgressOperation | undefined> {
+  /**
+   * IMPROVE: detect a cherry-pick of several commits resumed after a conflict was resolved, which
+   * only `sequencer/todo` records once `CHERRY_PICK_HEAD` is gone, and tell `git am` from a rebase:
+   * both leave a `rebase-apply` directory, which {@link Rebase.inProgress} takes for a rebase.
+   *
+   * BUG: with a {@link RunOptions.runner} that runs git on another host, the checks of the git
+   * directory look at the local filesystem, so they miss an operation in progress there. Fix by
+   * asking git through the runner, e.g. `git rev-parse --quiet --verify MERGE_HEAD`.
+   */
+  if (await Rebase.inProgress(options)) return InProgressOperation.REBASE;
+  const gitDir = await RevParse.gitDir({ ...options, pathFormat: "absolute" });
+  if (await exists(pathJoin(gitDir, MERGE_HEAD))) return InProgressOperation.MERGE;
+  if (await exists(pathJoin(gitDir, CHERRY_PICK_HEAD))) return InProgressOperation.CHERRY_PICK;
+  return undefined;
+}
+
+/**
+ * `git <operation> --abort`
+ *
+ * Abort the operation in progress, restoring the state from before it began.
+ */
+export async function abortOperation(operation: InProgressOperation, options?: RunOptions) {
+  return runCommand(operation, ["--abort"], {}, deepMerge(logByDefault, options));
+}
 
 /**
  * `git mergetool`
