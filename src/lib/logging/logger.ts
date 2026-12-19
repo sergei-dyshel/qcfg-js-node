@@ -121,7 +121,7 @@ export class Logger {
 
   // protected
 
-  // eslint-disable-next-line @typescript-eslint/no-empty-function
+  // eslint-disable-next-line @typescript-eslint/no-empty-function, class-methods-use-this -- subclasses override it
   protected augumentRecord(_: LogRecord) {}
 
   // private

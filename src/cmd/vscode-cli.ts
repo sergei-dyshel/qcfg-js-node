@@ -239,6 +239,7 @@ class CliApp {
     instance: opt.InferValue<typeof specificInstanceWithFallback>,
     file?: string,
   ): Promise<IdentifiedClient>;
+  // eslint-disable-next-line class-methods-use-this -- kept next to the methods that call it
   async getClient(
     instance: opt.InferValue<ElementType<typeof allCommands>>["instance"],
     file?: string,
@@ -280,6 +281,7 @@ class CliApp {
     }
   }
 
+  // eslint-disable-next-line class-methods-use-this -- kept next to the methods that call it
   async clientRun<T>(
     client: IdentifiedClient | MultiClient,
     fn: (_: IdentifiedClient) => Promise<T>,

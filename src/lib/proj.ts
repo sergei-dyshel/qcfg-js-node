@@ -436,6 +436,7 @@ export class Proj {
   }
 
   /** Log a list of files at WARN, one per line, each prepended with a tab. */
+  // eslint-disable-next-line class-methods-use-this -- kept next to the methods that call it
   private logFiles(message: string, files: readonly string[]) {
     if (files.length > 0) logger.warn(message + ":\n\t" + files.join("\n\t"));
   }
@@ -505,7 +506,10 @@ export class Proj {
    *
    * The caller has already established the file is in the user repo and not yet ignored (see
    * {@link userRepoNeedingExclude}). Returns whether the file was actually excluded.
+   *
+   * REFACTOR: take only the root of the user repo, since the method never uses its git instance.
    */
+  // eslint-disable-next-line class-methods-use-this -- kept next to the methods that call it
   private async excludeInUserRepo(path: string, user: { root: string; git: Git.Instance }) {
     const relPath = relative(user.root, path);
     const gitDir = join(user.root, Git.DEFAULT_GIT_DIR);
@@ -518,6 +522,7 @@ export class Proj {
   }
 
   /** The enclosing user repo of the path (its root and a git instance), or `undefined` when none. */
+  // eslint-disable-next-line class-methods-use-this -- kept next to the methods that call it
   private async userRepoForPath(path: string) {
     const root = await userRepoRoot(path);
     return root === undefined ? undefined : { root, git: new Git.Instance({ cwd: root }) };

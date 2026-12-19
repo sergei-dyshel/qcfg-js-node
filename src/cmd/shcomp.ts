@@ -151,6 +151,7 @@ class GenCommand extends RootCommand {
     await this.writeDb(database);
   }
 
+  // eslint-disable-next-line class-methods-use-this -- subclasses override it
   protected async runGenerator(generator: Generator) {
     await generator.generate();
   }
