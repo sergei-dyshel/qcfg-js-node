@@ -151,7 +151,8 @@ export type ParsedErrorStackFrame =
   | { function: string; file?: undefined; line?: undefined; column?: undefined };
 
 export interface StackFrameFormatOptions {
-  file: /** Use absolute path as in the original stack trace */
+  file:
+    /** Use absolute path as in the original stack trace */
     | "absolute"
     /**
      * Shorten to path relative to some appropriate parent directory, like `src`.
