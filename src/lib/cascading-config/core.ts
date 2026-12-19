@@ -77,6 +77,7 @@ export function resolveConfig<M, C extends ConfigConstraint<C>>(
 
   const result = {} as C;
   for (const [index, rule] of rules.entries()) {
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- match is a property, not a method
     if (!matches(rule.match)) continue;
     options?.onMatch?.(rule, index);
     const applied = normalizeArray(rule.templates).map((name) =>

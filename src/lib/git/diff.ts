@@ -192,7 +192,8 @@ function parseDiffOutput(origLines: string[]): Result {
       const [srcMode, dstMode, srcBlob, dstBlob, statusScore] = line
         .substring(1)
         .split(/\s+/, 5 /* limit */);
-      const status = statusScore[0] as FileStatus;
+      // IMPROVE: add the statuses `U` (unmerged) and `X` (unknown) to FileStatus
+      const status = statusScore[0] as unknown as FileStatus;
       const srcPath = lines.shift();
       assertNotNull(srcPath);
       const srcFile = { path: srcPath, mode: srcMode, blob: srcBlob };

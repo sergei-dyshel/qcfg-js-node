@@ -32,6 +32,7 @@ export class LocksAsyncStore extends AsyncLocalStore<ReadonlySetLike<string>> {
      * Using plain set would not work if additional async runs are started within the callback (e.g.
      * `setTimeout`). When lock is released we want all "child" contexts to reflect that.
      */
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- the store holds only HierarchicalSet instances
     const locks = new HierarchicalSet(this.get() as HierarchicalSet<string>);
     return await this.run(
       locks,

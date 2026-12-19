@@ -87,6 +87,7 @@ function getCallsites() {
       return callSitesWithoutCurrent;
     };
 
+    // eslint-disable-next-line @typescript-eslint/no-meaningless-void-operator -- the read runs prepareStackTrace, and a bare read fails no-unused-expressions
     void new Error().stack;
     return result;
   } finally {

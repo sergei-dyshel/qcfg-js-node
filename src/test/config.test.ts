@@ -139,6 +139,7 @@ void suite("config", () => {
     );
     const config = getConfig(singlePropertySpec);
     assertThrows(() => {
+      // eslint-disable-next-line @typescript-eslint/no-meaningless-void-operator -- the read runs the getter that throws, and a bare read fails no-unused-expressions
       void config.test.property1;
     }, "Could not parse config value");
   });

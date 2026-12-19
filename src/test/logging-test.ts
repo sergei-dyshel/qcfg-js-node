@@ -136,7 +136,7 @@ function main() {
   ]);
 
   msg = "Testing custom prefix";
-  const handler = getLogHandlers()[0] as LogHandler;
+  const handler = asInstanceOf(getLogHandlers()[0], LogHandler);
   const formatter = asInstanceOf(handler.formatter, LogFormatter);
   formatter.options = { template: ["MyLogger", LogFormat.message] };
   appender.verifyAppended(() => {
