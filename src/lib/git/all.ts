@@ -513,6 +513,7 @@ const statusSchema = Cmd.schema({
 });
 
 export async function commitExists(hash: string, options?: RunOptions) {
+  // eslint-disable-next-line unicorn/no-incorrect-template-string-interpolation -- `^{commit}` is git revision syntax
   const result = await catFile(`${hash}^{commit}`, {
     ...deepMerge(options, withOutErr, noCheck),
     exists: true,

@@ -36,7 +36,7 @@ export namespace LogLevels {
   }
 
   export const strings = objectKeys(LogLevel);
-  export const values = [...enumUtil(LogLevel).values()];
+  export const values = enumUtil(LogLevel).getValues();
 
   /** Max length of log level string */
   export const maxLength = max(strings, (l1, l2) => numberCompare(l1.length, l2.length))!.length;

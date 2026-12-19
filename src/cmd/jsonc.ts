@@ -326,7 +326,7 @@ async function runCommand(options: Options) {
  */
 async function readInput(file: string | undefined, create: boolean) {
   if (file === undefined) return text(process.stdin);
-  if (await exists(file)) return readFile(file, "utf-8");
+  if (await exists(file)) return readFile(file, "utf8");
   check(create, `Input file does not exist: ${file}`);
   return EMPTY_DOCUMENT;
 }

@@ -1,7 +1,7 @@
 import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
 import { assert } from "@sergei-dyshel/typescript/error";
 import type { Awaitable } from "@sergei-dyshel/typescript/types";
-import { mkdir, readFile } from "fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { initCliConfig } from "./cli";
 import { emptyDir, exists } from "./filesystem";
 import {
@@ -13,7 +13,7 @@ import {
   registerLogHandlers,
 } from "./logging";
 import { withChdir } from "./process";
-import { TempDirectory } from "./tempDirectory";
+import { TempDirectory } from "./temp-directory";
 
 /** Should be used by all tests */
 export const logger = new ModuleLogger({ name: "test" });

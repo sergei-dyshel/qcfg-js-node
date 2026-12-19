@@ -97,7 +97,7 @@ export class Proj {
     await git.init({
       directory: root,
       template: "",
-      initialBranch: Proj.BRANCH,
+      initialBranch: this.BRANCH,
       quiet: !options?.gitVerbose,
     });
 
@@ -127,10 +127,10 @@ export class Proj {
   ): Promise<Proj> {
     const start = absPath(options?.root ?? process.cwd());
     for (let dir = start; ; dir = dirname(dir)) {
-      if (await exists(join(dir, Proj.GIT_DIR))) return new Proj({ ...options, root: dir });
+      if (await exists(join(dir, this.GIT_DIR))) return new Proj({ ...options, root: dir });
       if (options?.rootOnly || dirname(dir) === dir) break;
     }
-    throw new Proj.NoProjDir(`Proj-clone dir not found in ${start} or its parent directories`);
+    throw new this.NoProjDir(`Proj-clone dir not found in ${start} or its parent directories`);
   }
 
   /** Whether the proj-clone repo exists. */

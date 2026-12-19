@@ -222,6 +222,7 @@ function main() {
   appender.verifyAppendedAt(() => logger.debug(msg), "debug(msg)");
 
   msg = "Logged line and column point at a logging call inside a lambda";
+  // eslint-disable-next-line unicorn/no-for-each -- the test needs a logging call inside a lambda
   appender.verifyAppendedAt(() => [msg].forEach((m) => logger.debug(m)), "debug(m)");
 
   formatter.options = { template: [LogFormat.message] };
@@ -229,9 +230,8 @@ function main() {
   msg = "The stack of a logged error starts where the error was created";
   appender.verifyAppendedAt(() => logger.logError(new Error(msg)), "new Error(msg)");
 
-  const error = new Error("Some error");
   const cause = new Error("Cause of the error");
-  error.cause = cause;
+  const error = new Error("Some error", { cause });
   // the cause is logged last, after the error
   appender.verifyAppendedAt(() => logger.logError(error), 'new Error("Cause of the error")');
 }

@@ -147,13 +147,25 @@ export async function select<const T>(
     library?: Library;
   },
 ): Promise<T> {
+  /**
+   * Option of {@link Clack.select} for a value of a generic type.
+   *
+   * The compiler cannot check an object against `Clack.Option<T>`, which is conditional on `T`, so
+   * this is its form for values that are not primitives, with `T` as the value. It fits both forms
+   * once the label is set, which makes the cast to `Clack.Option<T>` safe.
+   */
+  type ClackOption = Omit<Clack.Option<object>, "value"> & { value: T };
+
+  /** Choice of {@link Inquirer.select}, whose type the library does not export. */
+  type InquirerChoice = Parameters<typeof Inquirer.select<T>>[0]["choices"][number];
+
   return runPrompt(message, options, {
     clack: (signal) =>
       Clack.select<T>({
         message,
         options: choices.map(
           ({ value, label, hint, disabled }) =>
-            ({ value, label: label ?? String(value), hint, disabled }) satisfies ClackOption<T>,
+            ({ value, label: label ?? String(value), hint, disabled }) satisfies ClackOption,
         ) as Clack.Option<T>[],
         initialValue: options?.default,
         maxItems: options?.pageSize,
@@ -165,7 +177,7 @@ export async function select<const T>(
           message,
           choices: choices.map(
             ({ value, label, hint, disabled }) =>
-              ({ value, name: label, description: hint, disabled }) satisfies InquirerChoice<T>,
+              ({ value, name: label, description: hint, disabled }) satisfies InquirerChoice,
           ),
           default: options?.default,
           pageSize: options?.pageSize,
@@ -176,18 +188,6 @@ export async function select<const T>(
 }
 
 // PRIVATE
-
-/**
- * Option of {@link Clack.select} for a value of a generic type.
- *
- * The compiler cannot check an object against `Clack.Option<T>`, which is conditional on `T`, so
- * this is its form for values that are not primitives, with `T` as the value. It fits both forms
- * once the label is set, which makes the cast to `Clack.Option<T>` safe.
- */
-type ClackOption<T> = Omit<Clack.Option<object>, "value"> & { value: T };
-
-/** Choice of {@link Inquirer.select}, whose type the library does not export. */
-type InquirerChoice<T> = Parameters<typeof Inquirer.select<T>>[0]["choices"][number];
 
 /**
  * Ask with the selected library, with the cancellation semantics shared by all prompts.

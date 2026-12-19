@@ -9,7 +9,7 @@ export class RootLogger extends Logger {
 
   private static readonly theLogger = new RootLogger();
   static get() {
-    return RootLogger.theLogger;
+    return this.theLogger;
   }
 }
 

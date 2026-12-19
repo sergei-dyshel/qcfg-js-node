@@ -69,7 +69,7 @@ export interface RemoteHandler {
 }
 
 /** Ports scanned to discover running remote servers. */
-export const PORT_RANGE = [...Array.from({ length: 10 }).keys()].map((i) => i + START_PORT);
+export const PORT_RANGE = Array.from({ length: 10 }, (_, i) => i + START_PORT);
 
 /**
  * Build the remote-control tRPC router bound to the given handler.
@@ -126,7 +126,7 @@ export class RemoteClient {
     readonly port: number,
     ignoreErrors = false,
   ) {
-    this.logger = new InstanceLogger("port=" + port.toString(), {
+    this.logger = new InstanceLogger("port=" + String(port), {
       parent: logger,
     });
     this.trpc = createTRPCClient<RemoteRouter>({
@@ -239,8 +239,7 @@ export class MultiClient {
       this.clients,
       (x, y) => x.info.setDefaultTimestamp - y.info.setDefaultTimestamp,
     );
-    if (!client) return undefined;
-    if (client.info.setDefaultTimestamp === 0) return undefined;
+    if (!client || client.info.setDefaultTimestamp === 0) return undefined;
     return client;
   }
 

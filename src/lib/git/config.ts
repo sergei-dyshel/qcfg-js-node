@@ -58,7 +58,9 @@ export async function getCustom(
   key: string,
   options?: OptionsWithType & { check?: boolean } & RunOptions,
 ) {
-  const type = options?.type ?? (key in knownKeys ? knownKeys[key as keyof KnownKeys] : undefined);
+  const type =
+    options?.type ??
+    (Object.hasOwn(knownKeys, key) ? knownKeys[key as keyof KnownKeys] : undefined);
   const result = await runCommand("config", ["--get", key], configSchema, {
     ...deepMerge(options, withOutErr, noCheck),
     type: type === "string" ? undefined : type,

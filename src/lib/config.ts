@@ -28,7 +28,7 @@ import { assertNotNull, LoggableError } from "@sergei-dyshel/typescript/error";
 import { mapValues } from "@sergei-dyshel/typescript/object";
 import { extendsType, type WithRequired } from "@sergei-dyshel/typescript/types";
 import { zod, zodToJsonSchema } from "@sergei-dyshel/typescript/zod";
-import { readFile } from "fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { exists, isDirectory } from "./filesystem";
 import { ModuleLogger } from "./logging";
@@ -126,8 +126,8 @@ export class ConfigData implements ConfigProvider {
   constructor(private readonly data: any) {}
 
   getValues(key: string) {
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-member-access
-    if (key in this.data) return [this.data[key]];
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-member-access
+    if (Object.hasOwn(this.data, key)) return [this.data[key]];
     return [];
   }
 }
@@ -140,7 +140,7 @@ class MultiConfig implements ConfigProvider {
 
   getValues(key: string, cwd?: string) {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-return
-    return this.providers.map((provider) => provider.getValues(key, cwd)).flat();
+    return this.providers.flatMap((provider) => provider.getValues(key, cwd));
   }
 }
 
@@ -224,7 +224,6 @@ export async function configPath(
           const filePath = join(path, filename);
           if (await exists(filePath)) {
             files.push(await configFile(filePath));
-            continue;
           }
         }
       } else files.push(await configFile(path));

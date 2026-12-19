@@ -2,7 +2,7 @@
  * Import-related utilities
  */
 
-import { spawnSync } from "child_process";
+import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { join } from "node:path";

@@ -137,10 +137,9 @@ export abstract class RunResult {
 
   /** Throw error if exit qualifies as failure, propagating an abort signal first. */
   check() {
-    if (this.checkFails()) {
-      this.options?.signal?.throwIfAborted();
-      throw this.checkError();
-    }
+    if (!this.checkFails()) return;
+    this.options?.signal?.throwIfAborted();
+    throw this.checkError();
   }
 }
 
@@ -163,6 +162,7 @@ export class RunError extends Error {
 
   /** If given error is caused by RunError, return {@link RunResult}. */
   static causeOf(err: unknown): RunResult | undefined {
+    // eslint-disable-next-line unicorn/class-reference-in-static-methods -- subclasses call this through `super`, where `this` is the subclass
     return causedByReason(err, (err) => (err instanceof RunError ? err.result : undefined));
   }
 }

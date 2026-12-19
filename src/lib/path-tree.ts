@@ -31,15 +31,13 @@ function coalesceFolders<T>(trees: Tree<T>[]) {
   for (const tree of trees) {
     if (!tree.children) continue;
     coalesceFolders(tree.children);
-    if (tree.children.length === 1) {
-      const child = tree.children[0];
-      if (child.children) {
-        tree.name = [tree.name, child.name].join(Path.sep);
-        tree.path = [tree.path, child.name].join(Path.sep);
-        tree.obj = child.obj;
-        tree.children = child.children;
-      }
-    }
+    if (tree.children.length !== 1) continue;
+    const child = tree.children[0];
+    if (!child.children) continue;
+    tree.name = [tree.name, child.name].join(Path.sep);
+    tree.path = [tree.path, child.name].join(Path.sep);
+    tree.obj = child.obj;
+    tree.children = child.children;
   }
 }
 
@@ -54,7 +52,7 @@ function addPath<T>(trees: Tree<T>[], segments: string[], obj: T, parentPath?: s
    * does.
    */
   if (tree) {
-    assert(rest.length !== 0, `Duplicate path ${path}`);
+    assert(rest.length > 0, `Duplicate path ${path}`);
   } else {
     tree = { name, path };
     trees.push(tree);

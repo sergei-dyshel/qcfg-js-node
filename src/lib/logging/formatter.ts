@@ -180,10 +180,10 @@ export namespace LogSerialize {
       maxLines?: number;
       placeholder?: string;
     },
-    serialize?: LogSerialize,
+    serialize: LogSerialize = Default,
   ): LogSerialize {
     return (arg) => {
-      const str = (serialize ?? Default)(arg);
+      const str = serialize(arg);
       const placeholder = options.placeholder ?? defaultPlaceholder;
       if (options.maxLength && str.length > options.maxLength) return placeholder;
       if (options.maxLines && (str.match(/\n/g) ?? "").length > options.maxLines)

@@ -26,9 +26,8 @@ abstract class TestCommand<T extends typeof BaseCommand> extends BaseCommand {
     return Promise.resolve({ args: this.args, flags: this.flags, argv: this.argv });
   }
 
-  protected override async catch(err: CommandError) {
-    throw err;
-    return Promise.resolve();
+  protected override catch(err: CommandError) {
+    return Promise.reject(err);
   }
 }
 

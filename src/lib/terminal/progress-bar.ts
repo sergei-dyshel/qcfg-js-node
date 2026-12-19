@@ -12,7 +12,7 @@ import {
   type Options,
   Presets,
 } from "cli-progress";
-import type { WriteStream } from "tty";
+import type { WriteStream } from "node:tty";
 import { StdioContext } from "../stdio";
 import { LineBufferedTransform } from "../stream";
 

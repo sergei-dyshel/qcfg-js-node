@@ -5,7 +5,7 @@ import { zod } from "@sergei-dyshel/typescript/zod";
 import { Cmd } from "./cmdline-builder-ns";
 import { getConfig, property, section } from "./config";
 import { Subprocess } from "./subprocess-ns";
-import { TempDirectory } from "./tempDirectory";
+import { TempDirectory } from "./temp-directory";
 
 /**
  * Used to construct parameter value for `--info` See {@link https://www.mankier.com/1/rsync#--info}.
@@ -178,7 +178,7 @@ export async function rsync(args: string[], options?: RsyncOptions) {
   if (opts.info) {
     const infoStr = Object.entries(opts.info)
       .map(([name, level]) => {
-        const levelStr = typeof level === "number" ? level.toString() : "";
+        const levelStr = typeof level === "number" ? String(level) : "";
         return `${name}${levelStr}`;
       })
       .join(",");

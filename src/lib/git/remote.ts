@@ -67,8 +67,7 @@ function parseGitRemoteVerbose(output: string) {
     const match = /^(\S+)\s+(\S+)\s+\((\S+)\)/.exec(line);
     if (!match) throw new Error.Parse("Failed to parse git remote output line: " + line);
     const [_, name, uriStr, type] = match;
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-    if (!result[name]) result[name] = {};
+    result[name] ??= {};
     let uri: GitUrl;
     try {
       uri = gitUrlParse(uriStr);

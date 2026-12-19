@@ -112,7 +112,9 @@ async function sendLocal(message: string, options?: SendOptions) {
   check(process.platform === "darwin", "OS notifications can only be shown on macOS");
 
   const threshold = config.idleThreshold;
-  if (threshold !== undefined) {
+  if (threshold === undefined) {
+    logger.debug("No idle threshold configured");
+  } else {
     let idle: number | undefined;
     try {
       idle = await MacOS.idleTime();
@@ -135,8 +137,6 @@ async function sendLocal(message: string, options?: SendOptions) {
         logger.warn("Pushover is not configured, showing the OS notification instead");
       }
     }
-  } else {
-    logger.debug("No idle threshold configured");
   }
 
   logger.info("Showing OS notification");

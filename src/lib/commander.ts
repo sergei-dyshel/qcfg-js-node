@@ -4,7 +4,7 @@ export * from "@commander-js/extra-typings";
 
 export function commanderParseInt(value: string, _: unknown) {
   const parsed = parseInt(value);
-  if (isNaN(parsed)) {
+  if (Number.isNaN(parsed)) {
     throw new InvalidArgumentError(`Not a number: ${value}`);
   }
   return parsed;

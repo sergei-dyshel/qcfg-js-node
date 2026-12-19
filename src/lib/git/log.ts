@@ -94,7 +94,7 @@ export async function parse(
   const output = result.stdout!;
   if (output === "") return [];
   return output.split("\0").map((commitOut) => {
-    const fields = commitOut.split("\x01");
+    const fields = commitOut.split("\u{1}");
     assert(
       fields.length === keys.length,
       `Git logline does not match requested format: ${commitOut}`,

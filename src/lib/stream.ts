@@ -131,9 +131,9 @@ export class LineBufferedTransform extends Transform {
   override _flush(callback: TransformCallback): void {
     try {
       const out =
-        this.buffer != ""
-          ? this.transformLine(this.buffer) + (this.options?.forceEndingEOL ? EOL : "")
-          : "";
+        this.buffer == ""
+          ? ""
+          : this.transformLine(this.buffer) + (this.options?.forceEndingEOL ? EOL : "");
       callback(null, out);
     } catch (err) {
       callback(err as Error);
@@ -197,6 +197,7 @@ export class LineBufferedWritable extends Writable {
       callback();
       return;
     }
+    // eslint-disable-next-line unicorn/prefer-then-catch -- do not call the callback twice
     this.enqueue(() => this.handle.write(lines.join("\n") + "\n").then(() => {})).then(
       () => callback(),
       (err: unknown) => callback(err as Error),
@@ -218,6 +219,7 @@ export class LineBufferedWritable extends Writable {
       return;
     }
     const payload = this.options?.forceEndingEOL ? pending + "\n" : pending;
+    // eslint-disable-next-line unicorn/prefer-then-catch -- do not call the callback twice
     this.enqueue(() => this.handle.write(payload).then(() => {})).then(
       () => done(),
       (err: unknown) => done(err as Error),
@@ -232,12 +234,14 @@ export class LineBufferedWritable extends Writable {
     if (this.options?.closeHandle !== true) {
       // Still wait for pending writes to settle so we don't leave an in-flight handle.write()
       // dangling past stream end.
+      // eslint-disable-next-line unicorn/prefer-then-catch -- do not call the callback twice
       this.pending.then(
         () => callback(),
         (err: unknown) => callback(err as Error),
       );
       return;
     }
+    // eslint-disable-next-line unicorn/prefer-then-catch -- do not call the callback twice
     this.enqueue(() => this.handle.close()).then(
       () => callback(),
       (err: unknown) => callback(err as Error),

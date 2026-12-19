@@ -44,7 +44,7 @@ const examples: Record<string, () => void> = {
   "Styles, formatters, aliases and footer": () => {
     const formatPrice = function (this: FormatterThis, value: number) {
       const str = `$${value.toFixed(2)}`;
-      return value > 5 ? this.style(str, "green", "bold") : this.style(str, "red", "bold");
+      return this.style(str, value > 5 ? "green" : "red", "bold");
     };
     const header = [
       { value: "item", headerColor: "cyan", color: "white", align: "left", width: "20%" },
@@ -281,7 +281,7 @@ const examples: Record<string, () => void> = {
           ["汉堡包", 2.5, null],
           ["特制的酱汁", 0.1],
           ["2玉米饼, 大米和豆类, 奶酪", 9.8, ""],
-          ["苹果片", 1.0, "yes"],
+          ["苹果片", 1, "yes"],
         ],
         { headerAlign: "right", compact: true },
       ).render(),

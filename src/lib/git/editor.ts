@@ -11,7 +11,7 @@ import { assert } from "@sergei-dyshel/typescript/error";
 import type { Awaitable } from "@sergei-dyshel/typescript/types";
 import { readFile, writeFile } from "node:fs/promises";
 import { createServer, type Server, type Socket } from "node:net";
-import { TempDirectory, type TempDirectoryOptions } from "../tempDirectory";
+import { TempDirectory, type TempDirectoryOptions } from "../temp-directory";
 import { Error as CommonError } from "./common";
 
 const LOCALHOST = "127.0.0.1";
@@ -41,7 +41,7 @@ export class Editor implements AsyncDisposable {
   static async create(options?: TempDirectoryOptions) {
     const server = createServer();
     await new Promise<void>((resolve, reject) => {
-      server.once("error", (err) => reject(Editor.Error.wrap(err, "Failed to listen on TCP port")));
+      server.once("error", (err) => reject(this.Error.wrap(err, "Failed to listen on TCP port")));
       // port 0 means the OS assigns an arbitrary free port; the actual port is
       // read back from `server.address()` below
       server.listen(0 /* port */, LOCALHOST, resolve);
@@ -60,7 +60,7 @@ export class Editor implements AsyncDisposable {
       // an open server would keep the node process alive
       server.close();
       await tempDir?.dispose();
-      throw Editor.Error.wrap(err, "Failed to create adhoc editor");
+      throw this.Error.wrap(err, "Failed to create adhoc editor");
     }
   }
 

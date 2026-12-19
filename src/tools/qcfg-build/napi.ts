@@ -71,7 +71,7 @@ export async function findNapiModules(inputs: string[], cwd: string): Promise<Na
   const packageDirs = new Set<string>();
   for (const input of inputs) {
     const index = input.lastIndexOf("node_modules/");
-    if (index < 0) continue;
+    if (index === -1) continue;
     const segments = input.slice(index + "node_modules/".length).split("/");
     const nameSegments = segments[0].startsWith("@") ? 2 : 1;
     packageDirs.add(
@@ -110,7 +110,7 @@ export async function findNapiModules(inputs: string[], cwd: string): Promise<Na
         );
     }
   }
-  return [...modules.values()];
+  return modules.values().toArray();
 }
 
 // PRIVATE

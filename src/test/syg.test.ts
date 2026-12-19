@@ -1,7 +1,7 @@
 import { assert } from "@sergei-dyshel/typescript/error";
 import { suite, test } from "@sergei-dyshel/typescript/testing";
-import { mkdir, writeFile } from "fs/promises";
-import { dirname } from "path";
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import { Git } from "../lib/git";
 import { getLogHandlers, LogLevel, ModuleLogger } from "../lib/logging";
 import { absPath, pathJoin, which } from "../lib/path";

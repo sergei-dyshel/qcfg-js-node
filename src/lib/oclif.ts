@@ -125,10 +125,9 @@ export namespace Flags {
         for (const arg of context.argv) {
           if (arg === "--") break;
           if (arg === "--" + opts.name) count++;
-          if (opts.char) {
-            const match = new RegExp(`^-(${opts.char}+)`).exec(arg);
-            if (match) count += match[1].length;
-          }
+          if (!opts.char) continue;
+          const match = new RegExp(`^-(${opts.char}+)`).exec(arg);
+          if (match) count += match[1].length;
         }
         return Promise.resolve(count);
       },
@@ -246,7 +245,7 @@ export abstract class BaseCommand extends Command {
           continue;
         }
         // if "rest" arg filled by parsing, we reached first argument which is part of rest args
-        if (this.args[REST_ARG_NAME]) {
+        if (Object.hasOwn(this.args, REST_ARG_NAME)) {
           // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
           delete this.args[REST_ARG_NAME];
           this.argv = savedArgv.splice(n - 1);
@@ -458,19 +457,21 @@ export function runCli(
    * or `index.ts` source is named after that file instead of its folder. The fix is to test
    * `basename(filename)` in both checks.
    */
-  const binName =
-    filename.startsWith("index.") || filename.startsWith("main.")
-      ? basename(dirname)
-      : basename(filename);
+  const binName = basename(
+    filename.startsWith("index.") || filename.startsWith("main.") ? dirname : filename,
+  );
 
   const hooks: PJSON["oclif"]["hooks"] = Object.fromEntries(
-    [...allHooks.entries()].map(([type, names]) => [
-      type,
-      names.map((name) => ({
-        target: filename,
-        identifier: name,
-      })),
-    ]),
+    allHooks.entries().map(
+      ([type, names]) =>
+        [
+          type,
+          names.map((name) => ({
+            target: filename,
+            identifier: name,
+          })),
+        ] as const,
+    ),
   );
 
   let description = options?.description ?? "";
@@ -481,7 +482,7 @@ export function runCli(
         ? options.defaultCommand
         : commandNames(options.defaultCommand)[0];
     assert(
-      defaultCommand in allOclifCommands,
+      Object.hasOwn(allOclifCommands, defaultCommand),
       `Command ${defaultCommand} not found in list or registered commands`,
     );
     description += `\n\nIf not command or arguments given, will run "${defaultCommand}" command.`;
@@ -710,7 +711,7 @@ export class OclifHelp extends Help {
     const aliases = new Set(cmd.aliases.map((alias) => alias.split(":").at(-1)!));
     aliases.delete(id);
 
-    if (aliases.size) {
+    if (aliases.size > 0) {
       return summary + ` (aliases: ${[...aliases].join(", ")})`;
     }
     return summary;

@@ -45,5 +45,5 @@ const duSchema = Cmd.schema({
 
 /** Extract the size column from a single-line `du` output (`<size>\t<path>`). */
 function parseDuOutput(output: string) {
-  return output.split("\t")[0].trim();
+  return output.split("\t", 1 /* limit */)[0].trim();
 }

@@ -173,8 +173,8 @@ export async function remove(id: string) {
 }
 
 /** List delivery info for the given group ID, or use undefined to list all notifications. */
-export async function list(id?: string) {
-  return runAlerter("--list", id ?? "ALL");
+export async function list(id = "ALL") {
+  return runAlerter("--list", id);
 }
 
 // PRIVATE

@@ -67,8 +67,8 @@ const examples: Record<string, () => void> = {
         { name: "status", title: "Current Status" },
       ],
       colorMap: {
-        urgent: "\x1b[31m",
-        on_track: "\x1b[32m",
+        urgent: "\u{1B}[31m",
+        on_track: "\u{1B}[32m",
       },
     });
     table.addRow({ id: 1, project: "Website Redesign", status: "On Track" }, { color: "on_track" });
@@ -170,7 +170,7 @@ const examples: Record<string, () => void> = {
     new Table({
       rowSeparator: true,
       rows: [
-        { category: "Fruits", item: "Apple", price: 1.0 },
+        { category: "Fruits", item: "Apple", price: 1 },
         { category: "Fruits", item: "Banana", price: 0.5 },
         { category: "Vegetables", item: "Carrot", price: 0.3 },
       ],
@@ -196,7 +196,7 @@ const examples: Record<string, () => void> = {
       { color: "red" },
     );
     table.addRow(
-      { index: 2, text: "I would like some green gemuse please", value: 20.0 },
+      { index: 2, text: "I would like some green gemuse please", value: 20 },
       { color: "green" },
     );
     table.addRow(

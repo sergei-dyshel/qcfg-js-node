@@ -397,11 +397,11 @@ async function mainImpl(options: Options) {
     let clicked = false;
     if (result.exitCode === CLICKED_EXIT_CODE) {
       clicked = true;
-    } else if (result.exitCode !== 0) {
+    } else if (result.exitCode === 0) {
+      logger.info("Remote command finished");
+    } else {
       logger.error(`Remote command failed with exit code ${result.exitCode}`);
       await sendPushover(message + " (SSH failed)", cwd);
-    } else {
-      logger.info("Remote command finished");
     }
 
     logger.info(`Remote notification clicked: ${clicked}`);
@@ -418,10 +418,9 @@ async function mainImpl(options: Options) {
     vscode: fromVscode,
   });
   logger.info(`Notification clicked: ${clicked}`);
-  if (clicked && client) {
-    logger.info("Focusing target window via remote API");
-    await client.trpc.focus.mutate();
-  }
+  if (!clicked || !client) return;
+  logger.info("Focusing target window via remote API");
+  await client.trpc.focus.mutate();
 }
 
 /**

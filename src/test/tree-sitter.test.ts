@@ -72,7 +72,7 @@ void suite("tree-sitter", () => {
   void suite("positions", () => {
     void test("columns count UTF-8 bytes", () => {
       const assignment = parsePython(EMOJI_SOURCE).namedChild(2)!;
-      assertDeepEqual(EMOJI_SOURCE.split("\n")[1].indexOf("z"), 12);
+      assertDeepEqual(EMOJI_SOURCE.split("\n", 2 /* limit */)[1].indexOf("z"), 12);
       assertDeepEqual(assignment.startPosition(), { row: 1, column: 16 });
     });
 
@@ -187,7 +187,7 @@ function changeOf(
 ): DocumentChange {
   const { after, remove = "", insert = "" } = replacement;
   const found = text.indexOf(after + remove);
-  assert(found >= 0, `Text has no "${after + remove}"`);
+  assert(found !== -1, `Text has no "${after + remove}"`);
   const offset = found + after.length;
   return {
     rangeOffset: offset,

@@ -234,9 +234,9 @@ export function timestampFormatsHelp(): Message {
  */
 export function configureLogging(
   options: { verbose: number },
-  loggingOptions?: Omit<LogHandlerOptions, "level"> & { baseLogLevel?: LogLevel },
+  loggingOptions: Omit<LogHandlerOptions, "level"> & { baseLogLevel?: LogLevel } = {},
 ) {
-  const { baseLogLevel = LogLevel.WARN, ...handlerOptions } = loggingOptions ?? {};
+  const { baseLogLevel = LogLevel.WARN, ...handlerOptions } = loggingOptions;
   registerLogHandlers(
     new LogHandler({
       ...handlerOptions,

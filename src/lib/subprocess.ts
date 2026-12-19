@@ -137,7 +137,7 @@ export class RunError extends BaseRunError {
    * If given error is caused by {@link RunError}, return its {@link RunResult}.
    */
   static override causeOf(err: unknown): RunResult | undefined {
-    const result = BaseRunError.causeOf(err);
+    const result = super.causeOf(err);
     return result instanceof RunResult ? result : undefined;
   }
 }
@@ -188,9 +188,6 @@ export class RunResult extends BaseRunResult {
 
 type StdioStream = WriteStream | ReadStream | Socket;
 
-/** A stdio slot as passed to {@link child_process.spawn}: a mode, a stream, or a raw descriptor. */
-type StdioSlot = IOType | StdioStream | number;
-
 /**
  * Check if stream can be passed to {@link child_process.spawn} `stdio` argument.
  *
@@ -211,6 +208,8 @@ function isValidStdioStream(stream: Stream): stream is StdioStream {
  * the child has exited.
  */
 function buildStdio({ input, stdin, stdout, stderr }: RunOptions) {
+  /** A stdio slot as passed to {@link child_process.spawn}: a mode, a stream, or a raw descriptor. */
+  type StdioSlot = IOType | StdioStream | number;
   const fds: number[] = [];
   const openOutput = (output: FileOutput) => {
     const fd = openSync(output.path, "w");
@@ -222,17 +221,15 @@ function buildStdio({ input, stdin, stdout, stderr }: RunOptions) {
     ? "pipe"
     : stdin === undefined
       ? "inherit"
-      : stdin == "pipe" || stdin == "ignore"
+      : stdin == "pipe" || stdin == "ignore" || isValidStdioStream(stdin)
         ? stdin
-        : isValidStdioStream(stdin)
-          ? stdin
-          : "pipe";
+        : "pipe";
 
   if (input) assert(stdin === undefined, "Can not pass both 'stdin' and 'input' properties");
 
   const streams = StdioContext.get();
-  stdout = stdout ?? streams.stdout;
-  stderr = stderr ?? streams.stderr;
+  stdout ??= streams.stdout;
+  stderr ??= streams.stderr;
 
   const spawnOut: StdioSlot =
     stdout === process.stdout
@@ -275,7 +272,7 @@ export function spawn(command: Command, options?: RunOptions): ChildProcess {
     : typeof command === "string"
       ? command
       : command[0];
-  const args = options?.shell || typeof command === "string" ? [] : command.slice(1);
+  const args = typeof command === "string" || options?.shell ? [] : command.slice(1);
 
   logRun(command, options?.log);
 
@@ -289,7 +286,10 @@ export function spawn(command: Command, options?: RunOptions): ChildProcess {
   });
   // the child holds its own copies of the descriptors, ours are only needed until it has started;
   // closing on `exit` (rather than `spawn`) also covers a failed spawn, which emits `exit` too
-  if (fds.length > 0) proc.once("exit", () => fds.forEach((fd) => closeSync(fd)));
+  if (fds.length > 0)
+    proc.once("exit", () => {
+      for (const fd of fds) closeSync(fd);
+    });
 
   const [spawnIn, spawnOut, spawnErr] = stdio;
 

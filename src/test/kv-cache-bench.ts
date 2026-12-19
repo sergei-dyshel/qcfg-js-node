@@ -20,7 +20,7 @@ import { LogLevel, RootLogger } from "../lib/logging";
 import { optique as opt } from "../lib/optique-ns";
 import { dumpPerfHistograms, perfTimerify } from "../lib/performance";
 import { type PragmaOptions, setPragmas, SqliteCache } from "../lib/sqlite";
-import { TempDirectory } from "../lib/tempDirectory";
+import { TempDirectory } from "../lib/temp-directory";
 
 // no upper case, which a case-insensitive filesystem would fold into the same file name
 const KEY_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789";

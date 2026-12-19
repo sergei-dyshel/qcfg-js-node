@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 async function callHammerspoon(funcName: string, ...args: Array<number | string>) {
   const params = args
     .map((x) => {
-      if (typeof x === "number") return x.toString();
+      if (typeof x === "number") return String(x);
       return JSON.stringify(x);
     })
     .join(", ");

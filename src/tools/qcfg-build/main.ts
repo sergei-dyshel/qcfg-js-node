@@ -270,11 +270,9 @@ export class RunCommand extends BaseRunCommand {
     const fullCmd = [...cmd, target.out, ...this.argv];
     logger.info("Running: ", shlex.join(fullCmd));
     const result = await Subprocess.run(fullCmd);
-    if (result.exitCode !== 0) {
-      if (this.flags.deleteIfFails ?? false) {
-        logger.info(`Deleting ${target.out} because command failed`);
-        await unlink(target.out);
-      }
+    if (result.exitCode !== 0 && (this.flags.deleteIfFails ?? false)) {
+      logger.info(`Deleting ${target.out} because command failed`);
+      await unlink(target.out);
     }
     process.exitCode = result.exitCode!;
   }
@@ -391,13 +389,11 @@ export class TestCommand extends BaseRunCommand {
     cmd.push(...testsToRun.map((test) => test.out));
     logger.info("Running: ", shlex.join(cmd));
     const result = await Subprocess.run(cmd, { env });
-    if (result.exitCode !== 0) {
-      if (this.flags.deleteIfFails) {
-        // currently deletes all tests
-        // TODO: explore options to save list of failed tests and delete only failed tests
-        logger.info(`Deleting built tests that failed`);
-        await mapAsync(testsToRun, (test) => unlink(test.out));
-      }
+    if (result.exitCode !== 0 && this.flags.deleteIfFails) {
+      // currently deletes all tests
+      // TODO: explore options to save list of failed tests and delete only failed tests
+      logger.info(`Deleting built tests that failed`);
+      await mapAsync(testsToRun, (test) => unlink(test.out));
     }
     process.exitCode = result.exitCode!;
   }
@@ -478,9 +474,6 @@ class Target {
   }
 
   async shouldRebuild() {
-    const buildScriptStats = await stat(process.argv[1]);
-    const buildScriptTs = buildScriptStats.mtimeMs;
-
     if (!(await exists(this.out))) {
       logger.debug(`'${this.out}' does not exist, rebuild needed`);
       return true;
@@ -495,8 +488,8 @@ class Target {
     let metafile: esbuild.Metafile;
     try {
       metafile = JSON.parse(metafileData) as esbuild.Metafile;
-    } catch (e) {
-      logger.error(`Failed to parse metafile: ${String(e)}`);
+    } catch (err) {
+      logger.error(`Failed to parse metafile: ${String(err)}`);
       return true;
     }
 
@@ -514,6 +507,9 @@ class Target {
       logger.debug(`Some inputs of ${this.out} were deleted, rebuilding`);
       return true;
     }
+
+    const buildScriptStats = await stat(process.argv[1]);
+    const buildScriptTs = buildScriptStats.mtimeMs;
 
     const stats = await stat(this.out);
     const entryTs = stats.mtimeMs;
@@ -572,7 +568,7 @@ class Target {
     assert(bundleText.includes(expectedSourceMapAnnotation));
     bundleText = bundleText.replace(
       expectedSourceMapAnnotation,
-      "//# sourceMappingURL=" + basename(this.sourceMapPath),
+      () => "//# sourceMappingURL=" + basename(this.sourceMapPath),
     );
     await writeFile(this.out, bundleText);
     if (this.options.executable) {
@@ -665,7 +661,7 @@ async function createEsbuildContext(
       (contents) =>
         contents.replaceAll(
           "let DEFAULT_ADDON;",
-          `let DEFAULT_ADDON = require("${betterSqlite3path}");`,
+          () => `let DEFAULT_ADDON = require("${betterSqlite3path}");`,
         ),
     ),
     // Oclif decides ESM/CJS based on file extension and defaults to CJS
@@ -821,13 +817,12 @@ async function getInputTimestamps(inputs: string[]) {
   );
 }
 
-async function getRawTsconfig(cwd: string, tsconfig?: string) {
+async function getRawTsconfig(cwd: string, tsconfig = "tsconfig.json") {
   // if tsconfig.json extends another config esbuild sometimes doesn't expand it right and
   // some feature may not work as expected (for example configuring `baseUrl: ${configDir}`
   // in base config). If we detect extended config, we use tsc to recursively expand it
   // and feed it to esbuild as raw JSON.
 
-  tsconfig = tsconfig ?? "tsconfig.json";
   // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
   const tsconfigJson = jsoncParser.parse(
     await readFile(join(cwd, tsconfig), "utf8"),

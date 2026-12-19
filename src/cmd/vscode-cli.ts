@@ -242,7 +242,7 @@ class CliApp {
   // eslint-disable-next-line class-methods-use-this -- kept next to the methods that call it
   async getClient(
     instance: opt.InferValue<ElementType<typeof allCommands>>["instance"],
-    file?: string,
+    file = ".",
   ): Promise<IdentifiedClient | MultiClient> {
     if (instance.type === "port") {
       return await IdentifiedClient.connect(instance.port);
@@ -254,7 +254,7 @@ class CliApp {
       case "path":
         return multiClient.findByPath(instance.path, instance.fallback);
       case undefined:
-        return multiClient.findByPath(file ?? ".", instance.fallback);
+        return multiClient.findByPath(file, instance.fallback);
     }
   }
 
@@ -353,7 +353,7 @@ class CliApp {
         : [await this.getClient(instance)];
     const found = clients.flatMap((client) => {
       const resolved = client.resolveWorkspaceFolderPath(folderName, filePath);
-      return resolved === undefined ? [] : [{ client, path: resolved }];
+      return resolved === undefined ? [] : { client, path: resolved };
     });
     check(found.length > 0, `No workspace folder "${folderName}" has file "${filePath}"`);
     if (found.length === 1) return found[0];

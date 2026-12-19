@@ -112,7 +112,7 @@ export class LockFile implements AsyncDisposable {
 
       // lock file already exists, probably locked by another process
 
-      const ownerPid = await LockFile.getOwnerPid(path);
+      const ownerPid = await this.getOwnerPid(path);
       if (ownerPid === undefined) {
         // another process only wrote partial file
         return TryLockStatus.ANOTHER_IN_PROGRESS;
@@ -139,7 +139,7 @@ export class LockFile implements AsyncDisposable {
       await file.close();
     } catch (err) {
       await unlink(path);
-      throw new LockFile.Error(path, `Failed to write PID to lock file`, { cause: err });
+      throw new this.Error(path, `Failed to write PID to lock file`, { cause: err });
     }
     return TryLockStatus.LOCK_SUCCESS;
   }
@@ -164,7 +164,7 @@ export class LockFile implements AsyncDisposable {
     let inProgressStart: number | undefined;
     try {
       for (;;) {
-        const status = await LockFile.tryLockOnce(path, pid);
+        const status = await this.tryLockOnce(path, pid);
         switch (status) {
           case TryLockStatus.LOCK_SUCCESS:
             return; // locked
@@ -189,7 +189,7 @@ export class LockFile implements AsyncDisposable {
               takeoverLocked = false;
               return; // locked
             }
-            await LockFile.lockInternal(takeoverPath, pid, start, options);
+            await this.lockInternal(takeoverPath, pid, start, options);
             takeoverLocked = true;
             // why not immeidately rename and return lock succeeded?
             // because there may be race with another process which also starts takeover a moment
@@ -210,10 +210,7 @@ export class LockFile implements AsyncDisposable {
           options?.timeoutMs !== undefined &&
           elapsedMs >= options.timeoutMs
         )
-          throw new LockFile.Timeout(
-            path,
-            `Timeout of ${options.timeoutMs}ms while waiting for lock`,
-          );
+          throw new this.Timeout(path, `Timeout of ${options.timeoutMs}ms while waiting for lock`);
         // aborted by a termination signal, so that Ctrl-C stops the wait for a lock
         await abortSignalContext.setTimeoutPromise(backoffMs);
         // must add jitter otherwise equal backoff will may lead to race and timeout
@@ -227,12 +224,9 @@ export class LockFile implements AsyncDisposable {
 
   protected static async unlockInternal(path: string, pid: number, options?: { verify?: boolean }) {
     if (options?.verify) {
-      const ownerPid = await LockFile.getOwnerPid(path);
+      const ownerPid = await this.getOwnerPid(path);
       if (ownerPid !== pid)
-        throw new LockFile.Error(
-          path,
-          `File is unexpectedly locked by another process ${ownerPid}`,
-        );
+        throw new this.Error(path, `File is unexpectedly locked by another process ${ownerPid}`);
     }
     await unlink(path);
   }
@@ -246,7 +240,7 @@ export class LockFile implements AsyncDisposable {
   protected static async getOwnerPid(path: string) {
     let contents: string;
     try {
-      contents = await readFile(path, { encoding: "utf-8" });
+      contents = await readFile(path, { encoding: "utf8" });
     } catch (err) {
       if (isErrnoException(err) && err.code === "ENOENT") {
         return undefined;

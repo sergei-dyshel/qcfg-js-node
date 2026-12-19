@@ -147,6 +147,7 @@ function installStackTraceFormatter() {
   // the formatter of any copy maps the files of all copies, so the first one stays
   if (registry.stackHookInstalled) return;
   registry.stackHookInstalled = true;
+  // eslint-disable-next-line unicorn/no-nonstandard-builtin-properties -- Error.prepareStackTrace is the V8 stack trace API
   Error.prepareStackTrace = formatStackTrace;
 }
 
@@ -168,13 +169,13 @@ function formatStackFrame(callSite: NodeJS.CallSite): string {
     const file = callSite.getFileName();
     const line = callSite.getLineNumber();
     const column = callSite.getColumnNumber();
-    if (!file || line === null || column === null) return text;
-    if (!getSourceMapRegistry().mappedFiles.has(file)) return text;
+    if (!file || line === null || column === null || !getSourceMapRegistry().mappedFiles.has(file))
+      return text;
     const position = findOriginalPosition(file, line, column);
     if (!position) return text;
     const generated = `${file}:${line}:${column}`;
     const index = text.lastIndexOf(generated);
-    if (index < 0) return text;
+    if (index === -1) return text;
     const original = `${position.file}:${position.line}:${position.column}`;
     return text.slice(0, index) + original + text.slice(index + generated.length);
   } catch {

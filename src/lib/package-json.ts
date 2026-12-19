@@ -20,10 +20,9 @@ export function packageJsonFindDependency(
 ): [string, DependenciesName] | [undefined, undefined] {
   for (const depsName of DEPENDECIES_NAMES) {
     const deps = pkgJson.content[depsName];
-    if (deps) {
-      const pkgVer = deps[pkgName];
-      if (pkgVer) return [pkgVer, depsName] as const;
-    }
+    if (!deps) continue;
+    const pkgVer = deps[pkgName];
+    if (pkgVer) return [pkgVer, depsName] as const;
   }
   return [undefined, undefined] as const;
 }

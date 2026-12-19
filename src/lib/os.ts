@@ -10,6 +10,7 @@ export async function openUrl(url: string) {
   }
 }
 
+// eslint-disable-next-line unicorn/consistent-compound-words
 export function getUserName() {
   return userInfo().username;
 }

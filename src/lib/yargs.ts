@@ -87,11 +87,12 @@ export function defaultFail(msg: string, err: Error, options?: { verbose?: boole
       showData: options?.verbose,
     });
     if (process.exitCode === undefined) process.exitCode = 1;
+    // eslint-disable-next-line unicorn/no-process-exit -- see the XXX above
     process.exit();
-  } else {
-    process.stderr.write(msg + "\n");
-    process.exit(1);
   }
+  process.stderr.write(msg + "\n");
+  // eslint-disable-next-line unicorn/no-process-exit -- see the XXX above
+  process.exit(1);
 }
 
 /** For use in commands that don't need builder argument */

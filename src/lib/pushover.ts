@@ -210,9 +210,8 @@ export function configured() {
 
 function buildPayload(message: string, options: MessageOptions = {}): Payload {
   const token = options.token ?? config.token;
-  const user = options.user ?? config.user;
-
   if (!token) throw new Error("Pushover application API token is not configured");
+  const user = options.user ?? config.user;
   if (!user) throw new Error("Pushover user or group key is not configured");
 
   return {

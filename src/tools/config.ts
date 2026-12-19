@@ -7,7 +7,7 @@ import { projConfigSpec } from "../lib/proj";
 import { Pushover } from "../lib/pushover-ns";
 import { rsyncConfigSpec } from "../lib/rsync";
 import { sygConfigSpec } from "../lib/syg";
-import { tempDirectoryConfigSpec } from "../lib/tempDirectory";
+import { tempDirectoryConfigSpec } from "../lib/temp-directory";
 import { viewerConfigSpec } from "../lib/viewer";
 
 const allConfigSpec = section({

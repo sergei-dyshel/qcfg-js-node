@@ -77,7 +77,7 @@ export function booleanString(
 
 export function number(options?: CommonArgOptions): Handler<number> {
   return (name, value, defaultOptions) =>
-    value !== undefined ? emitArg(name, value.toString(), { ...options, ...defaultOptions }) : [];
+    value === undefined ? [] : emitArg(name, String(value), { ...options, ...defaultOptions });
 }
 
 export function count(options?: CountOptions): Handler<number> {
@@ -184,7 +184,7 @@ function emitBool(name: string, value?: boolean, options?: BooleanOptions) {
   const prefix = options?.invert ? "no-" : "";
   const val = value ?? options?.default ?? false;
   const emitOnVal = options?.invert ?? false;
-  return val != emitOnVal ? [emitName(name, options, prefix)] : [];
+  return val == emitOnVal ? [] : [emitName(name, options, prefix)];
 }
 
 interface CountOptions {
@@ -197,5 +197,5 @@ function emitCount(name: string, count: number, options?: CountOptions) {
     ? count > 0
       ? ["-" + options.char.repeat(count)]
       : []
-    : Array<string>(count).fill(emitName(name));
+    : Array.from({ length: count }, () => emitName(name));
 }

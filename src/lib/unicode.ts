@@ -102,7 +102,7 @@ export abstract class OffsetMapping {
    */
   protected static assertOffset(offset: number, length: number): void {
     // the message is built only on failure, since conversions run in hot loops
-    if (!(Number.isInteger(offset) && offset >= 0 && offset <= length)) {
+    if (!(Number.isSafeInteger(offset) && offset >= 0 && offset <= length)) {
       fail(`Offset ${offset} is outside 0..${length}`);
     }
   }
@@ -151,7 +151,9 @@ export class OffsetConverter extends OffsetMapping {
 
   protected override nonAsciiToUtf8(utf16Offset: number): number | undefined {
     if (
+      // eslint-disable-next-line unicorn/prefer-code-point -- a surrogate is a single UTF-16 code unit
       isLowSurrogate(this.text.charCodeAt(utf16Offset)) &&
+      // eslint-disable-next-line unicorn/prefer-code-point -- a surrogate is a single UTF-16 code unit
       isHighSurrogate(this.text.charCodeAt(utf16Offset - 1))
     ) {
       return undefined;
@@ -186,6 +188,7 @@ export class OffsetIndex extends OffsetMapping {
   private static readonly CODE_POINT = 2;
 
   /** Regex of one non-ASCII UTF-16 code unit, matched from the position `lastIndex` sets. */
+  // eslint-disable-next-line unicorn/prefer-unicode-code-point-escapes -- the `u` flag would match code points instead of UTF-16 code units
   private static readonly NON_ASCII_RE = /[\u0080-\uFFFF]/g;
 
   /** Array of an index without characters, replaced on the first growth. */
@@ -243,7 +246,10 @@ export class OffsetIndex extends OffsetMapping {
     const { rangeOffset: start, rangeLength, text } = change;
     const end = start + rangeLength;
     assert(
-      Number.isInteger(start) && Number.isInteger(rangeLength) && start >= 0 && rangeLength >= 0,
+      Number.isSafeInteger(start) &&
+        Number.isSafeInteger(rangeLength) &&
+        start >= 0 &&
+        rangeLength >= 0,
       `Range ${start}..${end} is not a range`,
     );
     OffsetMapping.assertOffset(end, this.utf16Count);

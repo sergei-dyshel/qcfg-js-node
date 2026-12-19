@@ -200,11 +200,7 @@ export async function runCommand<S extends Cmd.Schema>(
 
 export function splitOutput(output: string, nullTerminated = false): string[] {
   const lines = output.split(nullTerminated ? "\0" : "\n");
-  assert(
-    lines[lines.length - 1] === "",
-    "Git output is supposed to end with delimiter character",
-    output,
-  );
+  assert(lines.at(-1) === "", "Git output is supposed to end with delimiter character", output);
   lines.pop();
   return lines;
 }

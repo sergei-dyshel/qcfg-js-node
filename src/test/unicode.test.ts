@@ -23,7 +23,7 @@ const BOUNDARIES = [
 ] as const;
 
 /** ASCII units of a random text. */
-const ASCII_UNITS = ["a", "b", " ", "\n", "\u007f"];
+const ASCII_UNITS = ["a", "b", " ", "\n", "\u{7F}"];
 
 /**
  * Non-ASCII units of a random text: 2-byte and 3-byte characters, an emoji, the halves of another.
@@ -31,15 +31,15 @@ const ASCII_UNITS = ["a", "b", " ", "\n", "\u007f"];
  * The halves pair up when they land next to each other and are lone surrogates otherwise.
  */
 const NON_ASCII_UNITS = [
-  "\u0080",
+  "\u{80}",
   "é",
-  "\u07ff",
-  "\u0800",
+  "\u{7FF}",
+  "\u{800}",
   "漢",
-  "\uffff",
+  "\u{FFFF}",
   "😃",
-  "\ud83d",
-  "\ude00",
+  "\u{D83D}",
+  "\u{DE00}",
 ];
 
 void suite("unicode", () => {
@@ -142,8 +142,8 @@ void suite("unicode", () => {
       const index = new OffsetIndex("a😀b");
       // the high surrogate left alone takes the 3 bytes of U+FFFD
       index.applyChange({ rangeOffset: 2, rangeLength: 1, text: "" });
-      assertSameConversions(index, "a\ud83db");
-      index.applyChange({ rangeOffset: 2, rangeLength: 0, text: "\ude00" });
+      assertSameConversions(index, "a\u{D83D}b");
+      index.applyChange({ rangeOffset: 2, rangeLength: 0, text: "\u{DE00}" });
       assertSameConversions(index, "a😀b");
     });
 
@@ -192,8 +192,8 @@ function assertSameConversions(index: OffsetIndex, text: string): void {
 function attempt(convert: () => number): number | string {
   try {
     return convert();
-  } catch (error) {
-    return (error as Error).message;
+  } catch (err) {
+    return (err as Error).message;
   }
 }
 

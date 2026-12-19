@@ -1,6 +1,6 @@
 import { LoggableError } from "@sergei-dyshel/typescript/error";
 import type { UriLike } from "@sergei-dyshel/typescript/uri";
-import { basename } from "path";
+import { basename } from "node:path";
 import { Path } from "./path";
 
 export class GithubRepoParseError extends LoggableError {

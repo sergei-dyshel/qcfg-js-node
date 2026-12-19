@@ -66,7 +66,7 @@ export class ConsoleAppender implements LogAppender {
       // if `out` is given we consider it a fail by default
       const colorMode =
         options?.colorMode ??
-        (this.out ? false : isTTY(options?.allowStdout ? process.stdout : process.stderr));
+        (!this.out && isTTY(options?.allowStdout ? process.stdout : process.stderr));
 
       this.console = new Console({
         stdout: this.out ?? (options?.allowStdout ? StdioContext.stdout : StdioContext.stderr),
@@ -76,8 +76,7 @@ export class ConsoleAppender implements LogAppender {
       });
     }
   }
-  append(logLine: string, args?: unknown[]) {
-    args = args ?? [];
+  append(logLine: string, args: unknown[] = []) {
     this.console.log(logLine, ...args);
   }
 }

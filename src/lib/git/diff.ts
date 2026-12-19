@@ -13,10 +13,9 @@ export namespace NumStat {
   export function sum(files: (FileStat | NumStat | undefined)[]) {
     const sum = { insertions: 0, deletions: 0 };
     for (const file of files) {
-      if (file && (!("binary" in file) || !file.binary)) {
-        sum.insertions += file.insertions;
-        sum.deletions += file.deletions;
-      }
+      if (!file || ("binary" in file && file.binary)) continue;
+      sum.insertions += file.insertions;
+      sum.deletions += file.deletions;
     }
     return sum;
   }
@@ -190,7 +189,7 @@ function parseDiffOutput(origLines: string[]): Result {
     if (line.startsWith(":")) {
       // --raw line, see https://git-scm.com/docs/git-diff#_raw_output_format
       const [srcMode, dstMode, srcBlob, dstBlob, statusScore] = line
-        .substring(1)
+        .slice(1)
         .split(/\s+/, 5 /* limit */);
       // IMPROVE: add the statuses `U` (unmerged) and `X` (unknown) to FileStatus
       const status = statusScore[0] as unknown as FileStatus;
@@ -199,8 +198,9 @@ function parseDiffOutput(origLines: string[]): Result {
       const srcFile = { path: srcPath, mode: srcMode, blob: srcBlob };
       const dstFile = { path: srcPath, mode: dstMode, blob: dstBlob };
       const common = { srcFile, dstFile, stat: { binary: true } as FileStat };
+      // eslint-disable-next-line unicorn/prefer-switch -- a switch would put a break inside the loop
       if (status === FileStatus.COPY || status === FileStatus.RENAME) {
-        const score = Number(statusScore.substring(1));
+        const score = Number(statusScore.slice(1));
         assert(!Number.isNaN(score), "Invalid score");
         const dstPath = lines.shift();
         assertNotNull(dstPath);

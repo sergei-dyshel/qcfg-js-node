@@ -17,13 +17,6 @@ const DEFAULT_GAP = 2;
 /** Column of a table formatted by {@link formatTable}. */
 export type ColumnSpec<T> = (
   | {
-      /** Column title. */
-      header: string;
-
-      /** Function that formats the value of the column for a row. */
-      value: (row: T) => string;
-    }
-  | {
       // one variant per property, so that `formatter` takes the type of the property `value` names
       [K in CellKey<T>]: {
         /** Column title, the property name when not provided. */
@@ -36,6 +29,13 @@ export type ColumnSpec<T> = (
         formatter?: (value: T[K]) => string;
       };
     }[CellKey<T>]
+  | {
+      /** Column title. */
+      header: string;
+
+      /** Function that formats the value of the column for a row. */
+      value: (row: T) => string;
+    }
 ) & {
   /** Width of the column values in terminal columns, used instead of the one auto-sizing computes. */
   width?: number;
@@ -159,6 +159,6 @@ export function formatTable<T>(
     )
       .render()
       // without borders the top border still renders as an empty line, and the last row ends in \n
-      .replace(/^\n+|\n+$/g, "")
+      .replaceAll(/^\n+|\n+$/g, "")
   );
 }

@@ -8,8 +8,8 @@ import { dedent } from "@sergei-dyshel/typescript/string";
 import { canBeUndefined } from "@sergei-dyshel/typescript/types";
 import { zod } from "@sergei-dyshel/typescript/zod";
 import { createSymlink, mkdir, move, rm } from "fs-extra";
-import { appendFile, readFile, readlink, unlink, writeFile } from "fs/promises";
-import { dirname, isAbsolute, join } from "path";
+import { appendFile, readFile, readlink, unlink, writeFile } from "node:fs/promises";
+import { dirname, isAbsolute, join } from "node:path";
 import * as semver from "semver";
 import { getConfig, property, section } from "./config";
 import { exists, isSymbolicLink } from "./filesystem";
@@ -124,12 +124,10 @@ export class Syg {
   }) {
     await this.checkGitDir();
     let sygGitExists = await exists(this.sygGitDir);
-    if (options?.force) {
-      if (sygGitExists) {
-        logger.debug("Removing existing syg git dir");
-        await rm(this.sygGitDir, { recursive: true });
-        sygGitExists = false;
-      }
+    if (sygGitExists && options?.force) {
+      logger.debug("Removing existing syg git dir");
+      await rm(this.sygGitDir, { recursive: true });
+      sygGitExists = false;
     }
     if (sygGitExists) {
       logger.debug("Syg git dir already exists");
@@ -170,10 +168,10 @@ export class Syg {
   ): Promise<Syg.RemoteInfo> {
     directory ??= process.cwd();
     let setDefault = options?.setDefault;
-    if (name in (await this.getRemotes())) {
+    if (Object.hasOwn(await this.getRemotes(), name)) {
       if (!options?.force) throw new Syg.Error(`Remote ${name} already exists`);
       // preserve default flag when removing and adding again
-      setDefault = setDefault ?? (await this.getDefaultRemote()) === name;
+      setDefault ??= (await this.getDefaultRemote()) === name;
       await this.removeRemote(name);
     }
     if (!isAbsolute(directory)) throw new Syg.Error("Remote directory must be absolute path");
@@ -236,7 +234,7 @@ export class Syg {
       return undefined;
     }
     const remoteInfo = this.cachedRemotes[remote] as Syg.RemoteInfo | undefined;
-    if (!options?.notRequired && !remoteInfo) throw new Syg.Error(`Remote ${remote} not found`);
+    if (!remoteInfo && !options?.notRequired) throw new Syg.Error(`Remote ${remote} not found`);
     return remoteInfo;
   }
 
@@ -289,7 +287,7 @@ export class Syg {
       const remoteNames = Object.keys(remotes);
       if (remoteNames.length === 1) remote = remoteNames[0];
     }
-    if (options?.check && !remote) throw new Syg.NoDefaultRemote("Default remote is not set");
+    if (!remote && options?.check) throw new Syg.NoDefaultRemote("Default remote is not set");
     return remote;
   }
 
@@ -302,7 +300,7 @@ export class Syg {
     const remoteNames = normalizeArray(remotes);
     if (remoteNames.length > 0) {
       for (const remote of remoteNames)
-        assert(remote in allRemotes, `Remote ${remote} does not exist`);
+        assert(Object.hasOwn(allRemotes, remote), `Remote ${remote} does not exist`);
       return remoteNames;
     }
     return [await this.getDefaultRemote({ allowOnly: true, check: true })];
@@ -311,11 +309,10 @@ export class Syg {
   private async checkRemote(remote?: string) {
     const allRemotes = await this.getRemotes({ noDefault: true });
     if (remote) {
-      assert(remote in allRemotes, `Remote ${remote} does not exist`);
+      assert(Object.hasOwn(allRemotes, remote), `Remote ${remote} does not exist`);
       return remote;
-    } else {
-      return await this.getDefaultRemote({ allowOnly: true, check: true });
     }
+    return await this.getDefaultRemote({ allowOnly: true, check: true });
   }
 
   async setDefaultRemote(remote: string, options?: { noCheck?: boolean }) {
@@ -380,7 +377,7 @@ export class Syg {
 
     // check if there are staged files
     const diff = await this.sygGit.diffParse(Git.HEAD, { cached: true });
-    if (objectEntries(diff).length !== 0) {
+    if (objectEntries(diff).length > 0) {
       logger.debug("Worktree has changes since the last commit");
       await this.sygGit.commit({
         message: ADD_COMMIT_MSG,
@@ -393,15 +390,14 @@ export class Syg {
       });
       addCommit = await this.sygGit.revParseHead();
     }
-    if (addCommit) {
-      if (
-        (await this.sygGit.revParse("HEAD^{tree}", { check: true })) ===
+    if (
+      addCommit &&
+      (await this.sygGit.revParse("HEAD^{tree}", { check: true })) ===
         (await this.sygGit.revParse("HEAD~1^{tree}", { check: true }))
-      ) {
-        logger.debug("Removing empty add commit");
-        await this.sygGit.reset("HEAD^", { hard: true, quiet: !this.gitVerbose });
-        addCommit = undefined;
-      }
+    ) {
+      logger.debug("Removing empty add commit");
+      await this.sygGit.reset("HEAD^", { hard: true, quiet: !this.gitVerbose });
+      addCommit = undefined;
     }
 
     const expectedRemoteHead = addCommit ?? head;
@@ -414,7 +410,7 @@ export class Syg {
     );
 
     // return true if any of remotes was updated
-    return results.some((updated) => updated);
+    return results.includes(true);
   }
 
   private async internalSync(
@@ -437,7 +433,7 @@ export class Syg {
       cached: true,
       stat: true,
     });
-    if (!options?.forcePush && remoteHead === expectedRemoteHead) {
+    if (remoteHead === expectedRemoteHead && !options?.forcePush) {
       // if there are no changes on top of normal repo head, push anyway
       logger.info("Remote is already up to date, not pushing");
       return false;

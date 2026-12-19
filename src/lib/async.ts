@@ -2,7 +2,7 @@ import { type LockFn, Mutex } from "@sergei-dyshel/typescript";
 import { binarySearchPred } from "@sergei-dyshel/typescript/algo";
 import { assert, fail, LoggableError } from "@sergei-dyshel/typescript/error";
 import type { Awaitable } from "@sergei-dyshel/typescript/types";
-import { clearTimeout, setTimeout } from "timers";
+import { clearTimeout, setTimeout } from "node:timers";
 import { abortSignalContext } from "./abort-signal";
 
 const DEFAULT_RETRY_DELAY_MS = 1000;
@@ -89,9 +89,9 @@ export class AsyncRequestCoalescer<T, R> {
     const values = entries.map((entry) => entry.value);
     try {
       const results = await this.coalese(values);
-      entries.forEach((entry, i) => entry.resolve(results[i]));
+      for (const [i, entry] of entries.entries()) entry.resolve(results[i]);
     } catch (err) {
-      entries.forEach((entry) => entry.reject(err));
+      for (const entry of entries) entry.reject(err);
     }
   }
 }

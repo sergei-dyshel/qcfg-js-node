@@ -10,7 +10,7 @@ import { pathJoin } from "./path";
 import { shlex } from "./shlex";
 import { writeStream } from "./stream";
 import { Subprocess } from "./subprocess-ns";
-import { TempDirectory } from "./tempDirectory";
+import { TempDirectory } from "./temp-directory";
 
 const logger = new ModuleLogger();
 
@@ -62,12 +62,10 @@ export class Output implements AsyncDisposable {
 
   private recreateFileStream() {
     assertNotNull(this.file);
-    if (this.filter) {
-      // will be undefined when called in constructor
-      if (canBeUndefined(this.dstStream)) {
-        this.filter.stdout!.unpipe(this.dstStream);
-        this.dstStream.end();
-      }
+    // will be undefined when called in constructor
+    if (this.filter && canBeUndefined(this.dstStream)) {
+      this.filter.stdout!.unpipe(this.dstStream);
+      this.dstStream.end();
     }
     this.dstStream = this.file.createWriteStream({
       // does seek(0) on fd
@@ -83,11 +81,10 @@ export class Output implements AsyncDisposable {
 
   /** Should be called on first output to stream */
   private start() {
-    if (this.firstWrite && (this.startViewerOnFirstWrite ?? true)) {
-      this.firstWrite = false;
-      if (this.viewer && this.filePath) {
-        this.runViewer();
-      }
+    if (!this.firstWrite || !(this.startViewerOnFirstWrite ?? true)) return;
+    this.firstWrite = false;
+    if (this.viewer && this.filePath) {
+      this.runViewer();
     }
   }
 

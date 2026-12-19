@@ -36,6 +36,7 @@ const STDOUT_FILE = "stdout.txt";
 const STDERR_FILE = "stderr.txt";
 
 /** Shell snippet writing `size` copies of `byte` to fd 1. */
+// eslint-disable-next-line unicorn/no-unnecessary-parameters -- each call states the size next to the byte
 function repeatByte(byte: string, size: number) {
   return `head -c ${size} /dev/zero | tr '\\0' '${byte}'`;
 }
@@ -58,13 +59,14 @@ function assertFilledWith(buffer: Buffer | undefined, byte: string, size: number
 }
 
 /** Assert that the file at `path` is exactly `size` copies of `byte`. */
+// eslint-disable-next-line unicorn/no-unnecessary-parameters -- each call states the size next to the byte
 async function assertFileFilledWith(path: string, byte: string, size: number) {
   assertFilledWith(await readFile(path), byte, size);
 }
 
 /** Assert that the file at `path` has exactly the given text contents. */
 async function assertFile(path: string, contents: string) {
-  assertDeepEqual(await readFile(path, "utf-8"), contents);
+  assertDeepEqual(await readFile(path, "utf8"), contents);
 }
 
 void suite("subprocess", () => {

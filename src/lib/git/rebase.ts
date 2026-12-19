@@ -264,10 +264,9 @@ export async function rebaseRewordRange(
         );
         result.push({ ...instr, command: Command.REWORD });
         editCommitMessages.push((message) => editMessage(stripTrailingComments(message)));
-        if (hashMatches(instr.hash, tip)) {
-          tipFound = true;
-          result.push({ command: Command.BREAK });
-        }
+        if (!hashMatches(instr.hash, tip)) continue;
+        tipFound = true;
+        result.push({ command: Command.BREAK });
       }
       assert(tipFound, "Tip commit not found in rebase instructions", tip);
       return result;

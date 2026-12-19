@@ -1,4 +1,4 @@
-import { PassThrough } from "stream";
+import { PassThrough } from "node:stream";
 
 export async function withCaptureStdout(fn: () => unknown): Promise<string> {
   const stdoutPassthrough = new PassThrough();

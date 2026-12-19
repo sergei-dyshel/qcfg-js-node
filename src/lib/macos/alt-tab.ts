@@ -46,6 +46,6 @@ export namespace AltTab {
   }
 
   export async function focusWindow(windowId: number) {
-    await runAltTab(`--focus=${windowId.toString()}`);
+    await runAltTab(`--focus=${String(windowId)}`);
   }
 }

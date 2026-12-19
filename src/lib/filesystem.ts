@@ -120,12 +120,12 @@ export async function isSymbolicLink(path: string) {
 }
 
 export async function readJson<T>(path: string) {
-  return JSON.parse(await readFile(path, "utf-8")) as T;
+  return JSON.parse(await readFile(path, "utf8")) as T;
 }
 
 /** Read a file and parse it as JSON-with-comments (JSONC). */
 export async function readJsonc<T>(path: string, options?: ParseJsoncOptions) {
-  return parseJsonc(await readFile(path, "utf-8"), options) as T;
+  return parseJsonc(await readFile(path, "utf8"), options) as T;
 }
 
 export async function writeJson(
@@ -265,5 +265,5 @@ export async function sortByMtime(paths: string[]) {
   const withMtime = await Promise.all(
     paths.map(async (path) => ({ path, mtime: (await stat(path)).mtimeMs })),
   );
-  return withMtime.sort((a, b) => a.mtime - b.mtime).map((entry) => entry.path);
+  return withMtime.toSorted((a, b) => a.mtime - b.mtime).map((entry) => entry.path);
 }

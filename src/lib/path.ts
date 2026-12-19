@@ -1,7 +1,7 @@
 import { split as splitString } from "@sergei-dyshel/typescript/string";
 import { homedir } from "node:os";
 import * as p from "node:path";
-import { default as which } from "which";
+import which from "which";
 
 export { which };
 
@@ -24,7 +24,7 @@ export class Path {
   }
 
   static getString(path: Path | string) {
-    return path instanceof Path ? path.path : path;
+    return path instanceof this ? path.path : path;
   }
 
   splitAll() {
@@ -63,7 +63,7 @@ export function absPath(path: string) {
 }
 
 export function relPath(from: string, to?: string) {
-  to = to ?? process.cwd();
+  to ??= process.cwd();
   return p.relative(from, to);
 }
 
@@ -84,7 +84,7 @@ export function isValidFileName(name: string) {
  * Taken from {@link https://github.com/sindresorhus/untildify/blob/main/index.js}
  */
 export function untildify(path: string) {
-  return path.replace(/^~(?=$|\/|\\)/, homedir());
+  return path.replace(/^~(?=$|\/|\\)/, () => homedir());
 }
 
 /**
@@ -95,7 +95,7 @@ export function untildify(path: string) {
 export function tildify(path: string) {
   const normPath = p.normalize(path) + p.sep;
   const homeDir = homedir();
-  return (
-    normPath.startsWith(homeDir) ? normPath.replace(homeDir + p.sep, `~${p.sep}`) : normPath
-  ).slice(0, -1);
+  if (!normPath.startsWith(homeDir)) return normPath.slice(0, -1);
+  // eslint-disable-next-line unicorn/no-unsafe-string-replacement -- the replacement is `~` and a path separator
+  return normPath.replace(homeDir + p.sep, `~${p.sep}`).slice(0, -1);
 }

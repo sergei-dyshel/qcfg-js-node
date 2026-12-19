@@ -108,7 +108,7 @@ function createNamedHistogram(name: string) {
   // an arrow function passed inline has an empty name, and a second registration of a name would
   // replace the histogram of the first, so either would lose calls from the dump
   assert(name !== "", "A timed function must be named");
-  assert(!(name in histograms), `A histogram named "${name}" already exists`);
+  assert(!Object.hasOwn(histograms, name), `A histogram named "${name}" already exists`);
   const histogram = createHistogram();
   histograms[name] = histogram;
   return histogram;

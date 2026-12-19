@@ -141,7 +141,7 @@ export function inputEdit(index: OffsetIndex, change: DocumentChange): InputEdit
     startPosition: { row: range.start.line, column: startColumn },
     oldEndPosition: { row: range.end.line, column: oldEndColumn },
     newEndPosition:
-      lastNewline < 0
+      lastNewline === -1
         ? { row: range.start.line, column: startColumn + textBytes }
         : {
             row: range.start.line + newlines,

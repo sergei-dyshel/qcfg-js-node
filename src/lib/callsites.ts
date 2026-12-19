@@ -76,10 +76,11 @@ declare global {
  * Implementation borrowed from https://github.com/sindresorhus/callsites/blob/main/index.js.
  */
 function getCallsites() {
-  // eslint-disable-next-line @typescript-eslint/unbound-method
+  // eslint-disable-next-line @typescript-eslint/unbound-method, unicorn/no-nonstandard-builtin-properties -- Error.prepareStackTrace is the V8 stack trace API
   const _prepareStackTrace = Error.prepareStackTrace;
   try {
     let result: NodeJS.CallSite[] = [];
+    // eslint-disable-next-line unicorn/no-nonstandard-builtin-properties -- Error.prepareStackTrace is the V8 stack trace API
     Error.prepareStackTrace = (_, callSites) => {
       // top callsite will be for inside this function
       const callSitesWithoutCurrent = callSites.slice(1);
@@ -87,10 +88,11 @@ function getCallsites() {
       return callSitesWithoutCurrent;
     };
 
-    // eslint-disable-next-line @typescript-eslint/no-meaningless-void-operator -- the read runs prepareStackTrace, and a bare read fails no-unused-expressions
+    // eslint-disable-next-line @typescript-eslint/no-meaningless-void-operator, unicorn/error-message -- the read runs prepareStackTrace, and a bare read fails no-unused-expressions
     void new Error().stack;
     return result;
   } finally {
+    // eslint-disable-next-line unicorn/no-nonstandard-builtin-properties -- Error.prepareStackTrace is the V8 stack trace API
     Error.prepareStackTrace = _prepareStackTrace;
   }
 }
@@ -123,6 +125,7 @@ export class CallSite {
 
   get function() {
     const str = this.callsite.toString();
+    // eslint-disable-next-line unicorn/prefer-string-slice -- `slice` would take the end -1 of a leading `(` as an offset from the end
     if (str.includes("(")) return str.substring(0, str.indexOf("(") - 1);
     return CallSite.ANONYMOUS;
   }

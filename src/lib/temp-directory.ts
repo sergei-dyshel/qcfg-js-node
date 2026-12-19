@@ -42,7 +42,7 @@ export class TempDirectory implements AsyncDisposable {
   }
 
   static async with<T>(fn: (path: string) => Awaitable<T>, options?: TempDirectoryOptions) {
-    await using tempDir = await TempDirectory.create(options);
+    await using tempDir = await this.create(options);
     return await fn(tempDir.name);
   }
 

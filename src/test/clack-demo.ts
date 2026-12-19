@@ -16,7 +16,7 @@ const demos: Clack.Option<Demo>[] = [
         await Clack.text({
           message: "What is your name?",
           placeholder: "John Doe",
-          validate: (value) => ((value ?? "").length < 2 ? "At least 2 characters" : undefined),
+          validate: (value = "") => (value.length < 2 ? "At least 2 characters" : undefined),
         }),
       ),
   },
@@ -38,7 +38,7 @@ const demos: Clack.Option<Demo>[] = [
       report(
         await Clack.password({
           message: "Enter a password",
-          validate: (value) => ((value ?? "").length < 4 ? "At least 4 characters" : undefined),
+          validate: (value = "") => (value.length < 4 ? "At least 4 characters" : undefined),
         }),
       ),
   },

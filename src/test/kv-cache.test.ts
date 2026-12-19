@@ -91,12 +91,12 @@ for (const backend of backends) {
         await cache.write("c", new Uint8Array([3]));
         assert(await cache.has("a"));
         assert(!(await cache.has("nonexistent-key")));
-        assertDeepEqual((await cache.keys()).sort(), ["a", "b", "c"]);
+        assertDeepEqual((await cache.keys()).toSorted(), ["a", "b", "c"]);
 
         assert(await cache.delete("b"));
         assert(!(await cache.delete("b")));
         assert(!(await cache.has("b")));
-        assertDeepEqual((await cache.keys()).sort(), ["a", "c"]);
+        assertDeepEqual((await cache.keys()).toSorted(), ["a", "c"]);
 
         assertDeepEqual(await cache.clear(), 2);
         assertDeepEqual(await cache.keys(), []);
@@ -116,7 +116,7 @@ for (const backend of backends) {
         await cache.write("newer", new Uint8Array([3]), { time: new Date(2026, 9, 1) });
 
         assertDeepEqual(await cache.clear(cutoff), 1);
-        assertDeepEqual((await cache.keys()).sort(), ["at-cutoff", "newer"]);
+        assertDeepEqual((await cache.keys()).toSorted(), ["at-cutoff", "newer"]);
         assert(!(await cache.has("older")));
       }),
     );

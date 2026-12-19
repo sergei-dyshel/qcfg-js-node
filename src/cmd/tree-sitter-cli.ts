@@ -274,7 +274,7 @@ async function runCommand(options: Options) {
     case "parse": {
       const language = Language.get(languageOf(options));
       language.load();
-      const tree = language.parse(await readFile(options.file, "utf-8"), {
+      const tree = language.parse(await readFile(options.file, "utf8"), {
         timeoutMillis: options.timeout,
       });
       const root = tree.rootNode();
@@ -289,7 +289,7 @@ async function runCommand(options: Options) {
         (extraction) => options.all || options[extraction],
         options.timeout,
       );
-      const result = processSource(await readFile(options.file, "utf-8"), config);
+      const result = processSource(await readFile(options.file, "utf8"), config);
       // a disabled extraction is an empty array in the result, so print only the enabled ones
       const output: Record<string, unknown> = {
         language: result.language,
@@ -304,6 +304,7 @@ async function runCommand(options: Options) {
         "symbols",
         "diagnostics",
       ] as const)
+        // eslint-disable-next-line unicorn/no-computed-property-existence-check -- tests the value of a flag, not whether it exists
         if (config[name]) output[name] = result[name];
       if (config.dataExtraction) output["data"] = result.data;
       printLine(JSON.stringify(output, undefined, 2));
@@ -383,7 +384,7 @@ async function walk(options: opt.InferValue<typeof walkCmd>) {
         skipped++;
         continue;
       }
-      const text = await readFile(file, "utf-8");
+      const text = await readFile(file, "utf8");
       try {
         if (processing) processSource(text, processConfig(name, extracted));
         else language.parse(text);
@@ -405,7 +406,7 @@ async function walk(options: opt.InferValue<typeof walkCmd>) {
   );
   const rows = [...counts]
     .map(([language, files]) => ({ language, files }))
-    .sort((a, b) => b.files - a.files);
+    .toSorted((a, b) => b.files - a.files);
   printLine(formatTable(rows, ["language", "files"]));
 }
 

@@ -12,7 +12,7 @@
 
 import { assert } from "@sergei-dyshel/typescript/error";
 import { suite, test } from "@sergei-dyshel/typescript/testing";
-import { writeFile } from "fs/promises";
+import { writeFile } from "node:fs/promises";
 import { Ssh } from "../lib";
 import { testInTempDir, verifyFile } from "../lib/testing";
 

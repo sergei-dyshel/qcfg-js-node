@@ -4,7 +4,7 @@ import { assert, assertDeepEqual, assertThrows } from "@sergei-dyshel/typescript
 import { suite, test } from "@sergei-dyshel/typescript/testing";
 import type { Arrayable, AssertTrue, Awaitable, Equals } from "@sergei-dyshel/typescript/types";
 import { zod } from "@sergei-dyshel/typescript/zod";
-import { mkdir, writeFile } from "fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path/posix";
 import {
   ConfigData,

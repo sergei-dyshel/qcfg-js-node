@@ -59,7 +59,7 @@ async function runMulti(args: Options) {
   args.processes = 1;
   await writeFile(CONFIG, JSON.stringify(args));
 
-  await mapAsync(Array.from(Iterator.range(nrProcesses)), (i) =>
+  await mapAsync([...Iterator.range(nrProcesses)], (i) =>
     StdioContext.runWithPrefix(`worker${i}\t`, () => runWorker(args)),
   );
 }

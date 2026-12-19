@@ -100,9 +100,9 @@ export function parseTimestamp(
           60) *
       60;
 
-    return start
-      ? new Date(start.getTime() + totalDuration * 1000)
-      : new Date(now.getTime() - totalDuration * 1000);
+    return new Date(
+      start ? start.getTime() + totalDuration * 1000 : now.getTime() - totalDuration * 1000,
+    );
   }
   assertNotNull(match, `Invalid timestamp format: ${ts}`);
 

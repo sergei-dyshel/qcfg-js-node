@@ -1,5 +1,5 @@
 import { Builtins, Cli, Command, Option } from "clipanion";
-import { basename } from "path";
+import { basename } from "node:path";
 import * as t from "typanion";
 
 class MyCommand extends Command {

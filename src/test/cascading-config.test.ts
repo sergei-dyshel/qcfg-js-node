@@ -33,9 +33,6 @@ interface Config {
   limits?: { min?: number; max?: number };
 }
 
-/** Union configuration type whose second member declares a reserved key. */
-type UnionConfig = { name?: string } | { inherits?: string };
-
 // `resolve` passes its arrays of rules and templates without type arguments
 void 0 as AssertTrue<Equals<ReturnType<typeof resolve>, Config>>;
 
@@ -146,7 +143,11 @@ void suite("cascading-config", () => {
           { match: "x", name: "d" },
         ],
         {},
-        { onMatch: (rule, index) => calls.push([index, rule.name]) },
+        {
+          onMatch: (rule, index) => {
+            calls.push([index, rule.name]);
+          },
+        },
       );
       assertDeepEqual(calls, [
         [0, "a"],
@@ -199,6 +200,8 @@ void suite("cascading-config", () => {
     });
 
     void test("a configuration type is checked against the reserved keys", () => {
+      /** Union configuration type whose second member declares a reserved key. */
+      type UnionConfig = { name?: string } | { inherits?: string };
       // @ts-expect-error a configuration type that declares a reserved key
       resolveConfig([] as Rule<string, { match?: string }>[], {}, () => true);
       // @ts-expect-error a member of a union configuration type that declares a reserved key

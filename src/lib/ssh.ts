@@ -233,12 +233,12 @@ const sshSchema = Cmd.schema({
 function configValueToString(val: unknown) {
   if (typeof val === "boolean") return val ? "yes" : "no";
   if (typeof val === "string") return val;
-  if (typeof val === "number") return val.toString();
+  if (typeof val === "number") return String(val);
   fail(`Unsupported SSH config value type: ${typeof val}`, val);
 }
 
-function sshConfigToParams(config?: Config) {
-  return Object.entries(config ?? {}).flatMap(([key, value]) => [
+function sshConfigToParams(config: Config = {}) {
+  return Object.entries(config).flatMap(([key, value]) => [
     "-o",
     `${key}=${configValueToString(value)}`,
   ]);
