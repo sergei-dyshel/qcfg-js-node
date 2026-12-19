@@ -1,2 +1,4 @@
 /vscode.proposed.*.d.ts
 /.mypy_cache
+# Verbatim upstream doc snapshots, regenerated from source rather than formatted.
+/docs/*-official.md
