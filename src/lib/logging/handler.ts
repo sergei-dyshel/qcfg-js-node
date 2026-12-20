@@ -39,9 +39,12 @@ export abstract class BaseLogHandler implements LogHandlerType {
 export interface FileLogHandlerOptions extends BaseLogHandlerOptions {
   formatter?: LogFormatterOptions;
   inspectOptions?: InspectOptions;
+
+  /** Whether to empty the file first instead of appending to it. */
+  truncate?: boolean;
 }
 
-export interface LogHandlerOptions extends FileLogHandlerOptions {
+export interface LogHandlerOptions extends Omit<FileLogHandlerOptions, "truncate"> {
   dropArgs?: boolean;
   appenders?: LogAppender[];
 }
@@ -72,14 +75,15 @@ export class FileLogHandler extends LogHandler {
   }
 
   /**
-   * Open `filename` for append (creating parent directories as needed) and return a handler writing
-   * to it.
+   * Open `filename` for append, or truncated with {@link FileLogHandlerOptions.truncate} (creating
+   * parent directories as needed), and return a handler writing to it.
    */
   static async create(filename: string, options?: FileLogHandlerOptions) {
+    const { truncate, ...handlerOptions } = options ?? {};
     await mkdir(dirname(filename), { recursive: true });
-    const filehandle = await open(filename, "a");
+    const filehandle = await open(filename, truncate ? "w" : "a");
     return new FileLogHandler({
-      ...options,
+      ...handlerOptions,
       appenders: [new ConsoleAppender({ filehandle, inspectOptions: options?.inspectOptions })],
     });
   }
