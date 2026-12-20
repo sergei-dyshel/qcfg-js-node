@@ -556,6 +556,9 @@ async function showNotification(
   return clicked;
 }
 
+/**
+ * Register the log handler for the log file or stderr and report whether it logs to stderr.
+ */
 async function configureLogging(options: Options) {
   let logFile =
     options.logFile === "-"

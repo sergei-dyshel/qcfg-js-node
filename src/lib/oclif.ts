@@ -265,6 +265,9 @@ export abstract class BaseCommand extends Command {
     await this.parseWithCase(this.ctor.strict);
   }
 
+  /**
+   * Parse flags and args by their kebab-case names and store the results under camelCase names.
+   */
   private async parseWithCase(strict: boolean, fullArgv?: string[]) {
     const toKebabCase = (key: string) => kebabCase(key);
     const toCamelCase = (key: string) => camelCase(key);

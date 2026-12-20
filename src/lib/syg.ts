@@ -118,6 +118,9 @@ export class Syg {
     return syg;
   }
 
+  /**
+   * Initialize the syg git dir in the root, reusing an existing one unless `force` is set.
+   */
   async init(options?: {
     /** Force initialize (if init = true) */
     force?: boolean;
@@ -413,6 +416,9 @@ export class Syg {
     return results.includes(true);
   }
 
+  /**
+   * Push the syg branch to the remote, reset its work tree and report whether it was updated.
+   */
   private async internalSync(
     remote: string,
     expectedRemoteHead: string,
@@ -477,6 +483,10 @@ export class Syg {
     }
     return ignoredAny;
   }
+
+  /**
+   * Run rsync from the work tree to each remote, or from the remote when `download` is set.
+   */
   async rsync(
     options?: Pick<
       RsyncOptions,

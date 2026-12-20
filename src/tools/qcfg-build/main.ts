@@ -473,6 +473,9 @@ class Target {
     return this.outNoExt + ".metafile.json";
   }
 
+  /**
+   * Report whether this target's bundle is missing or out of date and needs a rebuild.
+   */
   async shouldRebuild() {
     if (!(await exists(this.out))) {
       logger.debug(`'${this.out}' does not exist, rebuild needed`);
@@ -554,6 +557,9 @@ class Target {
     );
   }
 
+  /**
+   * Write the bundle, its source map and the metafile to this target's output paths.
+   */
   async write(
     metafile: esbuild.Metafile,
     bundle: esbuild.OutputFile,
@@ -614,6 +620,9 @@ function getRunNodeArgs(_options: { vscodeMock: boolean }) {
   return nodeArgs;
 }
 
+/**
+ * Create the esbuild context that bundles the targets and writes their outputs.
+ */
 async function createEsbuildContext(
   targets: Target[],
   options: {

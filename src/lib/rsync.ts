@@ -146,6 +146,9 @@ const defaultRunOptions: Subprocess.RunOptions = {
   check: true,
 };
 
+/**
+ * Run rsync with the flags built from the options, followed by the given arguments.
+ */
 export async function rsync(args: string[], options?: RsyncOptions) {
   const files = normalizeArray(options?.files);
   await using stack = new AsyncDisposableStack();

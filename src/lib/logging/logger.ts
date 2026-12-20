@@ -87,6 +87,9 @@ export class Logger {
     this.logWithLevel(LogLevel.FATAL, message, args);
   }
 
+  /**
+   * Log the error with its stack trace, followed by its chain of causes.
+   */
   logError(error: unknown, options?: ErrorFormatOptions) {
     let msg = (options?.prefix ?? "") + formatError(error, options);
     if (!options?.hideStack && error instanceof Error && error.stack) {

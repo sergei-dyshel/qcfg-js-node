@@ -130,6 +130,9 @@ export class Output implements AsyncDisposable {
     }
   }
 
+  /**
+   * Create an output to stdout or to a file chosen from the options, through the filter if given.
+   */
   static async create(options: {
     /**
      * Output filename parameter as passed to CLI flags. Special value "-" forces output to stdout.

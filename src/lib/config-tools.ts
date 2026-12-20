@@ -2,6 +2,9 @@ import { createWriteStream } from "node:fs";
 import { generateConfigJsonSchema, generateCurrentConfig, type Section } from "./config";
 import { Yargs } from "./yargs-ns";
 
+/**
+ * Run a CLI that generates the JSON schema of the config spec or dumps the current configuration.
+ */
 export async function runConfigTool(spec: Section, initFn: () => Promise<void>) {
   const yargs = Yargs.create()
     .command(

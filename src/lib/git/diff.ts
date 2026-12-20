@@ -170,6 +170,9 @@ export async function parse(
   }
 }
 
+/**
+ * Parse the output lines of `git diff --raw --numstat` into entries with stats, keyed by path.
+ */
 function parseDiffOutput(origLines: string[]): Result {
   // make a copy so that original array stays intact in log
   const lines = [...origLines];
