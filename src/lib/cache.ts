@@ -35,7 +35,10 @@ export class GlobalCache<S extends KVCache = KVCache> {
     readonly store: S,
   ) {}
 
-  protected async get<V>(key: string): Promise<KVCache.Entry<V> | undefined> {
+  /**
+   * Get the cached value of the key, or `undefined` if it has none or the cache is bypassed.
+   */
+  async get<V>(key: string): Promise<KVCache.Entry<V> | undefined> {
     if (this.bypass) return undefined;
     try {
       const result = await this.store.read(key);
