@@ -9,15 +9,20 @@
  */
 
 import { assert, LoggableError } from "@sergei-dyshel/typescript/error";
-import type {
-  InputEdit,
-  Node as PackNode,
-  Tree as PackTree,
-  Parser,
-  Point,
-  ProcessConfig,
+import type { InputEdit, Parser, Point, ProcessConfig } from "@xberg-io/tree-sitter-language-pack";
+import {
+  cacheDir,
+  cleanCache,
+  detectLanguageFromPath,
+  download,
+  downloadAll,
+  downloadedLanguages,
+  getParser,
+  manifestLanguages,
+  Node,
+  process as packProcess,
+  Tree,
 } from "@xberg-io/tree-sitter-language-pack";
-import pack from "@xberg-io/tree-sitter-language-pack";
 import { ModuleLogger } from "./logging";
 import { perfTimerify, perfTimerifyMethod } from "./performance";
 import type { OffsetIndex, TextChange } from "./unicode";
@@ -25,8 +30,17 @@ import type { OffsetIndex, TextChange } from "./unicode";
 const DEFAULT_PARSE_TIMEOUT_MS = 5000;
 
 export type { Point, ProcessConfig };
-export type Node = PackNode;
-export type Tree = PackTree;
+export {
+  cacheDir,
+  cleanCache,
+  detectLanguageFromPath,
+  download,
+  downloadAll,
+  downloadedLanguages,
+  manifestLanguages,
+  Node,
+  Tree,
+};
 
 /** Change of a text with its range also in lines and UTF-16 characters, as VSCode reports it. */
 export interface DocumentChange extends TextChange {
@@ -37,23 +51,12 @@ export interface DocumentChange extends TextChange {
   };
 }
 
-export const Node = pack.Node;
-export const Tree = pack.Tree;
-export const {
-  cacheDir,
-  cleanCache,
-  detectLanguageFromPath,
-  download,
-  downloadAll,
-  downloadedLanguages,
-  manifestLanguages,
-} = pack;
 /** Parse the source and extract the file intelligence the config asks for, e.g. its imports. */
 export const processSource = perfTimerify(function processSource(
   source: string,
   config?: ProcessConfig,
 ) {
-  return pack.process(source, config);
+  return packProcess(source, config);
 });
 
 /**
@@ -190,7 +193,7 @@ export class Language {
     const start = Date.now();
     try {
       // OPTIMIZE: the download blocks the thread, run it in a worker thread
-      this.parser = pack.getParser(this.name);
+      this.parser = getParser(this.name);
     } catch (err) {
       this.error = new Error(`Loading tree-sitter language "${this.name}" failed`, {
         cause: err,

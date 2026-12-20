@@ -15,6 +15,7 @@
  *   count value: -1` when it is left- or right-aligned with the default padding.
  */
 
+// eslint-disable-next-line import-x/no-named-as-default -- the ESM build exports only `default`
 import Table, { type FormatterContext } from "tty-table";
 import { bright, underline } from "../lib/ansi-color";
 

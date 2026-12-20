@@ -6,6 +6,7 @@ import { arraySum } from "@sergei-dyshel/typescript/array";
 import stringWidth from "string-width";
 // DEP: `tty-table` types declare a named `Table` export, but its ESM build exports only `default`,
 // so the factory must be imported as the default export
+// eslint-disable-next-line import-x/no-named-as-default -- see the DEP comment above
 import Table, { type CellValue, type Header } from "tty-table";
 
 /** Name of a row property, which is also the default column title. */
