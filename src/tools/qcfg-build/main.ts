@@ -592,6 +592,23 @@ class Target {
   }
 }
 
+/** Imports that esbuild leaves out of every bundle, so that they are resolved at runtime. */
+const EXTERNAL_MODULES = [
+  // do not create copies of *.node files in dist
+  "*.node",
+  // bindings does not support ESM and it not convertable
+  "bindings",
+  // any modules that are used by tools only can be made external
+  "esbuild",
+  // required but not used by `http-cookie-agent` used by `NodeJS-midway`
+  "deasync",
+  // oclif inflates bundle by 10MB of typescript, which it doesn't use
+  "typescript",
+  // es-git binary modules are not necessary as es-git will try to
+  // import *.node files directly
+  "es-git-*",
+];
+
 function getRunNodeArgs(_options: { vscodeMock: boolean }) {
   const nodeArgs = ["--enable-source-maps", "--no-deprecation"];
   return nodeArgs;
@@ -624,27 +641,59 @@ async function createEsbuildContext(
   const dynamicRequire =
     "import { createRequire } from 'module'; const require = createRequire(import.meta.url)";
 
-  const external = [
-    // do not create copies of *.node files in dist
-    "*.node",
-    // bindings does not support ESM and it not convertable
-    "bindings",
-    // any modules that are used by tools only can be made external
-    "esbuild",
-    // required but not used by `http-cookie-agent` used by `NodeJS-midway`
-    "deasync",
-    // oclif inflates bundle by 10MB of typescript, which it doesn't use
-    "typescript",
-    // es-git binary modules are not necessary as es-git will try to
-    // import *.node files directly
-    "es-git-*",
-  ];
-
   const tsconfigRaw = await getRawTsconfig(options.cwd, options.tsconfig);
   const tsconfig = tsconfigRaw ? undefined : options.tsconfig;
 
-  if (options.vscodeExt || options.vscodeMock) external.push("vscode");
+  const external =
+    options.vscodeExt || options.vscodeMock ? [...EXTERNAL_MODULES, "vscode"] : EXTERNAL_MODULES;
 
+  const esbuildOptions: esbuild.BuildOptions = {
+    absWorkingDir: options.cwd,
+    entryPoints: targets.map((t) => t.entrypoint),
+    write: false,
+    // files are not realy written there
+    outdir: OUT_DIR,
+    outbase: SRC_DIR,
+    entryNames: "[dir]/[name]",
+    banner: {
+      js: options.vscodeExt ? dynamicRequire : nodeShebang + "\n" + dynamicRequire,
+    },
+    bundle: true,
+    format: "esm",
+    platform: "node",
+    target: "node24",
+    /**
+     * Keep `using` declarations native: esbuild lowers them into helper functions for every Node
+     * before 25, because Node 24's V8 rejects a bound function as `[Symbol.dispose]` with
+     * `TypeError: Symbol(Symbol.dispose) is not a function`. No disposable here binds one.
+     */
+    supported: { using: true },
+    // inline sourcemaps do not work well with remote debugging
+    sourcemap: "linked",
+    // the sources are not embedded, so a map is about 3 times smaller and faster to load
+    sourcesContent: false,
+    // needed for json-parser, see https://github.com/microsoft/node-jsonc-parser/issues/57#issuecomment-1634726605
+    mainFields: ["module", "main"],
+    external,
+    tsconfig,
+    tsconfigRaw,
+    // preserve function and classes names so not to break reflection
+    keepNames: true,
+    metafile: true,
+    minify: options.analyze,
+    lineLimit: 100,
+    color: true,
+    logLevel: options.verbose ? "verbose" : "warning",
+    plugins: [...createEsbuildModulePlugins(options), createEsbuildOutputPlugin(targets, options)],
+  };
+
+  return esbuild.context(esbuildOptions);
+}
+
+/**
+ * Create the plugins that change how esbuild resolves and loads modules.
+ */
+function createEsbuildModulePlugins(options: { vscodeMock: boolean }) {
   const betterSqlite3path = pathJoin(
     dirname(resolvePackagePath("better-sqlite3", process.cwd())!),
     "build",
@@ -686,100 +735,73 @@ async function createEsbuildContext(
     });
   }
 
-  const esbuildOptions: esbuild.BuildOptions = {
-    absWorkingDir: options.cwd,
-    entryPoints: targets.map((t) => t.entrypoint),
-    write: false,
-    // files are not realy written there
-    outdir: OUT_DIR,
-    outbase: SRC_DIR,
-    entryNames: "[dir]/[name]",
-    banner: {
-      js: options.vscodeExt ? dynamicRequire : nodeShebang + "\n" + dynamicRequire,
+  return plugins;
+}
+
+/**
+ * Create the plugin that writes the outputs of every build and runs the post-build steps.
+ */
+function createEsbuildOutputPlugin(
+  targets: Target[],
+  options: {
+    cwd: string;
+    analyze: boolean;
+    watch?: boolean;
+    watchRun?: string;
+    rebuildLogLevel: LogLevel;
+  },
+): esbuild.Plugin {
+  return {
+    name: "qcfg-build",
+    setup: (build) => {
+      build.onStart(() => {
+        if (options.watch) logger.warn("build started");
+      });
+      build.onEnd(async (result) => {
+        if (result.errors.length > 0) {
+          if (options.watch) logger.error("Build finished with errors");
+          return;
+        }
+        if (options.watch) logger.warn("build finished");
+        assertNotNull(result.metafile);
+        assert(
+          result.outputFiles!.length === targets.length * 2,
+          "Unexpected number of output files (should be bundled file and source map for each entrypoing)",
+        );
+        await mapAsync(targets, (target, i) =>
+          target.write(
+            result.metafile!,
+            result.outputFiles![2 * i + 1],
+            result.outputFiles![2 * i],
+            options.rebuildLogLevel,
+          ),
+        );
+        // in turn, so that a binary copied for one target is up to date for the next in its dir
+        for (const target of targets)
+          await copyNapiModules(await target.napiModules(result.metafile), dirname(target.out));
+
+        if (options.analyze) {
+          const analysis = await esbuild.analyzeMetafile(result.metafile, { color: true });
+          logger.warn("Analysis results", analysis);
+        }
+
+        if (options.watchRun) {
+          for (const target of targets) {
+            // without the dollar sign, since the shell expands `${out}` in a double-quoted
+            // `--run` argument and a vscode-qcfg task, which expands its command as a JS
+            // template literal, fails on it
+            const cmd = expandTemplate(
+              options.watchRun,
+              { out: target.out, sourceMap: target.sourceMapPath },
+              { throwWhenNotExist: true, dollar: false },
+            );
+            logger.info(`Running: ${cmd}`);
+            await Subprocess.run(cmd, { shell: true, cwd: options.cwd });
+          }
+        }
+      });
     },
-    bundle: true,
-    format: "esm",
-    platform: "node",
-    target: "node24",
-    /**
-     * Keep `using` declarations native: esbuild lowers them into helper functions for every Node
-     * before 25, because Node 24's V8 rejects a bound function as `[Symbol.dispose]` with
-     * `TypeError: Symbol(Symbol.dispose) is not a function`. No disposable here binds one.
-     */
-    supported: { using: true },
-    // inline sourcemaps do not work well with remote debugging
-    sourcemap: "linked",
-    // the sources are not embedded, so a map is about 3 times smaller and faster to load
-    sourcesContent: false,
-    // needed for json-parser, see https://github.com/microsoft/node-jsonc-parser/issues/57#issuecomment-1634726605
-    mainFields: ["module", "main"],
-    external,
-    tsconfig,
-    tsconfigRaw,
-    // preserve function and classes names so not to break reflection
-    keepNames: true,
-    metafile: true,
-    minify: options.analyze,
-    lineLimit: 100,
-    color: true,
-    logLevel: options.verbose ? "verbose" : "warning",
-    plugins: [
-      ...plugins,
-      {
-        name: "qcfg-build",
-        setup: (build) => {
-          build.onStart(() => {
-            if (options.watch) logger.warn("build started");
-          });
-          build.onEnd(async (result) => {
-            if (result.errors.length > 0) {
-              if (options.watch) logger.error("Build finished with errors");
-              return;
-            }
-            if (options.watch) logger.warn("build finished");
-            assertNotNull(result.metafile);
-            assert(
-              result.outputFiles!.length === targets.length * 2,
-              "Unexpected number of output files (should be bundled file and source map for each entrypoing)",
-            );
-            await mapAsync(targets, (target, i) =>
-              target.write(
-                result.metafile!,
-                result.outputFiles![2 * i + 1],
-                result.outputFiles![2 * i],
-                options.rebuildLogLevel,
-              ),
-            );
-            // in turn, so that a binary copied for one target is up to date for the next in its dir
-            for (const target of targets)
-              await copyNapiModules(await target.napiModules(result.metafile), dirname(target.out));
-
-            if (options.analyze) {
-              const analysis = await esbuild.analyzeMetafile(result.metafile, { color: true });
-              logger.warn("Analysis results", analysis);
-            }
-
-            if (options.watchRun) {
-              for (const target of targets) {
-                // without the dollar sign, since the shell expands `${out}` in a double-quoted
-                // `--run` argument and a vscode-qcfg task, which expands its command as a JS
-                // template literal, fails on it
-                const cmd = expandTemplate(
-                  options.watchRun,
-                  { out: target.out, sourceMap: target.sourceMapPath },
-                  { throwWhenNotExist: true, dollar: false },
-                );
-                logger.info(`Running: ${cmd}`);
-                await Subprocess.run(cmd, { shell: true, cwd: options.cwd });
-              }
-            }
-          });
-        },
-      },
-    ],
   };
-
-  return esbuild.context(esbuildOptions);
 }
 
 function createEsbuildReplacerPlugin(

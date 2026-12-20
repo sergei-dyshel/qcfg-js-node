@@ -212,6 +212,21 @@ export interface HookOutput {
   systemMessage?: string;
 }
 
+/** Notification of a hook event, before it is delivered to the user. */
+interface HookNotification {
+  /** Notification message body. */
+  message: string;
+
+  /** Name of the hook event, when known. */
+  hookName: string | undefined;
+
+  /** Agent that fired the hook, when detected. */
+  agent: AgentType | undefined;
+
+  /** Working directory of the agent session. */
+  cwd: string;
+}
+
 async function mainImpl(options: Options) {
   await initCliConfig();
   const loggingToStderr = await configureLogging(options);
@@ -309,6 +324,19 @@ async function mainImpl(options: Options) {
     return;
   }
 
+  await deliverNotification({ message, hookName, agent, cwd }, options, loggingToStderr);
+}
+
+/**
+ * Show the notification of the hook, or forward it over SSH, and focus its window on a click.
+ */
+async function deliverNotification(
+  notification: HookNotification,
+  options: Options,
+  loggingToStderr: boolean,
+) {
+  const { message, cwd } = notification;
+
   /**
    * The forwarded (--remote) run runs on origin (SSH-ing) host. The VScode extension host runs on
    * remote machine, so it doesn't look up a remote client and instead trusts the title/cwd passed
@@ -350,77 +378,81 @@ async function mainImpl(options: Options) {
     return;
   }
 
-  if (process.env["SSH_CONNECTION"] !== undefined) {
-    logger.info("Detected SSH connection");
-    if (options.forceFallback) {
-      await sendPushover(message, cwd);
-      return;
-    }
-
-    // Forward the hook to the reverse SSH host so the notification is shown on the Mac. The
-    // forwarded run reports a click via its exit code; on transport failure fall back to Pushover.
-    /**
-     * IMPROVE: rebuild this block and {@link showNotification} on {@link Alert.send} once it can
-     * report clicks; Alert is one-way for now and agent-hook focuses the window on click.
-     */
-    const sshHost = alertConfig.sshHost;
-    checkNotNull(sshHost, "SSH reverse tunnel host (alert.sshHost) is not configured");
-    const agentSshCommand =
-      agent === "claude"
-        ? config.claude.sshCommand
-        : agent === "codex"
-          ? config.codex.sshCommand
-          : undefined;
-    const command = options.sshCommand
-      ? shlex.split(options.sshCommand)
-      : (agentSshCommand ?? config.sshCommand ?? [basename(process.argv[1])]);
-    command.push(
-      ...Cmd.build(cmdSchema, {
-        remote: true,
-        message,
-        hookName,
-        agent,
-        title,
-        vscode: fromVscode || options.vscode,
-        logFile: loggingToStderr ? "-" : undefined,
-        verbose: options.verbose,
-        cwd,
-      }),
-    );
-    // add logging prefix when logging to stderr to distinguish local from remote logs
-    const result = await StdioContext.runWithPrefix("{remote} ", () =>
-      Ssh.runCommand(sshHost, command, {
-        log: { shouldLog: true, logLevel: LogLevel.DEBUG },
-        source: alertConfig.sshSource,
-      }),
-    );
-    let clicked = false;
-    if (result.exitCode === CLICKED_EXIT_CODE) {
-      clicked = true;
-    } else if (result.exitCode === 0) {
-      logger.info("Remote command finished");
-    } else {
-      logger.error(`Remote command failed with exit code ${result.exitCode}`);
-      await sendPushover(message + " (SSH failed)", cwd);
-    }
-
-    logger.info(`Remote notification clicked: ${clicked}`);
-    if (clicked && client) {
-      logger.info("Focusing target window via remote API");
-      await client.trpc.focus.mutate();
-    }
-    // BUG: investigate why process hangs here for a couple of seconds before exiting
-    return;
-  }
-
-  // REFACTOR: move this to before if-SSH and remove the if around that block
-  const clicked = await showNotification(message, title, folder, {
-    vscode: fromVscode,
-  });
+  const clicked =
+    process.env["SSH_CONNECTION"] === undefined
+      ? await showNotification(message, title, folder, { vscode: fromVscode })
+      : await forwardOverSsh(notification, title, fromVscode, options, loggingToStderr);
   logger.info(`Notification clicked: ${clicked}`);
   if (!clicked || !client) return;
   logger.info("Focusing target window via remote API");
   await client.trpc.focus.mutate();
+}
+
+/**
+ * Forward the notification to the reverse SSH host and report whether the user clicked it.
+ */
+async function forwardOverSsh(
+  notification: HookNotification,
+  title: string,
+  fromVscode: boolean,
+  options: Options,
+  loggingToStderr: boolean,
+) {
+  const { message, hookName, agent, cwd } = notification;
+  logger.info("Detected SSH connection");
+  if (options.forceFallback) {
+    await sendPushover(message, cwd);
+    return false;
+  }
+
+  // Forward the hook to the reverse SSH host so the notification is shown on the Mac. The
+  // forwarded run reports a click via its exit code; on transport failure fall back to Pushover.
+  /**
+   * IMPROVE: rebuild this function and {@link showNotification} on {@link Alert.send} once it can
+   * report clicks; Alert is one-way for now and agent-hook focuses the window on click.
+   */
+  const sshHost = alertConfig.sshHost;
+  checkNotNull(sshHost, "SSH reverse tunnel host (alert.sshHost) is not configured");
+  const agentSshCommand =
+    agent === "claude"
+      ? config.claude.sshCommand
+      : agent === "codex"
+        ? config.codex.sshCommand
+        : undefined;
+  const command = options.sshCommand
+    ? shlex.split(options.sshCommand)
+    : (agentSshCommand ?? config.sshCommand ?? [basename(process.argv[1])]);
+  command.push(
+    ...Cmd.build(cmdSchema, {
+      remote: true,
+      message,
+      hookName,
+      agent,
+      title,
+      vscode: fromVscode || options.vscode,
+      logFile: loggingToStderr ? "-" : undefined,
+      verbose: options.verbose,
+      cwd,
+    }),
+  );
+  // add logging prefix when logging to stderr to distinguish local from remote logs
+  const result = await StdioContext.runWithPrefix("{remote} ", () =>
+    Ssh.runCommand(sshHost, command, {
+      log: { shouldLog: true, logLevel: LogLevel.DEBUG },
+      source: alertConfig.sshSource,
+    }),
+  );
+  let clicked = false;
+  if (result.exitCode === CLICKED_EXIT_CODE) {
+    clicked = true;
+  } else if (result.exitCode === 0) {
+    logger.info("Remote command finished");
+  } else {
+    logger.error(`Remote command failed with exit code ${result.exitCode}`);
+    await sendPushover(message + " (SSH failed)", cwd);
+  }
+  // BUG: investigate why process hangs here for a couple of seconds before exiting
+  return clicked;
 }
 
 /**
