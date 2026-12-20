@@ -167,6 +167,7 @@ export class Syg {
     options?: { setDefault?: boolean; setup?: boolean; force?: boolean },
   ): Promise<Syg.RemoteInfo> {
     directory ??= process.cwd();
+    if (!isAbsolute(directory)) throw new Syg.Error("Remote directory must be absolute path");
     let setDefault = options?.setDefault;
     if (Object.hasOwn(await this.getRemotes(), name)) {
       if (!options?.force) throw new Syg.Error(`Remote ${name} already exists`);
@@ -174,7 +175,6 @@ export class Syg {
       setDefault ??= (await this.getDefaultRemote()) === name;
       await this.removeRemote(name);
     }
-    if (!isAbsolute(directory)) throw new Syg.Error("Remote directory must be absolute path");
     const url = `${host}:${directory}`;
     await this.sygGit.remoteAdd(name, url);
     this.clearCachedRemotes();

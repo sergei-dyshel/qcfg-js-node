@@ -122,6 +122,8 @@ void suite("git", () => {
 
       await git.setConfig("rebase.autoStash", true);
       assertDeepEqual<boolean | undefined>(await git.getConfig("rebase.autoStash"), true);
+      await git.setConfig("rebase.autoStash", false);
+      assertDeepEqual<boolean | undefined>(await git.getConfig("rebase.autoStash"), false);
 
       // setting boolean config to non-boolean value shouuld work but triggers type error
       // @ts-expect-error

@@ -661,7 +661,7 @@ async function createEsbuildContext(
       (contents) =>
         contents.replaceAll(
           "let DEFAULT_ADDON;",
-          () => `let DEFAULT_ADDON = require("${betterSqlite3path}");`,
+          () => `let DEFAULT_ADDON = require(${JSON.stringify(betterSqlite3path)});`,
         ),
     ),
     // Oclif decides ESM/CJS based on file extension and defaults to CJS

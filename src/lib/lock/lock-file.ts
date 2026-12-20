@@ -135,8 +135,9 @@ export class LockFile implements AsyncDisposable {
     }
 
     try {
-      await file.write(String(pid) + "\n");
-      await file.close();
+      // closed before the catch runs, so a failed close removes the lock file as a failed write does
+      await using lockFile = file;
+      await lockFile.write(String(pid) + "\n");
     } catch (err) {
       await unlink(path);
       throw new this.Error(path, `Failed to write PID to lock file`, { cause: err });

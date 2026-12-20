@@ -22,11 +22,11 @@
  */
 
 import { jsoncParser } from "@sergei-dyshel/typescript";
-import { yamlParse } from "@sergei-dyshel/typescript/yaml";
 import { normalizeArray } from "@sergei-dyshel/typescript/array";
 import { assertNotNull, LoggableError } from "@sergei-dyshel/typescript/error";
 import { mapValues } from "@sergei-dyshel/typescript/object";
 import { extendsType, type WithRequired } from "@sergei-dyshel/typescript/types";
+import { yamlParse } from "@sergei-dyshel/typescript/yaml";
 import { zod, zodToJsonSchema } from "@sergei-dyshel/typescript/zod";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -200,9 +200,9 @@ export async function configPath(
   path?: string | string[],
   options?: {
     /**
-     * In case of directory in `pa th`, try locating any of these filenames inside
+     * In case of directory in `path`, try locating any of these filenames inside
      *
-     * First existing file will be added.
+     * Every existing file is added, and a setting is looked up in them in the order of this list.
      */
     filenames?: string[];
 

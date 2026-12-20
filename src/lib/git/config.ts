@@ -73,7 +73,8 @@ export async function getCustom(
   const value = result.stdout!.trimEnd();
   switch (type) {
     case "bool":
-      return Boolean(value);
+      // `--type bool` prints every boolean as "true" or "false"
+      return value === "true";
     case "int":
       return Number(value);
     case "string":
