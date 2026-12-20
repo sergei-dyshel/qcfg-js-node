@@ -6,7 +6,7 @@
 
 import { assert, assertNotNull } from "@sergei-dyshel/typescript/error";
 import { basename, dirname } from "node:path";
-import resolvePackagePath from "resolve-package-path";
+import { resolvePackagePath } from "../lib/resolve-package-path";
 
 function main() {
   const name = process.argv[2];

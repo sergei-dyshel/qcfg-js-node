@@ -13,7 +13,6 @@ import * as esbuild from "esbuild";
 import { writeFileSync } from "node:fs";
 import { chmod, mkdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative } from "node:path";
-import resolvePackagePath from "resolve-package-path";
 import { waitForever } from "../../lib/async";
 import { exists, isDirectorySync, isFileSync } from "../../lib/filesystem";
 import { LogLevel, RootLogger } from "../../lib/logging";
@@ -33,6 +32,7 @@ import {
   type CommandFlags,
 } from "../../lib/oclif";
 import { absPath, pathJoin, relPath, stripExt } from "../../lib/path";
+import { resolvePackagePath } from "../../lib/resolve-package-path";
 import { NODE_FLAGS_ENV } from "../../lib/process";
 import { shlex } from "../../lib/shlex";
 import { Subprocess } from "../../lib/subprocess-ns";

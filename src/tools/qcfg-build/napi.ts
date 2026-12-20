@@ -2,7 +2,7 @@ import { escapeRegExp } from "@sergei-dyshel/typescript";
 import { zod } from "@sergei-dyshel/typescript/zod";
 import { copyFile, readdir, readFile, rm, stat } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import resolvePackagePath from "resolve-package-path";
+import { resolvePackagePath } from "../../lib/resolve-package-path";
 import { exists } from "../../lib/filesystem";
 import { RootLogger } from "../../lib/logging";
 
