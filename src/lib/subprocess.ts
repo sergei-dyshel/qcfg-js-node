@@ -205,14 +205,21 @@ function isValidStdioStream(stream: Stream): stream is StdioStream {
  * {@link child_process.spawn}.
  *
  * {@link FileOutput} targets are opened here; the returned `fds` must be closed by the caller once
- * the child has exited.
+ * {@link child_process.spawn} has returned.
  */
 function buildStdio({ input, stdin, stdout, stderr }: RunOptions) {
   /** A stdio slot as passed to {@link child_process.spawn}: a mode, a stream, or a raw descriptor. */
   type StdioSlot = IOType | StdioStream | number;
   const fds: number[] = [];
   const openOutput = (output: FileOutput) => {
-    const fd = openSync(output.path, "w");
+    let fd: number;
+    try {
+      fd = openSync(output.path, "w");
+    } catch (err) {
+      // the caller gets no descriptors to close when this throws
+      for (const opened of fds) closeSync(opened);
+      throw err;
+    }
     fds.push(fd);
     return fd;
   };
@@ -279,17 +286,18 @@ export function spawn(command: Command, options?: RunOptions): ChildProcess {
   // append given env to that of the process
   if (options?.env) options = { ...options, env: { ...process.env, ...options.env } };
   const { stdio, fds } = buildStdio(options ?? {});
-  const proc = child_process.spawn(cmd, args, {
-    ...options,
-    signal,
-    stdio: [...stdio], // convert readonly array to mutable
-  });
-  // the child holds its own copies of the descriptors, ours are only needed until it has started;
-  // closing on `exit` (rather than `spawn`) also covers a failed spawn, which emits `exit` too
-  if (fds.length > 0)
-    proc.once("exit", () => {
-      for (const fd of fds) closeSync(fd);
+  let proc: ChildProcess;
+  try {
+    proc = child_process.spawn(cmd, args, {
+      ...options,
+      signal,
+      stdio: [...stdio], // convert readonly array to mutable
     });
+  } finally {
+    // `spawn` returns once the child has duplicated the descriptors or failed to start, and a
+    // failed start emits `error` and `close` but no `exit`, so ours are closed here
+    for (const fd of fds) closeSync(fd);
+  }
 
   const [spawnIn, spawnOut, spawnErr] = stdio;
 
