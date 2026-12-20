@@ -80,7 +80,7 @@ This package owns two current CLI parsing frameworks; the choice applies to CLIs
 
 ## Upstream documentation snapshots
 
-`docs/oclif-official.md` and `docs/optique-official.md` are verbatim knowledge-base snapshots assembled from the upstream oclif and optique docs. Each carries a maintenance header describing how it is regenerated from source — do **not** hand-edit their prose or code blocks (this includes reflowing, adding code-fence languages, and running `markdownlint --fix`); regenerate from upstream instead. They are excluded from `lint-md` via `ignores` in this package's `.markdownlint-cli2.jsonc`.
+`docs/oclif-official.md` and `docs/optique-official.md` are verbatim knowledge-base snapshots assembled from the upstream oclif and optique docs. Each carries a maintenance header describing how it is regenerated from source — do **not** hand-edit their prose or code blocks (this includes reflowing, adding code-fence languages, and running `markdownlint --fix`); regenerate from upstream instead. They are excluded from `lint-md` via `ignores` in this package's `.markdownlint-cli2.jsonc`, and from `format-check` and `format-write` via its `.prettierignore`.
 
 ## Native addons (napi-rs packages)
 
