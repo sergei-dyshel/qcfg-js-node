@@ -75,9 +75,10 @@ export function create(options?: {
   return y;
 }
 
+/**
+ * Report a parsing or command failure and set a failing exit code.
+ */
 export function defaultFail(msg: string, err: Error, options?: { verbose?: boolean }) {
-  // XXX: `process.exit()` here runs during yargs arg parsing (no user streams open yet),
-  // and yargs itself calls `process.exit(1)` right after this callback returns anyway.
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
   if (err) {
     if (OnTerminate.killIfCausedBy(err)) return;
@@ -86,13 +87,10 @@ export function defaultFail(msg: string, err: Error, options?: { verbose?: boole
       hideStack: !options?.verbose,
       showData: options?.verbose,
     });
-    if (process.exitCode === undefined) process.exitCode = 1;
-    // eslint-disable-next-line unicorn/no-process-exit -- see the XXX above
-    process.exit();
-  }
-  process.stderr.write(msg + "\n");
-  // eslint-disable-next-line unicorn/no-process-exit -- see the XXX above
-  process.exit(1);
+  } else process.stderr.write(msg + "\n");
+  // the process exits once the report is written, which `process.exit` could cut off, and yargs
+  // goes on parsing, so a command can still run with options that failed validation
+  process.exitCode ??= 1;
 }
 
 /** For use in commands that don't need builder argument */
