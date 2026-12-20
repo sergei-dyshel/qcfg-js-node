@@ -8,6 +8,7 @@ import type { FileHandle } from "node:fs/promises";
 import { EOL } from "node:os";
 import { Transform, Writable, type TransformCallback } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { StringDecoder } from "node:string_decoder";
 import { abortSignalContext } from "./abort-signal";
 import { addMaxListeners } from "./misc";
 
@@ -84,6 +85,9 @@ export class LineBufferedTransform extends Transform {
    */
   private buffer = "";
 
+  /** Decoder of `Buffer` chunks, which holds back a character split between two chunks. */
+  private readonly decoder = new StringDecoder("utf8");
+
   constructor(
     /**
      * Line transformation function.
@@ -114,7 +118,7 @@ export class LineBufferedTransform extends Transform {
     callback: TransformCallback,
   ): void {
     try {
-      const str = typeof chunk === "string" ? chunk : chunk.toString("utf8");
+      const str = typeof chunk === "string" ? chunk : this.decoder.write(chunk);
       const lines = str.split(EOL);
       lines[0] = this.buffer + lines[0];
       // there will be at least one element returned by split
@@ -130,10 +134,9 @@ export class LineBufferedTransform extends Transform {
 
   override _flush(callback: TransformCallback): void {
     try {
+      const rest = this.buffer + this.decoder.end();
       const out =
-        this.buffer == ""
-          ? ""
-          : this.transformLine(this.buffer) + (this.options?.forceEndingEOL ? EOL : "");
+        rest == "" ? "" : this.transformLine(rest) + (this.options?.forceEndingEOL ? EOL : "");
       callback(null, out);
     } catch (err) {
       callback(err as Error);
@@ -153,6 +156,9 @@ export class LineBufferedTransform extends Transform {
  */
 export class LineBufferedWritable extends Writable {
   private buffer = "";
+
+  /** Decoder of `Buffer` chunks, which holds back a character split between two writes. */
+  private readonly decoder = new StringDecoder("utf8");
 
   /**
    * Chain of pending `FileHandle` operations. Every `handle.write` / `handle.close` is queued after
@@ -185,10 +191,11 @@ export class LineBufferedWritable extends Writable {
 
   override _write(
     chunk: string | Buffer,
-    encoding: BufferEncoding,
+    _encoding: BufferEncoding,
     callback: (error?: Error | null) => void,
   ): void {
-    const str = typeof chunk === "string" ? chunk : chunk.toString(encoding);
+    // the encoding of a `Buffer` chunk is "buffer", which `Buffer.toString` rejects
+    const str = typeof chunk === "string" ? chunk : this.decoder.write(chunk);
     const lines = str.split("\n");
     lines[0] = this.buffer + lines[0];
     // `split` guarantees at least one element; the last one is the new partial line.
@@ -205,7 +212,7 @@ export class LineBufferedWritable extends Writable {
   }
 
   override _final(callback: (error?: Error | null) => void): void {
-    const pending = this.buffer;
+    const pending = this.buffer + this.decoder.end();
     this.buffer = "";
     const done = (err?: Error | null) => {
       if (err) {
