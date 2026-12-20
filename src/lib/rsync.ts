@@ -131,7 +131,7 @@ const cmdSchema = Cmd.schema({
   archive: Cmd.boolean(),
   recursive: Cmd.boolean(),
   links: Cmd.boolean(),
-  parms: Cmd.boolean(),
+  perms: Cmd.boolean(),
   times: Cmd.boolean(),
   group: Cmd.boolean(),
   owner: Cmd.boolean(),
@@ -139,6 +139,7 @@ const cmdSchema = Cmd.schema({
   copyLinks: Cmd.boolean(),
   existing: Cmd.boolean(),
   filesFrom: Cmd.string({ equals: true }),
+  remoteRsyncPath: Cmd.string({ custom: "--rsync-path", equals: true }),
 });
 
 const defaultRunOptions: Subprocess.RunOptions = {
