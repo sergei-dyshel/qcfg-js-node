@@ -1,5 +1,5 @@
 /**
- * @file Cache of JSON-serializable values over any {@link KVCache} store.
+ * @file Cache of JSON-serializable values and of binary data over any {@link KVCache} store.
  */
 
 import { FileCache } from "../file-cache";
@@ -74,6 +74,22 @@ export class GlobalCache<S extends KVCache = KVCache> {
       return entry ?? { data: result.data, time: result.time ?? new Date() };
     }
     return cached;
+  }
+
+  /**
+   * Get the binary data of a key, stored as it is rather than as JSON, retrieving it when missing.
+   */
+  async retrieveBytes(key: string, func: () => Promise<Uint8Array>): Promise<Uint8Array> {
+    if (!this.bypass) {
+      try {
+        return (await this.store.read(key)).data;
+      } catch (err) {
+        if (!(err instanceof KVCache.KeyDoesNotExistError)) throw err;
+      }
+    }
+    const data = await func();
+    await this.store.write(key, data);
+    return data;
   }
 
   /** Remove the values stamped before `before`, or all of them, and return how many. */
