@@ -274,7 +274,7 @@ export class RunCommand extends BaseRunCommand {
       logger.info(`Deleting ${target.out} because command failed`);
       await unlink(target.out);
     }
-    process.exitCode = result.exitCode!;
+    process.exitCode = Subprocess.processExitCode(result.process);
   }
 }
 
@@ -395,7 +395,7 @@ export class TestCommand extends BaseRunCommand {
       logger.info(`Deleting built tests that failed`);
       await mapAsync(testsToRun, (test) => unlink(test.out));
     }
-    process.exitCode = result.exitCode!;
+    process.exitCode = Subprocess.processExitCode(result.process);
   }
 }
 

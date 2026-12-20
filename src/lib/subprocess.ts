@@ -13,7 +13,7 @@
  */
 
 import { deepMerge } from "@sergei-dyshel/typescript/deep-merge";
-import { assert } from "@sergei-dyshel/typescript/error";
+import { assert, assertNotNull } from "@sergei-dyshel/typescript/error";
 import type {
   ChildProcess,
   CommonOptions,
@@ -27,6 +27,7 @@ import type {
 import * as child_process from "node:child_process";
 import { ReadStream, WriteStream, closeSync, openSync } from "node:fs";
 import { Socket } from "node:net";
+import { constants } from "node:os";
 import { PassThrough, Stream, type Readable, type Writable } from "node:stream";
 import * as consumers from "node:stream/consumers";
 import { OnTerminate } from "./process";
@@ -411,4 +412,13 @@ export type Runner = BaseRunner<RunOptions>;
  */
 export function runner(options?: RunOptions): BaseRunner<RunOptions, RunResult> {
   return async (command, opts) => run(command, deepMerge(options, opts));
+}
+
+/**
+ * Read the exit code of an exited process, mapping a death by signal to the shell's `128 + signal`.
+ */
+export function processExitCode(proc: ChildProcess) {
+  if (proc.signalCode !== null) return 128 + constants.signals[proc.signalCode];
+  assertNotNull(proc.exitCode, "Process has not exited");
+  return proc.exitCode;
 }
