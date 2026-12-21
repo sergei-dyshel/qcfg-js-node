@@ -189,6 +189,9 @@ export class RunResult extends BaseRunResult {
 
 type StdioStream = WriteStream | ReadStream | Socket;
 
+/** A stdio slot as passed to {@link child_process.spawn}: a mode, a stream, or a raw descriptor. */
+type StdioSlot = IOType | StdioStream | number;
+
 /**
  * Check if stream can be passed to {@link child_process.spawn} `stdio` argument.
  *
@@ -209,8 +212,6 @@ function isValidStdioStream(stream: Stream): stream is StdioStream {
  * {@link child_process.spawn} has returned.
  */
 function buildStdio({ input, stdin, stdout, stderr }: RunOptions) {
-  /** A stdio slot as passed to {@link child_process.spawn}: a mode, a stream, or a raw descriptor. */
-  type StdioSlot = IOType | StdioStream | number;
   const fds: number[] = [];
   const openOutput = (output: FileOutput) => {
     let fd: number;
@@ -267,41 +268,9 @@ function buildStdio({ input, stdin, stdout, stderr }: RunOptions) {
 }
 
 /**
- * Similar to {@link child_process.spawn}.
- *
- * When {@link RunOptions.shell} is truthy, a multi-element argv `command` is rejected at runtime per
- * Node's DEP0190 — pass a single string (or 1-element argv) instead.
+ * Pass the input text to the child's stdin, or pipe the given stdin stream into it.
  */
-export function spawn(command: Command, options?: RunOptions): ChildProcess {
-  const signal = resolveAbortSignal(options?.signal);
-
-  const cmd = options?.shell
-    ? joinCommand(command, true /* shell */)
-    : typeof command === "string"
-      ? command
-      : command[0];
-  const args = typeof command === "string" || options?.shell ? [] : command.slice(1);
-
-  logRun(command, options?.log);
-
-  // append given env to that of the process
-  if (options?.env) options = { ...options, env: { ...process.env, ...options.env } };
-  const { stdio, fds } = buildStdio(options ?? {});
-  let proc: ChildProcess;
-  try {
-    proc = child_process.spawn(cmd, args, {
-      ...options,
-      signal,
-      stdio: [...stdio], // convert readonly array to mutable
-    });
-  } finally {
-    // `spawn` returns once the child has duplicated the descriptors or failed to start, and a
-    // failed start emits `error` and `close` but no `exit`, so ours are closed here
-    for (const fd of fds) closeSync(fd);
-  }
-
-  const [spawnIn, spawnOut, spawnErr] = stdio;
-
+function feedStdin(proc: ChildProcess, spawnIn: StdioSlot, options: RunOptions | undefined) {
   if (options?.input) {
     assert(spawnIn === "pipe");
     proc.stdin!.end(options.input);
@@ -314,6 +283,19 @@ export function spawn(command: Command, options?: RunOptions): ChildProcess {
     assert(spawnIn === "pipe");
     options.stdin.pipe(proc.stdin!);
   }
+}
+
+/**
+ * Wire the child's stdio to the input text and the streams given in the options.
+ */
+function wireStdio(
+  proc: ChildProcess,
+  stdio: readonly [StdioSlot, StdioSlot, StdioSlot],
+  options: RunOptions | undefined,
+) {
+  const [spawnIn, spawnOut, spawnErr] = stdio;
+
+  feedStdin(proc, spawnIn, options);
 
   const streams = StdioContext.get();
   const stdout = options?.stdout ?? streams.stdout;
@@ -354,6 +336,43 @@ export function spawn(command: Command, options?: RunOptions): ChildProcess {
       proc.stderr = null;
     }
   }
+}
+
+/**
+ * Similar to {@link child_process.spawn}.
+ *
+ * When {@link RunOptions.shell} is truthy, a multi-element argv `command` is rejected at runtime per
+ * Node's DEP0190 — pass a single string (or 1-element argv) instead.
+ */
+export function spawn(command: Command, options?: RunOptions): ChildProcess {
+  const signal = resolveAbortSignal(options?.signal);
+
+  const cmd = options?.shell
+    ? joinCommand(command, true /* shell */)
+    : typeof command === "string"
+      ? command
+      : command[0];
+  const args = typeof command === "string" || options?.shell ? [] : command.slice(1);
+
+  logRun(command, options?.log);
+
+  // append given env to that of the process
+  if (options?.env) options = { ...options, env: { ...process.env, ...options.env } };
+  const { stdio, fds } = buildStdio(options ?? {});
+  let proc: ChildProcess;
+  try {
+    proc = child_process.spawn(cmd, args, {
+      ...options,
+      signal,
+      stdio: [...stdio], // convert readonly array to mutable
+    });
+  } finally {
+    // `spawn` returns once the child has duplicated the descriptors or failed to start, and a
+    // failed start emits `error` and `close` but no `exit`, so ours are closed here
+    for (const fd of fds) closeSync(fd);
+  }
+
+  wireStdio(proc, stdio, options);
 
   return proc;
 }

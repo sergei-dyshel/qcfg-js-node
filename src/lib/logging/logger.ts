@@ -93,33 +93,14 @@ export class Logger {
   logError(error: unknown, options?: ErrorFormatOptions) {
     let msg = (options?.prefix ?? "") + formatError(error, options);
     if (!options?.hideStack && error instanceof Error && error.stack) {
-      try {
-        const filteredFrames = parseErrorStack(error.stack)
-          .filter(
-            (frame) =>
-              !frame.file ||
-              (!frame.file.startsWith("node:") &&
-                !frame.file.includes("ts-node/src/index.ts") &&
-                !frame.file.includes("/qcfg-js-typescript/src/error.ts") &&
-                !frame.file.includes("extensionHostProcess.js")),
-          )
-          .map((frame) => formatErrorStackFrame(frame, options?.stackFrameFormat));
-        msg += "\n" + filteredFrames.join("\n");
-      } catch (err) {
-        msg += `\n(Couldn not parse error stack trace: ${String(err)})\n${error.stack}`;
-      }
+      msg += Logger.formatStack(error, options);
     }
     const data = options?.showData && error instanceof LoggableError ? (error.data ?? []) : [];
     if (data.length > 0) msg += "\nError data: ";
     this.logImpl(options?.level ?? LogLevel.ERROR, 1, msg, data);
     const cause = error instanceof Error ? error.cause : undefined;
-    // got gives each of its HTTP errors an empty object as cause, which adds nothing to the message
-    const isEmptyObject =
-      typeof cause === "object" &&
-      cause !== null &&
-      !(cause instanceof Error) &&
-      Reflect.ownKeys(cause).length === 0;
-    if (cause && !isEmptyObject) this.logError(cause, { ...options, prefix: "Caused by: " });
+    if (cause && !Logger.isEmptyCause(cause))
+      this.logError(cause, { ...options, prefix: "Caused by: " });
   }
 
   // protected
@@ -128,6 +109,40 @@ export class Logger {
   protected augumentRecord(_: LogRecord) {}
 
   // private
+
+  /**
+   * Format the stack trace of the error to append to the message, without the runtime's frames.
+   */
+  private static formatStack(error: Error, options: ErrorFormatOptions | undefined) {
+    try {
+      const filteredFrames = parseErrorStack(error.stack!)
+        .filter(
+          (frame) =>
+            !frame.file ||
+            (!frame.file.startsWith("node:") &&
+              !frame.file.includes("ts-node/src/index.ts") &&
+              !frame.file.includes("/qcfg-js-typescript/src/error.ts") &&
+              !frame.file.includes("extensionHostProcess.js")),
+        )
+        .map((frame) => formatErrorStackFrame(frame, options?.stackFrameFormat));
+      return "\n" + filteredFrames.join("\n");
+    } catch (err) {
+      return `\n(Couldn not parse error stack trace: ${String(err)})\n${error.stack}`;
+    }
+  }
+
+  /**
+   * Check whether the cause is an object without own keys that is not an error.
+   */
+  private static isEmptyCause(cause: unknown) {
+    // got gives each of its HTTP errors an empty object as cause, which adds nothing to the message
+    return (
+      typeof cause === "object" &&
+      cause !== null &&
+      !(cause instanceof Error) &&
+      Reflect.ownKeys(cause).length === 0
+    );
+  }
 
   private logWithLevel(level: LogLevel, message: string, args: unknown[]) {
     // this function is called from debug, info etc.

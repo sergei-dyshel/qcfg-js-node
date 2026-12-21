@@ -89,58 +89,10 @@ export function parseTimestamp(
   const match =
     TIMESTAMP_REGEX.exec(ts) ??
     (DATE_REGEX.exec(ts) as unknown as RegExpWithNamedGroupsType<typeof TIMESTAMP_REGEX> | null);
-  if (!match) {
-    const match = DURATION_REGEX.exec(ts);
-    checkNotNull(match, `Invalid timestamp format: ${ts}`);
-
-    const totalDuration =
-      (myParseInt(match.groups?.minutes, 0) +
-        (myParseInt(match.groups?.hours, 0) +
-          (myParseInt(match.groups?.days, 0) + myParseInt(match.groups?.weeks, 0) * 7) * 24) *
-          60) *
-      60;
-
-    return new Date(
-      start ? start.getTime() + totalDuration * 1000 : now.getTime() - totalDuration * 1000,
-    );
-  }
+  if (!match) return parseDuration(ts, start, now);
   assertNotNull(match, `Invalid timestamp format: ${ts}`);
 
-  const groups = match.groups!;
-  const roundEnd = start !== undefined && options?.roundEnd;
-  const second = groups.second ? parseInt(groups.second) : roundEnd ? 59 : 0;
-  const minute = groups.minute ? parseInt(groups.minute) : roundEnd ? 59 : 0;
-  const hour = groups.hour ? parseInt(groups.hour) : roundEnd ? 23 : 0;
-
-  const base = start ?? now;
-
-  const day = myParseInt(groups.day, base.getDate());
-  const month = myParseInt(groups.month, base.getMonth() + 1) - 1;
-  const year = myParseInt(groups.year, base.getFullYear());
-
-  const date = new Date(year, month, day, hour, minute, second);
-
-  /*
-   * A start later than now, or an end not after the start, is moved by one unit of the most
-   * specific omitted part: a time alone to the previous (next) day, a day without a month to the
-   * previous (next) month, and so on. A timestamp given with its year is kept as it is.
-   */
-  const shift = groups.year
-    ? undefined
-    : groups.month
-      ? { years: 1 }
-      : groups.day
-        ? { months: 1 }
-        : { days: 1 };
-  if (shift) {
-    if (start) {
-      if (date.getTime() <= start.getTime()) return dateAddDays(date, shift);
-    } else if (date.getTime() > now.getTime()) {
-      return dateSubtractDays(date, shift);
-    }
-  }
-
-  return date;
+  return parseAbsolute(match, start, now, options);
 }
 
 export function dateAddTime(
@@ -188,4 +140,74 @@ export function dateSubtractDays(
 /** Make `Date` use UTC timezone by default */
 export function useUTCzone() {
   process.env.TZ = "UTC";
+}
+
+/**
+ * Parse a duration as the time that long after the start, or before now when there is no start.
+ */
+function parseDuration(ts: string, start: Date | null | undefined, now: Date) {
+  const match = DURATION_REGEX.exec(ts);
+  checkNotNull(match, `Invalid timestamp format: ${ts}`);
+
+  const totalDuration =
+    (myParseInt(match.groups?.minutes, 0) +
+      (myParseInt(match.groups?.hours, 0) +
+        (myParseInt(match.groups?.days, 0) + myParseInt(match.groups?.weeks, 0) * 7) * 24) *
+        60) *
+    60;
+
+  return new Date(
+    start ? start.getTime() + totalDuration * 1000 : now.getTime() - totalDuration * 1000,
+  );
+}
+
+/**
+ * Parse a timestamp in a date or time form, taking omitted date parts from the start or from now.
+ */
+function parseAbsolute(
+  match: RegExpWithNamedGroupsType<typeof TIMESTAMP_REGEX>,
+  start: Date | null | undefined,
+  now: Date,
+  options: ParseDateOptions | undefined,
+) {
+  const groups = match.groups!;
+  const roundEnd = start !== undefined && options?.roundEnd;
+  const second = parseTimePart(groups.second, roundEnd, 59 /* max */);
+  const minute = parseTimePart(groups.minute, roundEnd, 59 /* max */);
+  const hour = parseTimePart(groups.hour, roundEnd, 23 /* max */);
+
+  const base = start ?? now;
+
+  const day = myParseInt(groups.day, base.getDate());
+  const month = myParseInt(groups.month, base.getMonth() + 1) - 1;
+  const year = myParseInt(groups.year, base.getFullYear());
+
+  const date = new Date(year, month, day, hour, minute, second);
+
+  /*
+   * A start later than now, or an end not after the start, is moved by one unit of the most
+   * specific omitted part: a time alone to the previous (next) day, a day without a month to the
+   * previous (next) month, and so on. A timestamp given with its year is kept as it is.
+   */
+  const shift = groups.year
+    ? undefined
+    : groups.month
+      ? { years: 1 }
+      : groups.day
+        ? { months: 1 }
+        : { days: 1 };
+  if (shift) {
+    if (start) {
+      if (date.getTime() <= start.getTime()) return dateAddDays(date, shift);
+    } else if (date.getTime() > now.getTime()) {
+      return dateSubtractDays(date, shift);
+    }
+  }
+
+  return date;
+}
+
+/** Parse a time part, defaulting to its maximum when rounding to the end and to 0 otherwise. */
+function parseTimePart(group: string | undefined, roundEnd: boolean | undefined, max: number) {
+  return myParseInt(group, roundEnd ? max : 0);
 }

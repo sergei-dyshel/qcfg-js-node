@@ -227,6 +227,13 @@ interface HookNotification {
   cwd: string;
 }
 
+/** Whether the hook applies where the agent runs, and the orchestrator around the agent. */
+type HookEnvironment =
+  /** The hook does not apply here, and the reason has been logged. */
+  | { skip: true }
+  /** The hook applies here, inside the named orchestrator when there is one. */
+  | { skip: false; orchestrator: string | undefined };
+
 async function mainImpl(options: Options) {
   await initCliConfig();
   const loggingToStderr = await configureLogging(options);
@@ -235,40 +242,13 @@ async function mainImpl(options: Options) {
   logger.debug("Parsed options", JSON.stringify(options, undefined, 2));
   logger.trace("Environment variables", sortObjectKeys(process.env));
 
-  // The VS Code Copilot harness sets AI_AGENT when it runs Claude Code. It shows its own
-  // notifications and manages its sessions, so neither notifying nor session locking applies.
-  if (process.env["AI_AGENT"] === "github_copilot_vscode_agent") {
-    logger.info("Running in VS Code Copilot harness, skipping hook");
-    return;
-  }
-
-  // Detect whether the agent runs inside an orchestrator. The forwarded (--remote) run executes on
-  // the origin host where orchestrator env vars are absent, so only check on the local invocation.
-  const orchestrator = options.remote ? undefined : detectOrchestrator();
-  if (orchestrator) {
-    // An orchestrator injects its own hooks, so ours should not run inside one when skipping is on.
-    if (config.skipInOrchestrator) {
-      logger.info(`Running inside orchestrator (${orchestrator}), skipping hook`);
-      return;
-    }
-    logger.info(`Running inside orchestrator (${orchestrator})`);
-  }
+  const environment = detectEnvironment(options);
+  if (environment.skip) return;
 
   const agentPid = options.agentPid ?? process.ppid;
 
   if (options.async) {
-    logger.debug("Spawning async child");
-    const childArgs = process.argv.slice(1).filter((a) => a !== "--async");
-    // The child is re-parented once this process exits, so its own parent is not the agent.
-    if (options.agentPid === undefined) childArgs.push("--agent-pid", String(agentPid));
-    const child = spawn(process.argv[0], childArgs, {
-      detached: true,
-      /**
-       * When not logging to stderr, detach from stdout/stderr to return immediately
-       */
-      stdio: loggingToStderr ? "inherit" : ["inherit", "ignore", "ignore"],
-    });
-    child.unref();
+    spawnAsyncChild(options, agentPid, loggingToStderr);
     // process.exit(0);
     return;
   }
@@ -288,6 +268,84 @@ async function mainImpl(options: Options) {
     return;
   }
 
+  const { notification, haveBackgroundTasks } = buildNotification(
+    options,
+    input,
+    hookName,
+    agent,
+    environment.orchestrator,
+  );
+
+  // Session hooks produce no notification; they only maintain the session lock when it is enabled.
+  if (hookName === "SessionStart" || hookName === "SessionEnd") {
+    if (config.sessionLock) await lockSession(hookName, input, agentPid);
+    else logger.info(`${hookName} hook, nothing to do`);
+    return;
+  }
+
+  // A later hook notifies the user once the background tasks have finished.
+  if (haveBackgroundTasks && config.skipWithBgTasks) {
+    logger.info("Background tasks are still running, skipping notification");
+    return;
+  }
+
+  await deliverNotification(notification, options, loggingToStderr);
+}
+
+/**
+ * Detect whether the hook applies where the agent runs, and the orchestrator around the agent.
+ */
+function detectEnvironment(options: Options): HookEnvironment {
+  // The VS Code Copilot harness sets AI_AGENT when it runs Claude Code. It shows its own
+  // notifications and manages its sessions, so neither notifying nor session locking applies.
+  if (process.env["AI_AGENT"] === "github_copilot_vscode_agent") {
+    logger.info("Running in VS Code Copilot harness, skipping hook");
+    return { skip: true };
+  }
+
+  // Detect whether the agent runs inside an orchestrator. The forwarded (--remote) run executes on
+  // the origin host where orchestrator env vars are absent, so only check on the local invocation.
+  const orchestrator = options.remote ? undefined : detectOrchestrator();
+  if (orchestrator) {
+    // An orchestrator injects its own hooks, so ours should not run inside one when skipping is on.
+    if (config.skipInOrchestrator) {
+      logger.info(`Running inside orchestrator (${orchestrator}), skipping hook`);
+      return { skip: true };
+    }
+    logger.info(`Running inside orchestrator (${orchestrator})`);
+  }
+  return { skip: false, orchestrator };
+}
+
+/**
+ * Spawn a detached child that runs this command again without `--async`.
+ */
+function spawnAsyncChild(options: Options, agentPid: number, loggingToStderr: boolean) {
+  logger.debug("Spawning async child");
+  const childArgs = process.argv.slice(1).filter((a) => a !== "--async");
+  // The child is re-parented once this process exits, so its own parent is not the agent.
+  if (options.agentPid === undefined) childArgs.push("--agent-pid", String(agentPid));
+  const child = spawn(process.argv[0], childArgs, {
+    detached: true,
+
+    /**
+     * When not logging to stderr, detach from stdout/stderr to return immediately
+     */
+    stdio: loggingToStderr ? "inherit" : ["inherit", "ignore", "ignore"],
+  });
+  child.unref();
+}
+
+/**
+ * Build the hook event's notification: its message and the agent session's working directory.
+ */
+function buildNotification(
+  options: Options,
+  input: HookInput | undefined,
+  hookName: string | undefined,
+  agent: AgentType | undefined,
+  orchestrator: string | undefined,
+) {
   // A Stop hook can fire while background tasks are still running; flag that in the notification.
   const haveBackgroundTasks = input?.background_tasks?.some((task) => task.status === "running");
   const message =
@@ -311,20 +369,13 @@ async function mainImpl(options: Options) {
   const cwd = options.cwd ?? claudeProjectDir ?? input?.cwd ?? process.cwd();
   logger.info(`Working directory: ${cwd}`);
 
-  // Session hooks produce no notification; they only maintain the session lock when it is enabled.
-  if (hookName === "SessionStart" || hookName === "SessionEnd") {
-    if (config.sessionLock) await lockSession(hookName, input, agentPid);
-    else logger.info(`${hookName} hook, nothing to do`);
-    return;
-  }
+  return {
+    /** Notification of the hook event, before it is delivered to the user. */
+    notification: { message, hookName, agent, cwd } satisfies HookNotification,
 
-  // A later hook notifies the user once the background tasks have finished.
-  if (haveBackgroundTasks && config.skipWithBgTasks) {
-    logger.info("Background tasks are still running, skipping notification");
-    return;
-  }
-
-  await deliverNotification({ message, hookName, agent, cwd }, options, loggingToStderr);
+    /** Whether the session still has background tasks running. */
+    haveBackgroundTasks,
+  };
 }
 
 /**

@@ -164,30 +164,11 @@ export async function rsync(args: string[], options?: RsyncOptions) {
   if (options?.progress) customOptions.info!.progress = 2;
   if (options?.stats) customOptions.info!.stats = true;
   const opts = deepMerge(customOptions, options);
-  const cmdArgs = Cmd.build(cmdSchema, opts);
-
-  if (!!options?.include || !!options?.exclude) {
-    if (options.exclude)
-      for (const pattern of options.exclude) {
-        cmdArgs.push("--exclude", pattern);
-      }
-    if (options.include) {
-      for (const pattern of options.include) {
-        cmdArgs.push("--include", pattern);
-      }
-      cmdArgs.push("--include", "*/", "--exclude", "*");
-    }
-  }
-
-  if (opts.info) {
-    const infoStr = Object.entries(opts.info)
-      .map(([name, level]) => {
-        const levelStr = typeof level === "number" ? String(level) : "";
-        return `${name}${levelStr}`;
-      })
-      .join(",");
-    if (infoStr !== "") cmdArgs.push("--info=" + infoStr);
-  }
+  const cmdArgs = [
+    ...Cmd.build(cmdSchema, opts),
+    ...filterArgs(options?.include, options?.exclude),
+    ...infoArgs(opts.info),
+  ];
 
   const bin = options?.localRsyncPath ?? "rsync";
   return await (options?.runner ?? Subprocess.run)(
@@ -206,3 +187,40 @@ export const rsyncConfigSpec = section({
 });
 
 const config = getConfig(rsyncConfigSpec).rsync;
+
+/**
+ * Build the `--include` and `--exclude` arguments of the given patterns.
+ */
+function filterArgs(include: string[] | undefined, exclude: string[] | undefined) {
+  const args: string[] = [];
+  if (!!include || !!exclude) {
+    if (exclude)
+      for (const pattern of exclude) {
+        args.push("--exclude", pattern);
+      }
+    if (include) {
+      for (const pattern of include) {
+        args.push("--include", pattern);
+      }
+      args.push("--include", "*/", "--exclude", "*");
+    }
+  }
+  return args;
+}
+
+/**
+ * Build the `--info` argument that sets the given verbosity levels, none when there are none.
+ */
+function infoArgs(info: RsyncInfoOptions | undefined) {
+  const args: string[] = [];
+  if (info) {
+    const infoStr = Object.entries(info)
+      .map(([name, level]) => {
+        const levelStr = typeof level === "number" ? String(level) : "";
+        return `${name}${levelStr}`;
+      })
+      .join(",");
+    if (infoStr !== "") args.push("--info=" + infoStr);
+  }
+  return args;
+}
