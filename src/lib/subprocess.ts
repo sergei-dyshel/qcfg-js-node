@@ -226,15 +226,17 @@ function buildStdio({ input, stdin, stdout, stderr }: RunOptions) {
     return fd;
   };
 
-  const spawnIn: StdioSlot = input
-    ? "pipe"
-    : stdin === undefined
-      ? "inherit"
-      : stdin == "pipe" || stdin == "ignore" || isValidStdioStream(stdin)
-        ? stdin
-        : "pipe";
+  const spawnIn: StdioSlot =
+    input === undefined
+      ? stdin === undefined
+        ? "inherit"
+        : stdin == "pipe" || stdin == "ignore" || isValidStdioStream(stdin)
+          ? stdin
+          : "pipe"
+      : "pipe";
 
-  if (input) assert(stdin === undefined, "Can not pass both 'stdin' and 'input' properties");
+  if (input !== undefined)
+    assert(stdin === undefined, "Can not pass both 'stdin' and 'input' properties");
 
   const streams = StdioContext.get();
   stdout ??= streams.stdout;
@@ -271,7 +273,7 @@ function buildStdio({ input, stdin, stdout, stderr }: RunOptions) {
  * Pass the input text to the child's stdin, or pipe the given stdin stream into it.
  */
 function feedStdin(proc: ChildProcess, spawnIn: StdioSlot, options: RunOptions | undefined) {
-  if (options?.input) {
+  if (options?.input !== undefined) {
     assert(spawnIn === "pipe");
     proc.stdin!.end(options.input);
   } else if (
