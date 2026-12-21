@@ -99,6 +99,7 @@ export class Logger {
     if (data.length > 0) msg += "\nError data: ";
     this.logImpl(options?.level ?? LogLevel.ERROR, 1, msg, data);
     const cause = error instanceof Error ? error.cause : undefined;
+    // IMPROVE: stop at a cause already logged, since a cycle of causes overflows the stack
     if (cause && !Logger.isEmptyCause(cause))
       this.logError(cause, { ...options, prefix: "Caused by: " });
   }
