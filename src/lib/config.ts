@@ -120,7 +120,7 @@ export interface ConfigProvider {
 }
 
 /**
- * Configuration provider that reads from a data object
+ * Configuration provider that reads an object keyed by dotted property paths, e.g. `{ "a.b": 1 }`.
  */
 export class ConfigData implements ConfigProvider {
   constructor(private readonly data: any) {}
