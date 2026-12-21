@@ -32,8 +32,8 @@ import {
   type CommandFlags,
 } from "../../lib/oclif";
 import { absPath, pathJoin, relPath, stripExt } from "../../lib/path";
-import { resolvePackagePath } from "../../lib/resolve-package-path";
 import { NODE_FLAGS_ENV } from "../../lib/process";
+import { resolvePackagePath } from "../../lib/resolve-package-path";
 import { shlex } from "../../lib/shlex";
 import { Subprocess } from "../../lib/subprocess-ns";
 import { copyNapiModules, findNapiModules, napiModuleStale, type NapiModule } from "./napi";
@@ -705,17 +705,16 @@ async function createEsbuildContext(
 function createEsbuildModulePlugins(options: { vscodeMock: boolean }) {
   const betterSqlite3path = pathJoin(
     dirname(resolvePackagePath("better-sqlite3", process.cwd())!),
-    "build",
-    "Release",
-    "better_sqlite3.node",
+    "prebuilds",
+    `${process.platform}-${process.arch}.node`,
   );
 
   const plugins: esbuild.Plugin[] = [
-    // avoid using require('bindings') - unsupported with ESM
-    // instead, provide *.node path manually
+    // better-sqlite3 looks its binary up relative to __dirname, which is undefined in an ESM
+    // bundle, so provide the *.node path manually
     createEsbuildReplacerPlugin(
-      "better-sqlite3-avoid-bindings",
-      /.*node_modules\/better-sqlite3\/lib\/database.js/,
+      "better-sqlite3-avoid-dirname",
+      /.*node_modules\/better-sqlite3\/lib\/binding.js/,
       (contents) =>
         contents.replaceAll(
           "let DEFAULT_ADDON;",
