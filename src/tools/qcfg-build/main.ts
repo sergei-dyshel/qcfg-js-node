@@ -204,7 +204,10 @@ abstract class BaseRunCommand extends RootCommand {
           description: "Only run if target was rebuilt. Not relevant with --force.",
         }),
         deleteIfFails: Flags.boolean({
-          description: "Delete target if run fails (for tests is true by default)",
+          description:
+            "Delete target if run fails, so that --if-built does not skip it next time. " +
+            "On by default with --if-built.",
+          allowNo: true,
         }),
         debug: Flags.boolean({
           description: "Run in debug mode (--inspect-brk)",
@@ -222,6 +225,11 @@ abstract class BaseRunCommand extends RootCommand {
     if (this.flags.debug) cmd.push("--inspect-brk");
     if (this.flags.traceWarnings) cmd.push("--trace-warnings");
     return cmd;
+  }
+
+  /** Whether to delete the target when the run fails. */
+  protected get deleteIfFails() {
+    return this.flags.deleteIfFails ?? this.flags.ifBuilt ?? false;
   }
 }
 
@@ -270,7 +278,7 @@ export class RunCommand extends BaseRunCommand {
     const fullCmd = [...cmd, target.out, ...this.argv];
     logger.info("Running: ", shlex.join(fullCmd));
     const result = await Subprocess.run(fullCmd);
-    if (result.exitCode !== 0 && (this.flags.deleteIfFails ?? false)) {
+    if (result.exitCode !== 0 && this.deleteIfFails) {
       logger.info(`Deleting ${target.out} because command failed`);
       await unlink(target.out);
     }
@@ -389,7 +397,7 @@ export class TestCommand extends BaseRunCommand {
     cmd.push(...testsToRun.map((test) => test.out));
     logger.info("Running: ", shlex.join(cmd));
     const result = await Subprocess.run(cmd, { env });
-    if (result.exitCode !== 0 && this.flags.deleteIfFails) {
+    if (result.exitCode !== 0 && this.deleteIfFails) {
       // currently deletes all tests
       // TODO: explore options to save list of failed tests and delete only failed tests
       logger.info(`Deleting built tests that failed`);
