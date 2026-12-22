@@ -388,6 +388,7 @@ async function main() {
   cli.setup();
 
   logger.debug("CLI options", config);
+  logger.debug("CWD", process.cwd());
 
   try {
     await cli.run();
