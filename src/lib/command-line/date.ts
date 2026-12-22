@@ -44,6 +44,8 @@ export const TIMESTAMP_FORMATS_HELP =
  * Parse date/time range.
  *
  * If start/end timestamp is not provided, assume "now".
+ *
+ * IMPROVE: reject an end before the start, which callers now take as an empty range.
  */
 export function parseDateRange(start?: string, end?: string, options?: ParseDateOptions) {
   const now = options?.now ?? new Date();
