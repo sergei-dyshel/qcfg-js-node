@@ -1,6 +1,6 @@
-import type { ExtendOptions, Got, Method, RequestError } from "got";
-import { got } from "got";
-export type { ExtendOptions, Got, Method, RequestError };
+import type { ExtendOptions, Got, RequestError } from "got";
+import got from "got";
+export type { ExtendOptions, Got, RequestError };
 
 export { got };
 
