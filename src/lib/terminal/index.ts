@@ -1,5 +1,5 @@
 /**
- * @file Interactive terminal helpers: TTY detection and user prompt widgets.
+ * @file Terminal helpers: TTY detection, JSON output and user prompt widgets.
  *
  *   Non-tree-shakeable modules are exported as subpaths to save on bundle size..
  */

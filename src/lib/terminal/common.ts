@@ -6,3 +6,8 @@ export function isTTY(stream?: { isTTY?: boolean }): boolean {
   if (stream) return stream.isTTY ?? false;
   return isTTY(process.stdout) && isTTY(process.stdin) && isTTY(process.stderr);
 }
+
+/** Print a value to stdout as JSON, indented by 2 spaces. */
+export function printJson(value: unknown) {
+  console.log(JSON.stringify(value, undefined, 2 /* space */));
+}
