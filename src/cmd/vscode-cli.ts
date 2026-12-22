@@ -112,9 +112,18 @@ const openFileCommand = opt.command(
   opt.object({
     action: opt.constant("openFile"),
     instance: specificInstanceWithFallback,
+    dirs: opt.multiple(
+      opt.option("-d", "--dir", "--directory", opt.path({ metavar: "DIR", type: "directory" }), {
+        description: opt.dedentMessage`
+          Directory to look a relative file path up in, before the current directory.
+          May be given several times, to look in each directory in the order given.
+          The first directory that has the file is taken.`,
+      }),
+    ),
     file: opt.argument(fileLocation(), {
       description: opt.dedentMessage`
-        File path, absolute or relative to the current directory.
+        File path, absolute or relative to a directory given with ${"--dir"}
+        or to the current directory.
         A path that does not exist is looked up as ${"FOLDER/PATH"},
         a path inside a workspace folder whose directory is named FOLDER.
         Append a location to put the cursor on, ${"FILE_NAME:LINE[:COL]"} or ${"FILE_NAME#LLINE"},
@@ -312,15 +321,21 @@ class CliApp {
     await this.clientRun(client, (client) => client.trpc.executeCommand.mutate(args.name));
   }
 
+  /**
+   * Run the `open` command: open the file found in a directory or in a workspace folder.
+   */
   async openFile(args: opt.InferValue<typeof openFileCommand>) {
-    if (existsSync(args.file.path)) {
-      const client = await this.getClient(args.instance, args.file.path);
-      // the extension builds a file URI from the path, which treats a relative path as absolute
-      return client.trpc.openFile.mutate({ ...args.file, path: resolvePath(args.file.path) });
+    const dirs = [...args.dirs, process.cwd()];
+    const existingPath = dirs
+      .map((dir) => resolvePath(dir, args.file.path))
+      .find((path) => existsSync(path));
+    if (existingPath !== undefined) {
+      const client = await this.getClient(args.instance, existingPath);
+      return client.trpc.openFile.mutate({ ...args.file, path: existingPath });
     }
     const parts = split(args.file.path, 1 /* maxSplit */);
     const [folderName, filePath] = parts;
-    // a path starting with `.` or `..` is relative to the current directory, not a workspace folder
+    // a path starting with `.` or `..` is relative to a directory, not a workspace folder
     check(
       parts.length === 2 && !["", ".", ".."].includes(folderName) && filePath !== "",
       `File "${args.file.path}" does not exist ` +
@@ -331,6 +346,7 @@ class CliApp {
       args.instance,
       folderName,
       filePath,
+      dirs,
     );
     return client.trpc.openFile.mutate({ ...args.file, path });
   }
@@ -339,13 +355,14 @@ class CliApp {
    * Find the instance and the file for a file path inside the workspace folder with the given name.
    *
    * Look in the instance given by the options, or in every instance when none is. When several
-   * instances have the file, take the one with a workspace folder that contains the current
-   * directory.
+   * instances have the file, take the one with a workspace folder that contains one of the given
+   * directories.
    */
   async findWorkspaceFolderFile(
     instance: opt.InferValue<typeof specificInstanceWithFallback>,
     folderName: string,
     filePath: string,
+    dirs: readonly string[],
   ): Promise<{ client: IdentifiedClient; path: string }> {
     const clients =
       instance.type === undefined
@@ -357,15 +374,15 @@ class CliApp {
     });
     check(found.length > 0, `No workspace folder "${folderName}" has file "${filePath}"`);
     if (found.length === 1) return found[0];
-    const inCwd = found.filter(({ client }) =>
-      client.info.workspaceFolders?.some((folder) => isSubPath(folder, process.cwd())),
+    const inDirs = found.filter(({ client }) =>
+      client.info.workspaceFolders?.some((folder) => dirs.some((dir) => isSubPath(folder, dir))),
     );
     check(
-      inCwd.length === 1,
+      inDirs.length === 1,
       `File "${filePath}" is in workspace folders "${folderName}" of several instances, ` +
         "choose one with --port or --path",
     );
-    return inCwd[0];
+    return inDirs[0];
   }
 
   async openFolder(args: opt.InferValue<typeof openFolderCommand>) {
