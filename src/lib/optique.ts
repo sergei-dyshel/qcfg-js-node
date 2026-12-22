@@ -1,8 +1,9 @@
-import { group, merge, object, or, seq } from "@optique/core/constructs";
+import { conditional, group, merge, object, or, seq } from "@optique/core/constructs";
 import {
   commandLine,
   lineBreak,
   message,
+  text,
   type Message,
   type MessageTerm,
 } from "@optique/core/message";
@@ -50,6 +51,7 @@ export {
   choice,
   command,
   commandLine,
+  conditional,
   constant,
   flag,
   float,
@@ -71,6 +73,7 @@ export {
   regExp,
   seq,
   string,
+  text,
   withDefault,
 };
 export type { Message, NonEmptyString, OptionName, Parser, ValueParser };
